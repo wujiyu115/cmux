@@ -4,6 +4,7 @@ import '../../io/filesystem.dart';
 import '../../io/sftp_filesystem.dart';
 import '../../storage/runtime_context.dart';
 import 'agent_cli_sessions.dart';
+import 'opencode_store.dart';
 
 /// Inputs for one scan: the target machine's home context and the pane cwd
 /// in that machine's native form.
@@ -134,7 +135,7 @@ class CodexAgentCliSessionAdapter implements AgentCliSessionAdapter {
             sessionId:
                 _sessionIdFromMeta(head.bytes) ??
                 sessionIdOfFileName(head.path),
-            createdAt: firstRecordTimestamp(head.bytes),
+            createdAt: _headTimestamp(head.bytes),
             updatedAt: head.mtime,
             filePath: head.path,
           ),
@@ -175,6 +176,15 @@ class OpencodeAgentCliSessionAdapter implements AgentCliSessionAdapter {
   ) async {
     final io = AgentCliSessionIo(query.context.filesystem);
     final path = query.context.filesystem.pathContext;
+    try {
+      final current = await OpencodeStore.sessions(
+        query.context,
+        query.directory,
+      );
+      if (current.isNotEmpty) return current;
+    } on Object {
+      // Older releases and remote targets may only expose the JSON store.
+    }
     final sessionsRoot = path.join(
       query.context.home,
       '.local',
@@ -204,7 +214,8 @@ class OpencodeAgentCliSessionAdapter implements AgentCliSessionAdapter {
             family: family,
             sessionId: json['id']! as String,
             title: shortTitle(json['title']),
-            updatedAt: _updatedFromMs(json['time']),
+            createdAt: _timeFromMs(json['time'], 'created'),
+            updatedAt: _timeFromMs(json['time'], 'updated'),
             filePath: head.path,
           ),
     ];
@@ -219,9 +230,9 @@ class OpencodeAgentCliSessionAdapter implements AgentCliSessionAdapter {
     }
   }
 
-  DateTime? _updatedFromMs(Object? time) {
+  DateTime? _timeFromMs(Object? time, String field) {
     if (time is! Map<String, Object?>) return null;
-    final updated = time['updated_ms'] ?? time['updated'];
+    final updated = time['${field}_ms'] ?? time[field];
     if (updated is! int) return null;
     return DateTime.fromMillisecondsSinceEpoch(updated, isUtc: true);
   }
@@ -277,6 +288,9 @@ class OhMyPiAgentCliSessionAdapter implements AgentCliSessionAdapter {
     }
     if (files.isEmpty) return const [];
 
+    // Pi filenames begin with the creation time. Apply the stat budget to
+    // the newest files even when readdir returns oldest first.
+    files.sort((a, b) => b.compareTo(a));
     final heads = await io.readHeads(
       files.map((name) => path.join(sessionsRoot, projectDirName, name)),
       headBytes: headBytes,
@@ -363,6 +377,7 @@ class PiAgentCliSessionAdapter implements AgentCliSessionAdapter {
     }
     if (files.isEmpty) return const [];
 
+    files.sort((a, b) => b.compareTo(a));
     final heads = await io.readHeads(
       files.map((name) => path.join(sessionsRoot, projectDirName, name)),
       headBytes: headBytes,
@@ -761,13 +776,20 @@ String? shortTitle(Object? raw) {
   return collapsed.length > 80 ? '${collapsed.substring(0, 80)}…' : collapsed;
 }
 
+/// A long session_meta record can be truncated before its closing brace.
+DateTime? _headTimestamp(List<int> bytes) {
+  final text = utf8.decode(bytes, allowMalformed: true);
+  final match = RegExp(r'"timestamp"\s*:\s*"([^"]+)"').firstMatch(text);
+  return match == null ? null : DateTime.tryParse(match[1]!)?.toUtc();
+}
+
 /// Codex `session_meta` first line: the id appears before the embedded system
 /// prompt bloats the line, and the head may cut the line mid-way, so match by
 /// regex instead of full-line JSON parsing.
 String? _sessionIdFromMeta(List<int> bytes) {
   final text = utf8.decode(bytes, allowMalformed: true);
   final match = RegExp(
-    r'"(?:session_id|id)":"((?:[^"\\]|\\.)*)"',
+    r'"(?:session_id|id)"\s*:\s*"((?:[^"\\]|\\.)*)"',
   ).firstMatch(text);
   if (match == null) return null;
   return _unescapeJsonString(match.group(1)!);
@@ -775,7 +797,7 @@ String? _sessionIdFromMeta(List<int> bytes) {
 
 bool _matchesDirectory(List<int> bytes, String directory) {
   final text = utf8.decode(bytes, allowMalformed: true);
-  final match = RegExp(r'"cwd":"((?:[^"\\]|\\.)*)"').firstMatch(text);
+  final match = RegExp(r'"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"').firstMatch(text);
   if (match == null) return false;
   final cwd = _unescapeJsonString(match.group(1)!);
   return cwd != null && sameCliDirectory(cwd, directory);

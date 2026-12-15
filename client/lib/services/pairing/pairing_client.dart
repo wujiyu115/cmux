@@ -53,10 +53,18 @@ class PairingAuthResult {
 /// What the desktop says about one pane's view mode, plus its rows when the
 /// pane is showing a conversation.
 class PairingChatView {
-  const PairingChatView({required this.isChat, this.transcript});
+  const PairingChatView({
+    required this.isChat,
+    this.transcript,
+    this.actions = false,
+  });
 
-  const PairingChatView.terminal() : isChat = false, transcript = null;
+  const PairingChatView.terminal()
+    : isChat = false,
+      transcript = null,
+      actions = false;
 
+  final bool actions;
   final bool isChat;
   final ChatTranscriptSnapshot? transcript;
 }
@@ -835,12 +843,27 @@ class PairingClient {
   /// Polled by the mirror rather than pushed: the desktop can flip a pane
   /// between terminal and chat at any moment, and one cheap call answers both
   /// "which mode" and "what rows" without the phone having to track either.
+  Future<void> chatAction(
+    int sub,
+    String action,
+    String value,
+    String? requestId,
+  ) async {
+    await _rpc('chat.action', {
+      'sub': sub,
+      'action': action,
+      'value': value,
+      if (requestId != null) 'requestId': requestId,
+    }, const Duration(seconds: 10));
+  }
+
   Future<PairingChatView> chatView(String catalogId) async {
     final result = await _rpc('chat.read', {
       'catalogId': catalogId,
     }, const Duration(seconds: 15));
     final raw = result['transcript'];
     return PairingChatView(
+      actions: result['actions'] == true,
       isChat: result['mode'] == 'chat',
       transcript: raw is Map
           ? _chatSnapshotFromJson(raw.cast<String, Object?>())
@@ -897,6 +920,12 @@ class PairingClient {
       sessionId: json['sessionId'] as String?,
       family: json['family'] as String?,
       busy: json['busy'] == true,
+      borrowed: json['borrowed'] == true,
+      controls: json['controls'] is Map
+          ? ChatControls.fromJson(
+              (json['controls'] as Map).cast<String, Object?>(),
+            )
+          : null,
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:teampilot/services/chat/chat_transcript_session.dart';
 import 'package:teampilot/services/cli/sessions/agent_cli_session_adapter.dart';
 import 'package:teampilot/services/cli/sessions/agent_cli_session_service.dart';
 import 'package:teampilot/services/cli/sessions/agent_cli_sessions.dart';
+import 'package:teampilot/services/io/filesystem.dart';
 import 'package:teampilot/services/storage/app_storage.dart';
 import 'package:teampilot/services/storage/runtime_context.dart';
 
@@ -91,6 +92,200 @@ void main() {
     expect(transcript.rows.last.text, 'hello');
     expect(session.resolvedPath, _sessionPath);
   });
+
+  test(
+    'a chat pane finds Codex even when its session_meta exceeds the head read',
+    () async {
+      const path = '$_home/.codex/sessions/2026/11/09/rollout-demo.jsonl';
+      final header = jsonEncode({
+        'timestamp': '2026-11-09T09:01:00Z',
+        'type': 'session_meta',
+        'payload': {
+          'id': 'codex-demo',
+          'cwd': _cwd,
+          'base_instructions': 'x' * 9000,
+        },
+      });
+      await fs.writeBytes(
+        path,
+        utf8.encode(
+          '$header\n'
+          '{"type":"event_msg","payload":{"type":"user_message","message":"hello"}}\n',
+        ),
+      );
+      final session = ChatTranscriptSession(
+        paneId: 'pane-1',
+        resolveContext: (_) async => context,
+        target: () => context.target,
+        directory: () => _cwd,
+        startedAt: DateTime.utc(2026, 11, 9, 9),
+        expectOwnSession: true,
+      );
+      addTearDown(session.dispose);
+      await session.refreshNow();
+      expect(session.transcript.value.sessionId, 'codex-demo');
+      expect(session.transcript.value.rows.single.text, 'hello');
+    },
+  );
+
+  test(
+    'a recent conversation opened before this chat pane stays private',
+    () async {
+      await fs.writeBytes(
+        _sessionPath,
+        utf8.encode(
+          jsonEncode({
+            'type': 'user',
+            'timestamp': '2026-11-09T08:59:30Z',
+            'message': {'role': 'user', 'content': 'from a different pane'},
+          }),
+        ),
+      );
+      final session = ChatTranscriptSession(
+        paneId: 'pane-1',
+        resolveContext: (_) async => context,
+        target: () => context.target,
+        directory: () => _cwd,
+        startedAt: DateTime.utc(2026, 11, 9, 9),
+        expectOwnSession: true,
+        sessionService: sessions,
+      );
+      addTearDown(session.dispose);
+      await session.refreshNow();
+      expect(session.resolvedPath, isNull);
+    },
+  );
+
+  test('an old identical prompt cannot confirm a new send', () async {
+    await fs.writeBytes(_sessionPath, utf8.encode('${_userPrompt('ok')}\n'));
+    final session = newSession();
+    addTearDown(session.dispose);
+    await session.refreshNow();
+    session.markPromptSent('ok');
+    const own = '$_projectDir/second.jsonl';
+    await fs.writeBytes(own, utf8.encode('${_userPrompt('ok')}\n'));
+    await session.refreshNow();
+    expect(session.resolvedPath, own);
+  });
+
+  test('a direct launch only scans its own CLI', () async {
+    expect(
+      AgentCliFamily.fromCommand(r'"D:\Program Files\Pi.cmd" --flag'),
+      AgentCliFamily.pi,
+    );
+    expect(AgentCliFamily.fromCommand('bash -lc pi'), isNull);
+    await fs.writeBytes(_sessionPath, utf8.encode('${_userPrompt('other')}\n'));
+    for (final family in [AgentCliFamily.pi, AgentCliFamily.opencode]) {
+      final session = ChatTranscriptSession(
+        paneId: 'pane',
+        resolveContext: (_) async => context,
+        target: () => context.target,
+        directory: () => _cwd,
+        startedAt: DateTime.utc(2026, 11, 9),
+        expectedFamily: family,
+        sessionService: sessions,
+      );
+      addTearDown(session.dispose);
+      await session.refreshNow();
+      expect(session.resolvedPath, isNull);
+      expect(
+        session.transcript.value.unavailable,
+        ChatTranscriptUnavailable.noSessionFile,
+      );
+    }
+  });
+
+  test(
+    'idle polls skip unchanged bytes but re-read same-size rewrites',
+    () async {
+      final store = _TimedStore();
+      context = RuntimeContext(
+        target: RuntimeTarget.local(),
+        filesystem: store,
+        home: _home,
+        cwd: _cwd,
+        appDataRoot: '$_home/.teampilot',
+        paths: AppPaths('$_home/.teampilot'),
+      );
+      await store.writeBytes(
+        _sessionPath,
+        utf8.encode(_assistantText('m', 'one')),
+      );
+      final session = newSession();
+      addTearDown(session.dispose);
+      await session.refreshNow();
+      final reads = store.reads;
+      expect(reads, greaterThan(0));
+      await session.refreshNow();
+      expect(store.reads, reads);
+      store.modified = store.modified.add(const Duration(seconds: 1));
+      await store.writeBytes(
+        _sessionPath,
+        utf8.encode(_assistantText('m', 'two')),
+      );
+      await session.refreshNow();
+      expect(session.transcript.value.rows.single.text, 'two');
+    },
+  );
+
+  test(
+    'legacy OpenCode reads parts and notices edits outside session metadata',
+    () async {
+      const root = '$_home/.local/share/opencode/storage';
+      await fs.writeString(
+        '$root/session/project/ses_a.json',
+        jsonEncode({
+          'id': 'ses_a',
+          'directory': _cwd,
+          'time': {
+            'created': DateTime.utc(2026, 11, 9, 10).millisecondsSinceEpoch,
+          },
+        }),
+      );
+      await fs.writeString('$root/message/ses_a/msg_1.json', '{"role":"user"}');
+      await fs.writeString(
+        '$root/part/msg_1/prt_1.json',
+        '{"type":"text","text":"hi"}',
+      );
+      final session = ChatTranscriptSession(
+        paneId: 'pane',
+        resolveContext: (_) async => context,
+        target: () => context.target,
+        directory: () => _cwd,
+        startedAt: DateTime.utc(2026, 11, 9, 9),
+        expectOwnSession: true,
+        expectedFamily: AgentCliFamily.opencode,
+      );
+      addTearDown(session.dispose);
+      await session.refreshNow();
+      expect(session.transcript.value.rows.single.text, 'hi');
+      await fs.writeString(
+        '$root/message/ses_a/msg_2.json',
+        '{"role":"assistant"}',
+      );
+      await fs.writeString(
+        '$root/part/msg_2/prt_2.json',
+        '{"type":"reasoning","text":"thinking"}',
+      );
+      await fs.writeString(
+        '$root/part/msg_2/prt_3.json',
+        '{"type":"tool","tool":"read","state":{"status":"running"}}',
+      );
+      await session.refreshNow();
+      expect(
+        session.transcript.value.rows[1].kind,
+        ChatTranscriptRowKind.thought,
+      );
+      expect(session.transcript.value.rows.last.running, isTrue);
+      await fs.writeString(
+        '$root/part/msg_2/prt_3.json',
+        '{"type":"tool","tool":"read","state":{"status":"completed","output":"test"}}',
+      );
+      await session.refreshNow();
+      expect(session.transcript.value.rows.last.text, 'test');
+      expect(session.transcript.value.rows.last.running, isFalse);
+    },
+  );
 
   test('a growing session file yields new rows on the next poll', () async {
     await fs.writeBytes(_sessionPath, utf8.encode('${_userPrompt('one')}\n'));
@@ -318,6 +513,23 @@ void main() {
   });
 }
 
+class _TimedStore extends InMemoryFilesystem {
+  var modified = DateTime.utc(2026, 11, 9, 10);
+  int reads = 0;
+
+  @override
+  Future<FsStat> stat(String path) async {
+    final file = await super.stat(path);
+    return FsStat(kind: file.kind, size: file.size, mtime: modified);
+  }
+
+  @override
+  Future<List<int>?> readBytesRange(String path, int offset, int length) {
+    reads++;
+    return super.readBytesRange(path, offset, length);
+  }
+}
+
 /// Returns one record whose file is far older than the pane's start time.
 class _StaleRecordService extends AgentCliSessionService {
   _StaleRecordService(RuntimeContext context)
@@ -327,6 +539,7 @@ class _StaleRecordService extends AgentCliSessionService {
   Future<List<AgentCliSessionRecord>> listSessions({
     required RuntimeTarget target,
     required String directory,
+    AgentCliFamily? family,
   }) async => [
     AgentCliSessionRecord(
       family: AgentCliFamily.claude,
@@ -347,6 +560,7 @@ class _FreshForeignRecordService extends AgentCliSessionService {
   Future<List<AgentCliSessionRecord>> listSessions({
     required RuntimeTarget target,
     required String directory,
+    AgentCliFamily? family,
   }) async => [
     AgentCliSessionRecord(
       family: AgentCliFamily.claude,

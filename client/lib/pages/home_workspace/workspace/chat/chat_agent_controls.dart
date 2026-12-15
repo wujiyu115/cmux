@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
+
+import '../../../../l10n/l10n_extensions.dart';
+import '../../../../services/chat/chat_transcript_row.dart';
+
+/// Only the controls actually advertised by this Pi instance are offered.
+class ChatAgentControls extends StatelessWidget {
+  const ChatAgentControls({
+    super.key,
+    required this.controls,
+    required this.busy,
+    required this.onAction,
+    required this.onCommand,
+    required this.foreground,
+  });
+  final ChatControls controls;
+  final bool busy;
+  final Color foreground;
+  final void Function(String action, String value, String? id) onAction;
+  final ValueChanged<String> onCommand;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final dialog = controls.dialog;
+    Widget picker(
+      List<String> choices,
+      String hint,
+      ValueChanged<String> select, {
+      String? current,
+    }) {
+      return Expanded(
+        child: TpSelect<String>(
+          key: ValueKey((hint, current)),
+          items: choices,
+          initialItem: current,
+          itemLabel: (label) => label,
+          enabled: controls.ready && !busy,
+          hintText: hint,
+          searchHintText: l.chatPaneSearch,
+          emptySearchText: l.chatPaneNoResults,
+          onChanged: (value) {
+            if (value != null) select(value);
+          },
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (controls.failed)
+            Text(
+              l.chatPaneRpcFailed,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            )
+          else if (dialog != null)
+            _AgentDialog(
+              key: ValueKey(dialog['id']),
+              dialog: dialog,
+              foreground: foreground,
+              onAction: onAction,
+            )
+          else if (controls.ready)
+            Row(
+              children: [
+                if (controls.models.isNotEmpty)
+                  picker(
+                    controls.models,
+                    l.chatPaneModel,
+                    (value) => onAction('model', value, null),
+                    current: controls.model,
+                  ),
+                if (controls.commands.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  picker(controls.commands, l.chatPaneCommands, onCommand),
+                ],
+              ],
+            ),
+          if (controls.error case final error?)
+            Text(
+              error,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: foreground),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AgentDialog extends StatefulWidget {
+  const _AgentDialog({
+    super.key,
+    required this.dialog,
+    required this.foreground,
+    required this.onAction,
+  });
+  final Map<String, Object?> dialog;
+  final Color foreground;
+  final void Function(String action, String value, String? id) onAction;
+  @override
+  State<_AgentDialog> createState() => _AgentDialogState();
+}
+
+class _AgentDialogState extends State<_AgentDialog> {
+  late final _input = TextEditingController(
+    text: widget.dialog['prefill'] as String?,
+  );
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final d = widget.dialog;
+    final method = d['method'];
+    void reply(String? value) => widget.onAction(
+      value == null ? 'cancel' : 'answer',
+      value ?? '',
+      d['id'] as String,
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 200),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final field in ['title', 'message'])
+              if (d[field] case final String text)
+                SelectableText(
+                  text,
+                  style: TextStyle(color: widget.foreground),
+                ),
+            if (method == 'editor' || method == 'input')
+              TextField(
+                controller: _input,
+                maxLines: method == 'editor' ? 3 : 1,
+                decoration: InputDecoration(
+                  hintText: d['placeholder'] as String?,
+                ),
+                style: TextStyle(color: widget.foreground),
+              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                TpButton(
+                  variant: TpButtonVariant.outline,
+                  onPressed: () => reply(method == 'confirm' ? 'false' : null),
+                  child: Text(
+                    method == 'confirm' ? l.chatPaneReject : l.chatPaneCancel,
+                  ),
+                ),
+                if (method == 'select')
+                  for (final option
+                      in (d['options'] as List).whereType<String>())
+                    TpButton(
+                      onPressed: () => reply(option),
+                      child: Text(option, overflow: TextOverflow.ellipsis),
+                    )
+                else
+                  TpButton(
+                    onPressed: () =>
+                        reply(method == 'confirm' ? 'true' : _input.text),
+                    child: Text(l.chatPaneAllow),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

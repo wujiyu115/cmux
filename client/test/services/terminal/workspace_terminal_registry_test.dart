@@ -1,7 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teampilot/models/pane_mode.dart';
+import 'package:teampilot/models/runtime_target.dart';
 import 'package:teampilot/models/terminal_split.dart';
 import 'package:teampilot/models/workspace_terminal_session_spec.dart';
+import 'package:teampilot/services/chat/chat_transcript_session.dart';
+import 'package:teampilot/services/chat/workspace_chat_transcript.dart';
+import 'package:teampilot/services/cli/sessions/agent_cli_session_service.dart';
+import 'package:teampilot/services/cli/sessions/agent_cli_sessions.dart';
 import 'package:teampilot/services/terminal/terminal_session.dart';
 import 'package:teampilot/services/terminal/workspace_terminal_registry.dart';
 
@@ -37,10 +42,82 @@ void main() {
 
     expect(group.entryById(chat.id)?.mode, PaneMode.chat);
     expect(shell.mode, PaneMode.terminal, reason: 'the default is a shell');
+    final original = shell.session;
+    group.togglePaneView(shell.id);
+    expect(shell.view, PaneMode.chat);
+    expect(shell.mode, PaneMode.terminal);
+    expect(shell.startsAgent, isFalse);
+    group.togglePaneView(shell.id);
+    expect(shell.view, PaneMode.terminal);
+    expect(shell.session, same(original));
+    expect(chat.view, PaneMode.chat);
     registry.disposeAll();
   });
 
   group('WorkspaceTerminalRegistry', () {
+    test('closing a pane only stops its own transcript across workspaces', () {
+      final reg = WorkspaceTerminalRegistry();
+      addTearDown(reg.disposeAll);
+      final a = reg.groupFor('A');
+      final b = reg.groupFor('B');
+      final first = _add(a);
+      final second = _add(b);
+      for (final entry in [first, second]) {
+        reg.chatTranscripts.register(
+          entry.id,
+          ChatTranscriptSession(
+            paneId: entry.id,
+            resolveContext: (_) => throw UnimplementedError(),
+            target: () => throw UnimplementedError(),
+            directory: () => entry.cwd,
+            startedAt: entry.startedAt,
+          ),
+        );
+      }
+      _add(a);
+      expect(
+        reg.chatTranscripts.chatPaneIds,
+        containsAll([first.id, second.id]),
+      );
+      a.removeEntry(first.id);
+      expect(reg.chatTranscripts.chatPaneIds, [second.id]);
+      reg.disposeWorkspace('B');
+      expect(reg.chatTranscripts.chatPaneIds, isEmpty);
+    });
+
+    test(
+      'a phone can start the reader before the desktop paints a chat split',
+      () {
+        final reg = WorkspaceTerminalRegistry();
+        addTearDown(reg.disposeAll);
+        final group = reg.groupFor('A');
+        _add(group);
+        final entry = group.addPaneToSurface(
+          surfaceId: group.activeSurface!.id,
+          axis: SplitAxis.vertical,
+          cwd: '/tmp',
+          spec: const WorkspaceTerminalLocalSpec('/bin/bash'),
+          session: _testSession(),
+          mode: PaneMode.chat,
+          chatAgentCommand: 'pi',
+        );
+        final sessions = AgentCliSessionService(
+          resolveContext: (_) async => throw StateError('offline'),
+        );
+        ChatTranscriptSession open() => reg.chatTranscripts.forChatPane(
+          entry,
+          sessions: sessions,
+          targetFor: (_) => RuntimeTarget.local(),
+        );
+        final phone = open();
+        expect(phone.expectedFamily, AgentCliFamily.pi);
+        expect(phone.expectOwnSession, isTrue);
+        expect(open(), same(phone));
+        group.removeSurface(group.activeSurface!.id);
+        expect(reg.chatTranscripts[entry.id], isNull);
+      },
+    );
+
     test('groupFor lazily creates and reuses a group per workspace', () {
       final reg = WorkspaceTerminalRegistry();
       final a1 = reg.groupFor('A');

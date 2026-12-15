@@ -3,6 +3,9 @@ import 'dart:convert';
 import '../cli/sessions/agent_cli_sessions.dart';
 import 'chat_transcript_row.dart';
 
+part 'codex_chat_transcript_parser.dart';
+part 'opencode_chat_transcript_parser.dart';
+
 /// Turns one agent CLI session store into rendered rows.
 ///
 /// A parser is called with the whole session file on every change: agent CLIs
@@ -25,7 +28,8 @@ ChatTranscriptParser? chatTranscriptParserFor(AgentCliFamily family) =>
         const ClaudeStyleChatTranscriptParser(AgentCliFamily.claude),
       AgentCliFamily.pi ||
       AgentCliFamily.ohMyPi => const PiChatTranscriptParser(),
-      _ => null,
+      AgentCliFamily.codex => const CodexChatTranscriptParser(),
+      AgentCliFamily.opencode => const OpencodeChatTranscriptParser(),
     };
 
 /// Claude Code / Qoder session JSONL (`~/.claude/projects/…/*.jsonl`).
@@ -134,7 +138,6 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
           final rowIndex = openTools.remove(toolUseId);
           if (rowIndex == null) continue;
           final output = _toolResultText(block['content']);
-          if (output.isEmpty) continue;
           rows[rowIndex] = rows[rowIndex].copyWith(
             text: _clip(output, maxToolText),
             running: false,
@@ -473,6 +476,7 @@ String _toolDetail(Object? input) {
   if (input is! Map<String, Object?>) return '';
   for (final key in const [
     'command',
+    'cmd',
     'file_path',
     'notebook_path',
     'path',

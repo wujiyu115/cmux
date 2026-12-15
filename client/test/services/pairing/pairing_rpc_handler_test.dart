@@ -177,6 +177,52 @@ void main() {
     expect(frame.data['error'], isNotNull);
   });
 
+  test(
+    'chat actions require a live matching mirror and never leak into the shell',
+    () {
+      final actions = <String>[];
+      final rpc = PairingRpcHandler(
+        catalog: catalog,
+        send: sent.add,
+        uploadOpener: noopUploadOpener,
+        paneMode: (_) => PaneMode.chat,
+        chatTranscript: (_) =>
+            const ChatTranscriptSnapshot(controls: ChatControls(ready: true)),
+        chatAction: (pane, action, value, id) {
+          actions.add('$pane/$action/$value/$id');
+          return true;
+        },
+      );
+      addTearDown(rpc.dispose);
+      void call(String method, Map<String, Object?> params) => rpc.handle(
+        PairingCodec.decode(
+          _json({'id': 1, 'method': method, 'params': params}),
+        ),
+      );
+      void send(int sub) => call('chat.action', {
+        'sub': sub,
+        'action': 'answer',
+        'value': 'false',
+        'requestId': 'a',
+      });
+      send(1);
+      expect((decodeLast() as JsonFrame).data['error'], isNotNull);
+      call('terminal.subscribe', {'catalogId': 'ws:p1'});
+      send(2);
+      expect(actions, isEmpty);
+      send(1);
+      expect(actions, ['p1/answer/false/a']);
+      call('chat.read', {'catalogId': 'ws:p1'});
+      final data = (decodeLast() as JsonFrame).data['result'] as Map;
+      expect(data['actions'], isTrue);
+      expect(data['transcript']['controls']['ready'], true);
+      call('terminal.unsubscribe', {'sub': 1});
+      send(1);
+      expect(actions, hasLength(1));
+      verifyNever(() => session.writeRemoteInput(any()));
+    },
+  );
+
   test('subscribe replies sub/cols/rows/seq and sends snapshot first', () async {
     final buffer = RecentPtyBuffer()..append(Uint8List.fromList([1, 2, 3]));
     when(() => session.recentBuffer).thenReturn(buffer);

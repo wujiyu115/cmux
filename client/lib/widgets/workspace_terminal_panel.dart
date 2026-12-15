@@ -21,12 +21,10 @@ import '../pages/command_history/command_history_dialog.dart';
 import '../pages/command_log/command_log_dialog.dart';
 import '../services/commands/command_bus.dart';
 import '../services/commands/content_find_command_registrar.dart';
-import '../services/chat/chat_transcript_registry.dart';
-import '../services/chat/chat_transcript_session.dart';
+import '../services/chat/workspace_chat_transcript.dart';
 import '../services/commands/terminal_split_command_registrar.dart';
 import '../services/cli/sessions/agent_cli_session_service.dart';
 import '../services/cli/sessions/agent_cli_sessions.dart';
-import '../services/session/launch_command_builder.dart';
 import '../services/ssh/ssh_profile_connection_coordinator.dart';
 import '../services/terminal/terminal_clipboard_image_paste.dart';
 import '../services/terminal/terminal_layout_coordinator.dart';
@@ -35,7 +33,6 @@ import '../services/terminal/terminal_layout_coordinator.dart';
 import '../services/terminal/terminal_layout_presets.dart' as layout_presets;
 import '../services/terminal/terminal_theme_mapper.dart';
 import '../services/terminal/terminal_uri_opener.dart';
-import '../services/terminal/terminal_session_link_providers.dart';
 import '../services/host/host_interactive_shell.dart';
 import '../services/terminal/workspace_shell_connector.dart';
 import '../services/terminal/workspace_terminal_connect_coordinator.dart';
@@ -673,61 +670,41 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
       onShowAgentSessions: (position) =>
           unawaited(_showAgentSessionsMenu(position)),
       isZoomed: surface.zoomedPaneId != null,
-      chatPane: _group.activeEntry?.mode == PaneMode.chat,
-      terminalView: _showsTerminal(_group.activeEntry?.id),
-      onTogglePaneView: _group.activeEntry == null ? null : _togglePaneView,
+      chatPane: _activeEntry != null,
+      terminalView: _activeEntry?.view == PaneMode.terminal,
+      onTogglePaneView: _activeEntry == null ? null : _togglePaneView,
     );
   }
 
-  /// The conversation a chat pane shows: the same PTY, read through the CLI's
-  /// own session store, with the composer writing back into that PTY.
+  /// A single reader and action handler are shared with the paired phone.
   Widget _buildChatPane(
     WorkspaceTerminalEntry entry, {
     required Color foreground,
     required Color background,
   }) {
-    final transcript = _transcriptFor(entry);
+    final transcript = _registry.chatTranscripts.forChatPane(
+      entry,
+      sessions: context.read<AgentCliSessionService>(),
+      targetFor: _connector.runtimeTargetFor,
+    );
     return ColoredBox(
       color: background,
       child: ChatTranscriptPane(
         transcript: transcript.transcript,
-        canSend: entry.session.transportReadyForIo,
+        key: ValueKey(entry.id),
+        canSend: transcript.rpc != null || entry.session.transportReadyForIo,
         agentStarting:
-            chatAgentLaunchLine(mode: entry.mode, command: _chatAgentCommand) !=
-            null,
+            entry.startsAgent ||
+            AgentCliFamily.fromCommand(
+                  entry.commandTracker?.active?.command ?? '',
+                ) !=
+                null,
         foreground: foreground,
         background: background,
-        onSend: (text) {
-          // Tell the transcript reader what to look for: the store is what
-          // proves the prompt reached an agent, and which session the pane's
-          // own agent is really writing to.
-          transcript.markPromptSent(text);
-          entry.session.markUserTurnStarted();
-          entry.session.input.writeToPty('$text\r');
-        },
+        onAction: (action, value, requestId) => _registry.chatTranscripts
+            .perform(entry, action, value, requestId: requestId),
       ),
     );
-  }
-
-  /// Directory a pane's agent CLI keys its session store by, in that machine's
-  /// own path form. Shared by the resume menu and the chat transcript: both ask
-  /// the same question of the same store.
-  String _directoryForEntry(WorkspaceTerminalEntry entry) {
-    final target = _connector.runtimeTargetFor(entry.spec);
-    final osc7 = entry.session.engine.workingDir.value;
-    return switch (target.kind) {
-      // Local panes parse OSC 7 through the host-native path semantics.
-      RuntimeKind.local =>
-        TerminalSessionLinkProviders.parseOsc7Cwd(osc7) ?? entry.cwd,
-      // WSL/SSH panes report POSIX paths the Windows-native parser would
-      // mangle, and a WSL pane's launch cwd is a Windows path needing the
-      // /mnt/<drive> conversion.
-      RuntimeKind.wsl =>
-        posixDirectoryFromOsc7(osc7) ??
-            LaunchCommandBuilder.windowsPathToWsl(entry.cwd) ??
-            entry.cwd,
-      RuntimeKind.ssh => posixDirectoryFromOsc7(osc7) ?? entry.cwd,
-    };
   }
 
   /// Opens the resumable agent-CLI sessions menu anchored at the toolbar
@@ -736,7 +713,7 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     final entry = _activeEntry;
     if (entry == null) return;
     final target = _connector.runtimeTargetFor(entry.spec);
-    final directory = _directoryForEntry(entry);
+    final directory = paneSessionDirectory(entry, target);
     if (directory.trim().isEmpty) return;
     await showWorkspaceTerminalResumeMenu(
       context: context,
@@ -748,54 +725,14 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     );
   }
 
-  ChatTranscriptRegistry get _chatTranscripts => _registry.chatTranscripts;
-
-  /// Chat panes whose escape hatch is open — the pane keeps its mode and its
-  /// agent, only the view changes.
-  final Set<String> _terminalView = {};
-
-  bool _showsTerminal(String? paneId) =>
-      paneId != null &&
-      _group.entryById(paneId)?.mode == PaneMode.chat &&
-      _terminalView.contains(paneId);
-
-  /// Opens or closes the escape hatch on the focused pane. Only chat panes have
-  /// one; a terminal pane is already showing its terminal.
   void _togglePaneView() {
     final entry = _activeEntry;
-    if (entry == null || entry.mode != PaneMode.chat) return;
-    setState(() {
-      if (!_terminalView.remove(entry.id)) _terminalView.add(entry.id);
-    });
-  }
-
-  /// The live transcript behind a chat pane, registering it on first paint.
-  ///
-  /// A chat pane starts its agent itself (see
-  /// `WorkspaceTerminalSessionOps.startChatAgent`), so there is nothing to
-  /// switch here: the reader only follows whatever that agent writes.
-  ChatTranscriptSession _transcriptFor(WorkspaceTerminalEntry entry) {
-    final existing = _chatTranscripts[entry.id];
-    if (existing != null) return existing;
-    final service = context.read<AgentCliSessionService>();
-    final transcript = ChatTranscriptSession(
-      paneId: entry.id,
-      resolveContext: service.resolveContextFor,
-      target: () => _connector.runtimeTargetFor(entry.spec),
-      directory: () => _directoryForEntry(entry),
-      startedAt: entry.startedAt,
-      // This pane typed its own agent command into its shell, so the only
-      // session it can be showing is the one that agent goes on to create.
-      // Before that file exists the view waits; borrowing another window's
-      // conversation here would both mislabel it and send prompts elsewhere.
-      expectOwnSession:
-          chatAgentLaunchLine(mode: entry.mode, command: _chatAgentCommand) !=
-          null,
-      sessionService: service,
-    );
-    _chatTranscripts.register(entry.id, transcript);
-    transcript.start();
-    return transcript;
+    if (entry == null) return;
+    _group.togglePaneView(entry.id);
+    if (entry.mode == PaneMode.terminal && entry.view == PaneMode.terminal) {
+      _registry.chatTranscripts.unregister(entry.id);
+    }
+    if (mounted) setState(() {});
   }
 
   /// Resolves the cwd a new split pane inherits from the currently focused
@@ -1066,7 +1003,6 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
           break;
         }
         _paneKeys.prune(_group.entries.map((e) => e.id).toSet());
-        _chatTranscripts.prune(_group.entries.map((e) => e.id).toSet());
         final splitView = TerminalSplitView(
           surface: surface,
           paneKeys: _paneKeys,
@@ -1075,10 +1011,7 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
           paneBuilder: (paneContext, paneId, key, isFocused) {
             final entry = _group.entryById(paneId);
             if (entry == null) return const SizedBox.shrink();
-            // Chat panes are chat for their whole life, and a split can mix
-            // the two: the decision belongs to the pane, not to the surface.
-            if (entry.mode == PaneMode.chat &&
-                !_terminalView.contains(paneId)) {
+            if (entry.view == PaneMode.chat) {
               return _buildChatPane(
                 entry,
                 foreground: terminalForeground,

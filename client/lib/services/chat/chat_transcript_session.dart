@@ -5,17 +5,17 @@ import 'package:flutter/foundation.dart';
 import '../../models/runtime_target.dart';
 import '../cli/sessions/agent_cli_session_service.dart';
 import '../cli/sessions/agent_cli_sessions.dart';
+import '../cli/sessions/opencode_store.dart';
 import '../storage/runtime_context.dart';
 import 'chat_transcript_parser.dart';
 import 'chat_transcript_row.dart';
+import 'pending_chat_prompt.dart';
+import 'pi_rpc_chat.dart';
 
 /// Live chat transcript of one pane's agent CLI session.
 ///
-/// The pane keeps running its agent in the terminal; this class only *reads*
-/// what the CLI itself persists, so chat mode is a second view of the same
-/// session and needs no protocol work in the CLI. Resolution goes through the
-/// runtime target's [RuntimeContext], which is what makes Windows, WSL, and SSH
-/// panes behave the same: the only difference is which filesystem answers.
+/// Native Pi delegates to [rpc]. Other agents run in the terminal and publish
+/// session files through their runtime's filesystem.
 ///
 /// Polling at human speed rather than watching the file keeps WSL cheap — every
 /// `WslFilesystem` stat is a `wsl.exe` spawn, so a native watch would be a
@@ -29,6 +29,8 @@ class ChatTranscriptSession {
     required String Function() directory,
     required DateTime startedAt,
     this.expectOwnSession = false,
+    this.expectedFamily,
+    this.rpc,
     AgentCliSessionService? sessionService,
     this.pollInterval = const Duration(milliseconds: 800),
     this.maxBytes = 4 << 20,
@@ -63,6 +65,8 @@ class ChatTranscriptSession {
   /// read; without this the pane would publish — and let the composer type
   /// into — some other window's live conversation while its own agent boots.
   final bool expectOwnSession;
+  final AgentCliFamily? expectedFamily;
+  final PiRpcChat? rpc;
 
   final Future<RuntimeContext> Function(RuntimeTarget target) _resolveContext;
   final RuntimeTarget Function() _target;
@@ -82,6 +86,7 @@ class ChatTranscriptSession {
   String? _sessionId;
   AgentCliFamily? _family;
   bool _borrowed = false;
+  (String, int, DateTime)? _lastRead;
   bool _resolving = false;
 
   /// The prompt the user just typed, until the store shows it landing.
@@ -91,13 +96,13 @@ class ChatTranscriptSession {
   /// resumed session. Sending settles it — the CLI records the prompt in the
   /// file its pane's agent is actually appending to, so a prompt that shows up
   /// in a different file than the one being read is proof of the real owner.
-  String? _pendingPrompt;
-  DateTime? _pendingSince;
+  PendingChatPrompt? _pendingPrompt;
   bool _refreshing = false;
   bool _disposed = false;
 
   /// Rows for the UI and the paired phone; identical payload either way.
-  ValueListenable<ChatTranscriptSnapshot> get transcript => _transcript;
+  ValueListenable<ChatTranscriptSnapshot> get transcript =>
+      rpc?.transcript ?? _transcript;
 
   /// Store file being read, once resolved.
   String? get resolvedPath => _path;
@@ -107,13 +112,16 @@ class ChatTranscriptSession {
   void markPromptSent(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    _pendingPrompt = trimmed;
-    _pendingSince = DateTime.now();
+    _pendingPrompt = PendingChatPrompt(trimmed, _transcript.value);
   }
 
   /// Starts polling. Idempotent.
   void start() {
     if (_disposed || _timer != null) return;
+    if (rpc != null) {
+      unawaited(rpc!.start());
+      return;
+    }
     unawaited(_refresh());
     _timer = Timer.periodic(pollInterval, (_) => unawaited(_refresh()));
   }
@@ -122,6 +130,7 @@ class ChatTranscriptSession {
     _disposed = true;
     _timer?.cancel();
     _timer = null;
+    rpc?.dispose();
     _transcript.dispose();
   }
 
@@ -130,10 +139,20 @@ class ChatTranscriptSession {
   Future<void> refreshNow() => _refresh();
 
   Future<void> _refresh() async {
-    if (_disposed || _refreshing) return;
+    if (_disposed || _refreshing || rpc != null) return;
     _refreshing = true;
     try {
+      final family = expectedFamily;
+      if (family != null && chatTranscriptParserFor(family) == null) {
+        _emit(
+          const ChatTranscriptSnapshot(
+            unavailable: ChatTranscriptUnavailable.unsupportedFamily,
+          ),
+        );
+        return;
+      }
       if (_path == null) await _resolveFile();
+      if (_disposed) return;
       final path = _path;
       if (path == null || _parser == null) {
         _emit(
@@ -160,16 +179,40 @@ class ChatTranscriptSession {
         return;
       }
       final size = stat.size ?? 0;
-      if (size == 0) {
-        _emit(ChatTranscriptSnapshot(unavailable: null, rows: const []));
+      final modified = stat.mtime;
+      // OpenCode updates sibling files or the WAL without touching metadata.
+      final version = modified == null || _family == AgentCliFamily.opencode
+          ? null
+          : (path, size, modified);
+      // A pending prompt can land in another file even if this file is idle.
+      if (version != null &&
+          version == _lastRead &&
+          _pendingPrompt == null &&
+          _transcript.value.unavailable == null) {
         return;
       }
       final offset = size > maxBytes ? size - maxBytes : 0;
-      final bytes =
-          await fs.readBytesRange(path, offset, size - offset) ?? const <int>[];
+      final bytes = _family == AgentCliFamily.opencode
+          ? await OpencodeStore.read(context, path, _sessionId!, maxBytes)
+          : size == 0
+          ? const <int>[]
+          : await fs.readBytesRange(path, offset, size - offset) ??
+                const <int>[];
       if (_disposed) return;
       var rows = _parser!.parse(bytes);
-      if (!_pendingLanded(rows)) {
+      _lastRead = bytes.length == size - offset ? version : null;
+      final pending = _pendingPrompt;
+      if (pending != null &&
+          pending.landed(
+            ChatTranscriptSnapshot(
+              rows: rows,
+              family: _family?.name,
+              sessionId: _sessionId,
+            ),
+          )) {
+        _pendingPrompt = null;
+        _borrowed = false;
+      } else if (pending != null) {
         // The prompt went into some other file, so that file — not this one —
         // is the pane's session. Render it now rather than one poll later.
         rows = await _followPendingPrompt(context, path: path) ?? rows;
@@ -197,37 +240,19 @@ class ChatTranscriptSession {
     }
   }
 
-  /// True once [rows] carries the prompt that was just sent.
-  bool _pendingLanded(List<ChatTranscriptRow> rows) {
-    final prompt = _pendingPrompt;
-    if (prompt == null) return false;
-    for (final row in rows.reversed) {
-      if (row.kind != ChatTranscriptRowKind.user) continue;
-      if (_samePrompt(row.text, prompt)) {
-        _pendingPrompt = null;
-        _pendingSince = null;
-        return true;
-      }
-    }
-    return false;
-  }
-
   /// Rebinds to whichever session file the prompt actually landed in, and
   /// returns the rows of that file so they can be shown on the same poll.
   ///
-  /// Only files touched in the last few minutes are read, and only their
-  /// newest prompt matters, so this stays one small read per candidate on the
-  /// polls that follow a send.
+  /// Check files modified since submission (allowing for coarse mtimes).
+  /// Only the newest prompt in each candidate can establish a new binding.
   Future<List<ChatTranscriptRow>?> _followPendingPrompt(
     RuntimeContext context, {
     required String path,
   }) async {
     final prompt = _pendingPrompt;
-    final since = _pendingSince;
     if (prompt == null) return null;
-    if (since != null && DateTime.now().difference(since).inSeconds > 20) {
+    if (DateTime.now().difference(prompt.sentAt).inSeconds > 20) {
       _pendingPrompt = null;
-      _pendingSince = null;
       return null;
     }
     final directory = _directory().trim();
@@ -237,15 +262,19 @@ class ChatTranscriptSession {
       records = await _sessions.listSessions(
         target: _target(),
         directory: directory,
+        family: expectedFamily,
       );
     } on Object {
       return null;
     }
     if (_disposed) return null;
-    final recent = DateTime.now().subtract(const Duration(minutes: 3));
+    final recent = prompt.sentAt.subtract(const Duration(seconds: 2));
     for (final record in records) {
       final candidate = record.filePath;
-      if (candidate == null || candidate == path) continue;
+      if (candidate == null ||
+          (candidate == path && record.sessionId == _sessionId)) {
+        continue;
+      }
       final parser = chatTranscriptParserFor(record.family);
       if (parser == null) continue;
       final updated = record.updatedAt;
@@ -262,24 +291,33 @@ class ChatTranscriptSession {
       final offset = size > maxBytes ? size - maxBytes : 0;
       final List<int> bytes;
       try {
-        bytes =
-            await context.filesystem.readBytesRange(
-              candidate,
-              offset,
-              size - offset,
-            ) ??
-            const <int>[];
+        bytes = record.family == AgentCliFamily.opencode
+            ? await OpencodeStore.read(
+                context,
+                candidate,
+                record.sessionId,
+                maxBytes,
+              )
+            : await context.filesystem.readBytesRange(
+                    candidate,
+                    offset,
+                    size - offset,
+                  ) ??
+                  const <int>[];
       } on Object {
         continue;
       }
-      if (_disposed) return null;
+      if (_disposed || _pendingPrompt != prompt) return null;
       final rows = parser.parse(bytes);
-      final landed = rows.any(
-        (row) =>
-            row.kind == ChatTranscriptRowKind.user &&
-            _samePrompt(row.text, prompt),
-      );
-      if (!landed) continue;
+      if (!prompt.landed(
+        ChatTranscriptSnapshot(
+          rows: rows,
+          family: record.family.name,
+          sessionId: record.sessionId,
+        ),
+      )) {
+        continue;
+      }
       _path = candidate;
       _sessionId = record.sessionId;
       _family = record.family;
@@ -287,19 +325,10 @@ class ChatTranscriptSession {
       _borrowed = false;
       _parser = parser;
       _pendingPrompt = null;
-      _pendingSince = null;
       return rows;
     }
     return null;
   }
-
-  /// Prompts are compared after collapsing whitespace: a CLI may trim, wrap, or
-  /// re-quote what it stored.
-  static bool _samePrompt(String stored, String sent) =>
-      _squeeze(stored) == _squeeze(sent);
-
-  static String _squeeze(String value) =>
-      value.replaceAll(RegExp(r'\s+'), ' ').trim();
 
   /// Newest session file bound to this pane's cwd that a parser understands.
   Future<void> _resolveFile() async {
@@ -311,9 +340,10 @@ class ChatTranscriptSession {
       final records = await _sessions.listSessions(
         target: _target(),
         directory: directory,
+        family: expectedFamily,
       );
       if (_disposed) return;
-      final floor = _startedAt.subtract(slack);
+      final floor = expectOwnSession ? _startedAt : _startedAt.subtract(slack);
       AgentCliSessionRecord? own;
       AgentCliSessionRecord? borrowed;
       for (final record in records) {
@@ -353,6 +383,7 @@ class ChatTranscriptSession {
   }
 
   void _forget() {
+    _lastRead = null;
     _path = null;
     _sessionId = null;
     _family = null;
@@ -375,8 +406,8 @@ class ChatTranscriptSession {
     for (final row in rows.reversed) {
       if (row.kind == ChatTranscriptRowKind.user) return true;
       if (row.kind == ChatTranscriptRowKind.tool && row.running) return true;
-      if (row.kind == ChatTranscriptRowKind.assistant ||
-          row.kind == ChatTranscriptRowKind.thought) {
+      if (row.kind == ChatTranscriptRowKind.thought) return true;
+      if (row.kind == ChatTranscriptRowKind.assistant) {
         return false;
       }
     }

@@ -1826,7 +1826,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatAgentCommandDescription =>
-      'Typed into a chat window once it is up, run by that window\'s own shell, e.g. claude, claude --permission-mode acceptEdits, or bash -lc pi. Leave empty for a plain shell.';
+      'Use a terminal command such as claude or pi. Enter pi --mode rpc for native streaming, models and confirmations on local or WSL targets. In that mode the terminal opens a separate shell.';
 
   @override
   String get hostSettingsSectionTitle => 'Desktop settings';
@@ -3965,7 +3965,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not read the session transcript.';
 
   @override
-  String get chatModeToChat => 'Back to the chat';
+  String get chatPaneStop => 'Stop generating';
+
+  @override
+  String get chatPaneModel => 'Model';
+
+  @override
+  String get chatPaneCommands => 'Slash commands';
+
+  @override
+  String get chatPaneSearch => 'Search';
+
+  @override
+  String get chatPaneNoResults => 'No matches';
+
+  @override
+  String get chatPaneAllow => 'Confirm';
+
+  @override
+  String get chatPaneReject => 'Decline';
+
+  @override
+  String get chatPaneCancel => 'Cancel';
+
+  @override
+  String get chatPaneStartingRpc => 'Connecting to Pi…';
+
+  @override
+  String get chatPaneRpcFailed =>
+      'Could not connect to Pi. Check that Pi is installed on the local or WSL target and reopen the pane.';
+
+  @override
+  String get chatPaneSendFailed =>
+      'Could not send the request. Check the connection and try again.';
+
+  @override
+  String get chatModeToChat => 'Show conversation';
 
   @override
   String get chatModeToTerminal => 'Show the terminal';

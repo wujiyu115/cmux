@@ -70,6 +70,8 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   /// Whether the mirrored pane is a conversation on the desktop, and its rows.
   /// Polled: the desktop can flip the pane at any moment, and one call answers
   /// both "which mode" and "what is in it".
+  bool _chatActions = false;
+  bool _readingChat = false;
   final _chatMode = ValueNotifier<bool>(false);
   final _chatRows = ValueNotifier<ChatTranscriptSnapshot>(
     const ChatTranscriptSnapshot(),
@@ -167,11 +169,27 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   }
 
   Future<void> _refreshChatView() async {
-    final view = await context.read<PairingClientCubit>().chatView();
-    if (!mounted || view == null) return;
-    _chatMode.value = view.isChat;
-    final transcript = view.transcript;
-    if (transcript != null) _chatRows.value = transcript;
+    if (_readingChat) return;
+    _readingChat = true;
+    final client = context.read<PairingClientCubit>();
+    final id = client.state.activeCatalogId;
+    try {
+      final view = await client.chatView();
+      if (!mounted || view == null || client.state.activeCatalogId != id) {
+        return;
+      }
+      if (_chatActions != view.actions) {
+        setState(() => _chatActions = view.actions);
+      }
+      _chatMode.value = view.isChat;
+      _chatRows.value =
+          view.transcript ??
+          const ChatTranscriptSnapshot(
+            unavailable: ChatTranscriptUnavailable.noSessionFile,
+          );
+    } finally {
+      _readingChat = false;
+    }
   }
 
   Future<void> _refreshChangeCount() async {
@@ -418,6 +436,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                         foreground: Color(
                           0xFF000000 | terminalTheme.foreground,
                         ),
+                        onAction: _chatActions ? cubit.chatAction : null,
                         onSend: (text) =>
                             cubit.sendInput(utf8.encode('$text\r')),
                       );

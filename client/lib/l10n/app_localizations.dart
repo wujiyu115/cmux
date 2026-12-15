@@ -3424,7 +3424,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatAgentCommandDescription.
   ///
   /// In en, this message translates to:
-  /// **'Typed into a chat window once it is up, run by that window\'s own shell, e.g. claude, claude --permission-mode acceptEdits, or bash -lc pi. Leave empty for a plain shell.'**
+  /// **'Use a terminal command such as claude or pi. Enter pi --mode rpc for native streaming, models and confirmations on local or WSL targets. In that mode the terminal opens a separate shell.'**
   String get chatAgentCommandDescription;
 
   /// No description provided for @hostSettingsSectionTitle.
@@ -7279,10 +7279,76 @@ abstract class AppLocalizations {
   /// **'Could not read the session transcript.'**
   String get chatPaneUnavailableRead;
 
+  /// No description provided for @chatPaneStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop generating'**
+  String get chatPaneStop;
+
+  /// No description provided for @chatPaneModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get chatPaneModel;
+
+  /// No description provided for @chatPaneCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Slash commands'**
+  String get chatPaneCommands;
+
+  /// No description provided for @chatPaneSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get chatPaneSearch;
+
+  /// No description provided for @chatPaneNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get chatPaneNoResults;
+
+  /// No description provided for @chatPaneAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get chatPaneAllow;
+
+  /// No description provided for @chatPaneReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get chatPaneReject;
+
+  /// No description provided for @chatPaneCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get chatPaneCancel;
+
+  /// No description provided for @chatPaneStartingRpc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to Pi…'**
+  String get chatPaneStartingRpc;
+
+  /// No description provided for @chatPaneRpcFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to Pi. Check that Pi is installed on the local or WSL target and reopen the pane.'**
+  String get chatPaneRpcFailed;
+
+  /// No description provided for @chatPaneSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the request. Check the connection and try again.'**
+  String get chatPaneSendFailed;
+
   /// No description provided for @chatModeToChat.
   ///
   /// In en, this message translates to:
-  /// **'Back to the chat'**
+  /// **'Show conversation'**
   String get chatModeToChat;
 
   /// No description provided for @chatModeToTerminal.

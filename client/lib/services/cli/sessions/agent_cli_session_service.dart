@@ -48,6 +48,7 @@ class AgentCliSessionService {
   Future<List<AgentCliSessionRecord>> listSessions({
     required RuntimeTarget target,
     required String directory,
+    AgentCliFamily? family,
   }) async {
     final dir = directory.trim();
     if (dir.isEmpty) return const [];
@@ -62,8 +63,11 @@ class AgentCliSessionService {
         ? _batchedTimeout
         : _timeout;
     final query = AgentCliSessionQuery(context: context, directory: dir);
+    final adapters = _adapters.where(
+      (a) => family == null || a.family == family,
+    );
     final results = await Future.wait(
-      _adapters.map((adapter) => _safeList(adapter, query, timeout)),
+      adapters.map((adapter) => _safeList(adapter, query, timeout)),
     );
     final records = [for (final result in results) ...result];
     records.sort(_newestFirst);

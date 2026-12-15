@@ -47,18 +47,6 @@ class ChatTranscriptRegistry {
     _notify();
   }
 
-  /// Drops panes that no longer exist in their group, so a closed pane's poll
-  /// stops with it.
-  void prune(Set<String> livePaneIds) {
-    final stale = [
-      for (final paneId in _byPane.keys)
-        if (!livePaneIds.contains(paneId)) paneId,
-    ];
-    for (final paneId in stale) {
-      unregister(paneId);
-    }
-  }
-
   void dispose() {
     for (final session in _byPane.values) {
       session.dispose();

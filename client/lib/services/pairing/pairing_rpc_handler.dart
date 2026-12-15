@@ -40,15 +40,19 @@ class _Subscription {
   var gitFiles = const <String, bool>{};
 }
 
-/// Live chat transcript of one pane, or null when that pane shows the terminal.
-/// Keyed by pane id (`catalogId` without its `ws:` prefix) because the chat
-/// registry is per live pane, not per wire session.
+/// A chat action on a subscribed pane, including an optional dialog ID.
+typedef PairingChatAction =
+    bool Function(
+      String paneId,
+      String action,
+      String value,
+      String? requestId,
+    );
+
 typedef PairingChatTranscriptProvider =
     ChatTranscriptSnapshot? Function(String paneId);
 
-/// Mode a live pane was created in. The pane owns this, not the transcript:
-/// a chat pane and a terminal pane are different things now, and the phone has
-/// to render the one the desktop actually made.
+/// Current view advertised to the phone, independent of the launch mode.
 typedef PairingPaneModeProvider = PaneMode Function(String paneId);
 
 /// Host-wide defaults for panes a paired phone may read, and change.
@@ -95,6 +99,7 @@ class PairingRpcHandler {
     PairingGitChangesProvider? gitChanges,
     PairingGitDiffProvider? gitDiff,
     PairingChatTranscriptProvider? chatTranscript,
+    PairingChatAction? chatAction,
     PairingPaneModeProvider? paneMode,
     PairingPaneDefaultsReader? paneDefaults,
     PairingPaneDefaultsApplier? applyPaneDefaults,
@@ -120,6 +125,7 @@ class PairingRpcHandler {
        _gitChanges = gitChanges,
        _gitDiff = gitDiff,
        _chatTranscript = chatTranscript,
+       _chatAction = chatAction,
        _paneMode = paneMode,
        _paneDefaults = paneDefaults,
        _applyPaneDefaults = applyPaneDefaults,
@@ -152,6 +158,7 @@ class PairingRpcHandler {
   final PairingGitChangesProvider? _gitChanges;
   final PairingGitDiffProvider? _gitDiff;
   final PairingChatTranscriptProvider? _chatTranscript;
+  final PairingChatAction? _chatAction;
   final PairingPaneModeProvider? _paneMode;
   final PairingPaneDefaultsReader? _paneDefaults;
   final PairingPaneDefaultsApplier? _applyPaneDefaults;
@@ -169,7 +176,15 @@ class PairingRpcHandler {
       case JsonFrame(:final data):
         _handleJson(data);
       case InputFrame(:final sub, :final bytes):
-        _subs[sub]?.session.writeRemoteInput(bytes);
+        final subscription = _subs[sub];
+        if (subscription == null) return;
+        final entry = _catalog.resolve(subscription.catalogId);
+        if (entry == null || entry.session != subscription.session) return;
+        if (_modeFor(entry.ref.paneId) == PaneMode.chat &&
+            _chatTranscriptFor(entry.ref.paneId)?.controls != null) {
+          return;
+        }
+        subscription.session.writeRemoteInput(bytes);
       case OutputFrame():
       case SnapshotFrame():
         // Host never receives output/snapshot frames — ignore defensively.
@@ -208,6 +223,8 @@ class PairingRpcHandler {
         _subscribe(id, params);
       case 'chat.read':
         _chatRead(id, params);
+      case 'chat.action':
+        _handleChatAction(id, params);
       case 'terminal.unsubscribe':
         _unsubscribe(params);
         _replyResult(id, const {'ok': true});
@@ -295,9 +312,28 @@ class PairingRpcHandler {
     }
   }
 
-  /// `chat.read` answers for one pane: the mode it was created in plus, in chat
-  /// mode, the rows. The phone polls it for *content*; the mode is a property of
-  /// the pane and only changes when the pane does.
+  /// Resolve against the caller's active mirror before dispatching a request.
+  void _handleChatAction(Object? id, Map<String, Object?> params) {
+    final sub = _subs[params['sub']];
+    final entry = sub == null ? null : _catalog.resolve(sub.catalogId);
+    final action = params['action'];
+    final value = params['value'];
+    final requestId = params['requestId'];
+    if (_chatAction == null ||
+        entry == null ||
+        sub == null ||
+        entry.session != sub.session ||
+        _modeFor(entry.ref.paneId) != PaneMode.chat ||
+        action is! String ||
+        value is! String ||
+        (requestId != null && requestId is! String) ||
+        !_chatAction(entry.ref.paneId, action, value, requestId as String?)) {
+      _replyError(id, 'chat.action rejected');
+      return;
+    }
+    _replyResult(id, const {'ok': true});
+  }
+
   void _chatRead(Object? id, Map<String, Object?> params) {
     final catalogId = params['catalogId'];
     if (catalogId is! String || catalogId.isEmpty) {
@@ -312,6 +348,7 @@ class PairingRpcHandler {
     final snapshot = _chatTranscriptFor(entry.ref.paneId);
     _replyResult(id, {
       'mode': _modeFor(entry.ref.paneId).wire,
+      if (_chatAction != null) 'actions': true,
       if (snapshot != null) 'transcript': snapshot.toJson(),
     });
   }

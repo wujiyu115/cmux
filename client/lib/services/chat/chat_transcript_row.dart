@@ -149,6 +149,7 @@ class ChatTranscriptSnapshot {
     this.family,
     this.busy = false,
     this.borrowed = false,
+    this.controls,
   });
 
   final List<ChatTranscriptRow> rows;
@@ -168,6 +169,9 @@ class ChatTranscriptSnapshot {
   /// same). Worth saying out loud: a prompt here may not reach this agent.
   final bool borrowed;
 
+  /// Present only for structured sessions. The phone uses the same choices.
+  final ChatControls? controls;
+
   bool get isEmpty => rows.isEmpty;
 
   bool get isAvailable => unavailable == null;
@@ -179,6 +183,7 @@ class ChatTranscriptSnapshot {
     if (family != null) 'family': family,
     if (busy) 'busy': true,
     if (borrowed) 'borrowed': true,
+    if (controls != null) 'controls': controls!.toJson(),
   };
 
   @override
@@ -189,6 +194,7 @@ class ChatTranscriptSnapshot {
           other.sessionId == sessionId &&
           other.family == family &&
           other.busy == busy &&
+          other.controls == controls &&
           other.borrowed == borrowed &&
           listEquals(other.rows, rows);
 
@@ -199,6 +205,49 @@ class ChatTranscriptSnapshot {
     family,
     busy,
     borrowed,
+    controls,
     Object.hashAll(rows),
   );
+}
+
+@immutable
+class ChatControls {
+  const ChatControls({
+    this.ready = false,
+    this.failed = false,
+    this.model,
+    this.models = const [],
+    this.commands = const [],
+    this.dialog,
+    this.error,
+  });
+
+  final bool ready;
+  final bool failed;
+  final String? model;
+  final List<String> models;
+  final List<String> commands;
+  final Map<String, Object?>? dialog;
+  final String? error;
+
+  factory ChatControls.fromJson(Map<String, Object?> data) => ChatControls(
+    ready: data['ready'] == true,
+    failed: data['failed'] == true,
+    model: data['model'] as String?,
+    models: (data['models'] as List?)?.whereType<String>().toList() ?? const [],
+    commands:
+        (data['commands'] as List?)?.whereType<String>().toList() ?? const [],
+    dialog: (data['dialog'] as Map?)?.cast<String, Object?>(),
+    error: data['error'] as String?,
+  );
+
+  Map<String, Object?> toJson() => {
+    'ready': ready,
+    'failed': failed,
+    'model': model,
+    'models': models,
+    'commands': commands,
+    'dialog': dialog,
+    'error': error,
+  };
 }

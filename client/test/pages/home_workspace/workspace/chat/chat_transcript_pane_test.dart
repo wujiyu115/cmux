@@ -58,6 +58,75 @@ ChatTranscriptSnapshot _snapshot(List<ChatTranscriptRow> rows) =>
     ChatTranscriptSnapshot(rows: rows, family: 'claude', sessionId: 's1');
 
 void main() {
+  testWidgets(
+    'native controls send an explicit decision and an abort to the active agent',
+    (tester) async {
+      final actions = <String>[];
+      final transcript = ValueNotifier(
+        const ChatTranscriptSnapshot(
+          busy: true,
+          controls: ChatControls(
+            ready: true,
+            dialog: {'id': 'r1', 'method': 'confirm', 'title': 'Continue?'},
+          ),
+        ),
+      );
+      addTearDown(transcript.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: ChatTranscriptPane(
+              transcript: transcript,
+              canSend: true,
+              onSend: (_) => fail('RPC must never write to the shell'),
+              onAction: (action, value, id) {
+                actions.add('$action/$value/$id');
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Continue?'), findsOneWidget);
+      await tester.tap(find.text('Decline'));
+      await tester.pump();
+      expect(actions, ['answer/false/r1']);
+      transcript.value = const ChatTranscriptSnapshot(
+        busy: true,
+        controls: ChatControls(ready: true),
+      );
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'next draft');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(actions, ['answer/false/r1']);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'next draft',
+      );
+      await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+      await tester.pump();
+      expect(actions.last, 'stop//null');
+      transcript.value = const ChatTranscriptSnapshot(
+        controls: ChatControls(
+          ready: true,
+          models: ['provider/a'],
+          commands: ['/review'],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Slash commands'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.tap(find.byIcon(Icons.arrow_upward));
+      await tester.pump(const Duration(seconds: 6));
+      expect(actions.last, 'send/hello/null');
+      expect(find.textContaining('The prompt did not arrive'), findsNothing);
+    },
+  );
+
   testWidgets('renders prompt, answer, and tool rows', (tester) async {
     final transcript = ValueNotifier(
       _snapshot([
@@ -412,6 +481,91 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('The prompt did not arrive'), findsNothing);
+  });
+
+  testWidgets(
+    'a different prompt cannot confirm delivery and a late match clears the warning',
+    (tester) async {
+      final transcript = ValueNotifier(_snapshot(const []));
+      addTearDown(transcript.dispose);
+      await tester.pumpWidget(_host(transcript));
+      await tester.enterText(find.byType(TextField), 'my prompt');
+      await tester.tap(find.byIcon(Icons.arrow_upward));
+      transcript.value = _snapshot(const [
+        ChatTranscriptRow(
+          id: 'other',
+          kind: ChatTranscriptRowKind.user,
+          text: 'other prompt',
+        ),
+      ]);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+      expect(find.textContaining('The prompt did not arrive'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'new draft');
+      transcript.value = _snapshot(const [
+        ChatTranscriptRow(
+          id: 'mine',
+          kind: ChatTranscriptRowKind.user,
+          text: 'my prompt',
+        ),
+      ]);
+      await tester.pump();
+      expect(find.textContaining('The prompt did not arrive'), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'new draft',
+      );
+    },
+  );
+
+  testWidgets('a shorter, rebound session can confirm the same prompt', (
+    tester,
+  ) async {
+    const row = ChatTranscriptRow(
+      id: 'first',
+      kind: ChatTranscriptRowKind.user,
+      text: 'hi',
+    );
+    final transcript = ValueNotifier(_snapshot([row]));
+    addTearDown(transcript.dispose);
+    await tester.pumpWidget(_host(transcript));
+    await tester.enterText(find.byType(TextField), 'hi');
+    await tester.tap(find.byIcon(Icons.arrow_upward));
+    transcript.value = const ChatTranscriptSnapshot(
+      sessionId: 's2',
+      rows: [row],
+    );
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(find.textContaining('The prompt did not arrive'), findsNothing);
+  });
+
+  testWidgets('large replies stay visible when already at the bottom', (
+    tester,
+  ) async {
+    final transcript = ValueNotifier(_snapshot(const []));
+    addTearDown(transcript.dispose);
+    await tester.pumpWidget(_host(transcript));
+    transcript.value = _snapshot([
+      ChatTranscriptRow(
+        id: 'long',
+        kind: ChatTranscriptRowKind.assistant,
+        text: 'line\n' * 100,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
+    expect(scroll.position.extentAfter, 0);
+    transcript.value = _snapshot([
+      ...transcript.value.rows,
+      ChatTranscriptRow(
+        id: 'next',
+        kind: ChatTranscriptRowKind.assistant,
+        text: 'more\n' * 100,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(scroll.position.extentAfter, 0);
   });
 
   testWidgets('new rows follow the reader only at the bottom', (tester) async {

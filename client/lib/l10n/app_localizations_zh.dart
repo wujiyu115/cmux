@@ -1763,7 +1763,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatAgentCommandDescription =>
-      '聊天窗口建好后自动敲进终端的命令，跑在该窗口自己的 shell 里，例如 claude、claude --permission-mode acceptEdits、bash -lc pi。留空则只开一个普通 shell。';
+      '可填写 claude、pi 等终端命令。本机和 WSL 可填 pi --mode rpc，启用原生流式聊天、模型选择和确认卡片。此时终端是独立的 shell。';
 
   @override
   String get hostSettingsSectionTitle => '桌面端设置';
@@ -3820,7 +3820,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatPaneUnavailableRead => '读取会话记录失败。';
 
   @override
-  String get chatModeToChat => '回到对话';
+  String get chatPaneStop => '停止生成';
+
+  @override
+  String get chatPaneModel => '模型';
+
+  @override
+  String get chatPaneCommands => '斜杠命令';
+
+  @override
+  String get chatPaneSearch => '搜索';
+
+  @override
+  String get chatPaneNoResults => '没有匹配项';
+
+  @override
+  String get chatPaneAllow => '确认';
+
+  @override
+  String get chatPaneReject => '拒绝';
+
+  @override
+  String get chatPaneCancel => '取消';
+
+  @override
+  String get chatPaneStartingRpc => '正在连接 Pi…';
+
+  @override
+  String get chatPaneRpcFailed => '无法连接 Pi。请确认本机或 WSL 中已安装 Pi，然后重新打开窗格。';
+
+  @override
+  String get chatPaneSendFailed => '请求发送失败，请检查连接后重试。';
+
+  @override
+  String get chatModeToChat => '查看对话';
 
   @override
   String get chatModeToTerminal => '查看终端';

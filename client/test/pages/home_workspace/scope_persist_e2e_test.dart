@@ -9,13 +9,23 @@ import 'package:teampilot/models/workspace_folder.dart';
 import 'package:teampilot/pages/home_workspace/workspace_quick_open_scope_dialog.dart';
 import 'package:teampilot/repositories/session_repository.dart';
 
+import '../../support/post_frame_test_harness.dart';
+
 void main() {
   testWidgets(
     'scope rules survive closing the dialog without a save action (e2e)',
     (tester) async {
       await tester.runAsync(() async {
         final tmp = await Directory.systemTemp.createTemp('scope_e2e_');
-        addTearDown(() => tmp.deleteSync(recursive: true));
+        addTearDown(() async {
+          // Windows can retain a handle briefly after the final read.
+          await deleteTempDirBestEffort(tmp);
+          expect(
+            await tmp.exists(),
+            isFalse,
+            reason: 'Temporary workspace still in use',
+          );
+        });
 
         final repo = SessionRepository(rootDir: tmp.path);
         final ws = await repo.createWorkspace([
@@ -60,16 +70,20 @@ void main() {
         await tester.pumpAndSettle();
 
         final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-        final field = find.widgetWithText(
-          TextField,
-          l10n.workspaceQuickOpenScopeAddPathHint,
-        ).first;
+        final field = find
+            .widgetWithText(TextField, l10n.workspaceQuickOpenScopeAddPathHint)
+            .first;
+        final persisted = chat.stream.firstWhere(
+          (state) =>
+              state.workspaces.single.indexDirRules.excluded.contains('common'),
+        );
         await tester.enterText(field, 'common');
         await tester.tap(find.byIcon(Icons.add_rounded).first);
         await tester.pump();
         expect(find.text('common'), findsWidgets);
-        // Let the immediate persist reach disk before closing.
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        // The cubit emits after the repository has saved and reloaded the
+        // workspace. Disk IO may take longer than a frame under CI load.
+        await persisted.timeout(const Duration(seconds: 10));
 
         // Close via the header X — there is no save action to click, and none
         // is needed: the add already persisted.
@@ -78,12 +92,11 @@ void main() {
         await closed;
 
         // Cubit state must carry the rules...
-        expect(
-          chat.state.workspaces.single.indexDirRules.excluded,
-          ['common'],
-        );
+        expect(chat.state.workspaces.single.indexDirRules.excluded, ['common']);
         // ...and disk must too (fresh repository instance, like an app restart).
-        final disk = await SessionRepository(rootDir: tmp.path).loadWorkspaces();
+        final disk = await SessionRepository(
+          rootDir: tmp.path,
+        ).loadWorkspaces();
         expect(disk.single.indexDirRules.excluded, ['common']);
       });
     },

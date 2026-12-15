@@ -4,6 +4,7 @@ import 'package:flutter_alacritty/flutter_alacritty.dart';
 import '../../models/pane_mode.dart';
 import '../../models/terminal_split.dart';
 import '../../models/workspace_terminal_session_spec.dart';
+import '../chat/pi_rpc_chat.dart';
 import 'workspace_shell_connector.dart';
 import 'workspace_terminal_connect_coordinator.dart';
 import 'workspace_terminal_registry.dart';
@@ -16,7 +17,7 @@ import 'workspace_terminal_registry.dart';
 String? chatAgentLaunchLine({required PaneMode mode, required String command}) {
   if (mode != PaneMode.chat) return null;
   final trimmed = command.trim();
-  if (trimmed.isEmpty) return null;
+  if (trimmed.isEmpty || PiRpcChat.matches(trimmed)) return null;
   return '$trimmed\r';
 }
 
@@ -53,6 +54,7 @@ class WorkspaceTerminalSessionOps {
       spec: spec,
       session: session,
       select: select,
+      chatAgentCommand: chatAgentCommand,
       titleLabel: label,
       followWorkspace: followWorkspace,
       mode: mode,
@@ -109,6 +111,7 @@ class WorkspaceTerminalSessionOps {
       spec: spec,
       session: session,
       anchorPaneId: anchorPaneId,
+      chatAgentCommand: chatAgentCommand,
       titleLabel: label,
       followWorkspace: followWorkspace,
       mode: mode,
@@ -150,14 +153,16 @@ class WorkspaceTerminalSessionOps {
       command: chatAgentCommand,
     );
     if (line == null) return;
-    final alive = () => !entry.session.isDisposed && (mounted?.call() ?? true);
+    bool alive() => !entry.session.isDisposed && (mounted?.call() ?? true);
     if (!alive()) return;
     // `connect` returns as soon as the transport exists; bytes written before
     // the PTY is ready for IO are dropped, so wait for it. A local shell is up
     // in a tick; an SSH one may take seconds.
-    for (var waited = Duration.zero;
-        !entry.session.transportReadyForIo;
-        waited += _chatAgentReadyPoll) {
+    for (
+      var waited = Duration.zero;
+      !entry.session.transportReadyForIo;
+      waited += _chatAgentReadyPoll
+    ) {
       if (waited >= _chatAgentReadyTimeout || !alive()) return;
       await Future<void>.delayed(_chatAgentReadyPoll);
     }

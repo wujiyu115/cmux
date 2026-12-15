@@ -7,31 +7,31 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_transcript_row.dart';
+import '../../../../services/chat/pending_chat_prompt.dart';
+import 'chat_agent_controls.dart';
 import 'chat_transcript_type.dart';
 
-/// Chat view over a pane that keeps running its agent in the terminal.
-///
-/// Rows come from the CLI's own session store, so nothing here talks to the
-/// agent: the composer writes to the same PTY the terminal view writes to, and
-/// the transcript is re-read from disk. That is what makes the two views
-/// interchangeable mid-turn instead of two kinds of session.
+/// Shared transcript and composer for terminal-backed and native conversations.
 class ChatTranscriptPane extends StatefulWidget {
   const ChatTranscriptPane({
     required this.transcript,
-    required this.onSend,
+    this.onSend,
     required this.canSend,
+    this.onAction,
     this.agentStarting = false,
     this.background,
     this.foreground,
     this.composerFocusNode,
     super.key,
-  });
+  }) : assert(onAction != null || onSend != null);
 
   /// Live rows plus the reason a pane has none.
   final ValueListenable<ChatTranscriptSnapshot> transcript;
 
-  /// Sends one prompt to the pane's PTY (the caller appends the newline).
-  final ValueChanged<String> onSend;
+  /// Plain PTY fallback for older hosts without chat.action support.
+  final ValueChanged<String>? onSend;
+  final FutureOr<bool> Function(String action, String value, String? requestId)?
+  onAction;
 
   /// False while the PTY cannot take input (connecting, exited).
   final bool canSend;
@@ -57,12 +57,17 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   /// A prompt that never showed up in the store — the pane's agent may not be
   /// running, or it may be a different session than the one being read.
   bool _undelivered = false;
+  bool _actionFailed = false;
+  int _actionGeneration = 0;
   Timer? _deliveryCheck;
+  PendingChatPrompt? _pending;
+  bool _restored = false;
 
   @override
   void initState() {
     super.initState();
     widget.transcript.addListener(_onTranscriptChanged);
+    _followBottom();
   }
 
   @override
@@ -70,7 +75,16 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.transcript != widget.transcript) {
       oldWidget.transcript.removeListener(_onTranscriptChanged);
+      _deliveryCheck?.cancel();
+      _pending = null;
+      _restored = false;
+      _actionGeneration++;
+      _actionFailed = false;
+      _undelivered = false;
+      _composer.clear();
+      _expanded.clear();
       widget.transcript.addListener(_onTranscriptChanged);
+      _followBottom();
     }
   }
 
@@ -86,54 +100,97 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   /// Follows new rows only when the reader is already at the bottom, so a
   /// scroll-back is never yanked away by the next poll.
   void _onTranscriptChanged() {
+    if (_pending?.landed(widget.transcript.value) ?? false) {
+      _deliveryCheck?.cancel();
+      _pending = null;
+      if (_undelivered) {
+        if (_restored) _composer.clear();
+        setState(() => _undelivered = false);
+      }
+    }
+    // Check the *previous* extent. A long reply changes it during layout.
+    if (!_scroll.hasClients || _scroll.position.extentAfter < 120) {
+      _followBottom();
+    }
+  }
+
+  void _followBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
       final position = _scroll.position;
-      final atBottom = position.maxScrollExtent - position.pixels < 120;
-      if (!atBottom) return;
+      if (position.isScrollingNotifier.value || position.extentAfter == 0) {
+        return;
+      }
       _scroll.jumpTo(position.maxScrollExtent);
+    });
+  }
+
+  Future<void> _act(String action, String value, String? requestId) async {
+    final callback = widget.onAction;
+    if (callback == null) return;
+    final generation = ++_actionGeneration;
+    if (_actionFailed) setState(() => _actionFailed = false);
+    final ok = await callback(action, value, requestId);
+    if (!mounted || ok || generation != _actionGeneration) return;
+    setState(() {
+      _actionFailed = true;
+      if (action == 'send') {
+        _deliveryCheck?.cancel();
+        _pending = null;
+        if (_composer.text.isEmpty) _composer.text = value;
+      }
     });
   }
 
   void _send() {
     final text = _composer.text.trim();
-    if (text.isEmpty || !_canType(widget.transcript.value)) return;
-    final promptsBefore = _promptCount();
-    _composer.clear();
-    setState(() => _undelivered = false);
-    widget.onSend(text);
-    _checkDelivery(text, promptsBefore);
-  }
-
-  /// The store is the only proof a prompt reached the agent: the CLI writes the
-  /// user record as it receives it. If nothing new shows up, say so and hand the
-  /// text back instead of letting it disappear.
-  void _checkDelivery(String text, int promptsBefore) {
+    final snapshot = widget.transcript.value;
+    if (text.isEmpty ||
+        !_canType(snapshot) ||
+        (snapshot.controls != null && snapshot.busy)) {
+      return;
+    }
     _deliveryCheck?.cancel();
-    _deliveryCheck = Timer(const Duration(seconds: 5), () {
-      if (!mounted || _promptCount() > promptsBefore) return;
-      setState(() {
-        _undelivered = true;
-        if (_composer.text.isEmpty) _composer.text = text;
+    _pending = null;
+    _composer.clear();
+    _restored = false;
+    setState(() => _undelivered = false);
+    if (snapshot.controls == null && !text.startsWith('/')) {
+      _pending = PendingChatPrompt(text, snapshot);
+      _deliveryCheck = Timer(const Duration(seconds: 5), () {
+        if (!mounted || _pending == null) return;
+        setState(() {
+          _undelivered = true;
+          if (_composer.text.isEmpty) {
+            _composer.text = text;
+            _restored = true;
+          }
+        });
       });
-    });
+    }
+    if (widget.onAction != null) {
+      unawaited(_act('send', text, null));
+    } else if (snapshot.controls == null) {
+      widget.onSend?.call(text);
+    }
   }
-
-  int _promptCount() => widget.transcript.value.rows
-      .where((row) => row.kind == ChatTranscriptRowKind.user)
-      .length;
 
   /// Composing needs a live PTY *and* a session store to read the answer back
   /// from. Without one the prompt would land in a bare shell and vanish — no
   /// bubble, no error — so the composer states why instead.
   bool _canType(ChatTranscriptSnapshot snapshot) {
     if (!widget.canSend) return false;
-    // A chat pane started its own agent: the session file may simply not
-    // exist yet, but the PTY is right there and will take the prompt.
-    if (widget.agentStarting) return true;
+    final controls = snapshot.controls;
+    if (controls != null) {
+      // Keep the draft editable while Pi is streaming. Send waits for idle.
+      return widget.onAction != null &&
+          controls.ready &&
+          controls.dialog == null;
+    }
     return switch (snapshot.unavailable) {
+      // Pi may create its store only after the first prompt.
+      ChatTranscriptUnavailable.noSessionFile => widget.agentStarting,
       ChatTranscriptUnavailable.noDirectory ||
-      ChatTranscriptUnavailable.noSessionFile ||
       ChatTranscriptUnavailable.unsupportedFamily => false,
       // A failed read is a snapshot problem, not proof the agent is gone.
       ChatTranscriptUnavailable.readFailed || null => true,
@@ -171,6 +228,28 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                       : context.l10n.chatPanePromptUndelivered,
                   Icons.error_outline,
                 ),
+              if (_actionFailed)
+                _buildNotice(
+                  context,
+                  context.l10n.chatPaneSendFailed,
+                  Icons.error_outline,
+                ),
+              if (snapshot.controls case final controls?)
+                ChatAgentControls(
+                  controls: controls,
+                  busy: snapshot.busy,
+                  foreground: foreground,
+                  onAction: _act,
+                  onCommand: (command) {
+                    final draft = _composer.text;
+                    final text = '$command $draft';
+                    _composer.value = TextEditingValue(
+                      text: text,
+                      selection: TextSelection.collapsed(offset: text.length),
+                    );
+                    widget.composerFocusNode?.requestFocus();
+                  },
+                ),
               TpSeparator(color: foreground.withValues(alpha: 0.12)),
               _buildComposer(context, foreground, snapshot),
             ],
@@ -190,6 +269,8 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     final unavailable = snapshot.unavailable;
     if (snapshot.rows.isEmpty) {
       final String message = switch (unavailable) {
+        null when snapshot.controls?.failed == true => '',
+        null when snapshot.controls?.ready == false => l10n.chatPaneStartingRpc,
         null => l10n.chatPaneEmpty,
         ChatTranscriptUnavailable.noDirectory =>
           l10n.chatPaneUnavailableNoDirectory,
@@ -329,6 +410,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                 },
                 child: TextField(
                   controller: _composer,
+                  onChanged: (_) => _restored = false,
                   focusNode: widget.composerFocusNode,
                   enabled: enabled,
                   minLines: 1,
@@ -338,7 +420,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                   style: type.bodyIn(foreground),
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: enabled
+                    hintText: enabled || snapshot.controls != null
                         ? l10n.chatPaneComposerHint
                         : l10n.chatPaneComposerNeedsAgent,
                     hintStyle: type.bodyIn(foreground.withValues(alpha: 0.4)),
@@ -358,12 +440,22 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
             ),
           ),
           const SizedBox(width: 8),
-          TpIconButton(
-            icon: Icons.arrow_upward,
-            tooltip: l10n.chatPaneSend,
-            enabled: enabled,
-            onTap: _send,
-          ),
+          if (snapshot.busy && widget.onAction != null)
+            TpIconButton(
+              icon: Icons.stop_circle_outlined,
+              tooltip: l10n.chatPaneStop,
+              enabled: widget.canSend,
+              onTap: () => unawaited(_act('stop', '', null)),
+            ),
+          // Terminal stores can omit an interruption marker. Keep send
+          // available when the last user record has no reply.
+          if (snapshot.controls == null || !snapshot.busy)
+            TpIconButton(
+              icon: Icons.arrow_upward,
+              tooltip: l10n.chatPaneSend,
+              enabled: enabled,
+              onTap: _send,
+            ),
         ],
       ),
     );

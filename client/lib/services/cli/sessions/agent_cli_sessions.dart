@@ -8,6 +8,28 @@ enum AgentCliFamily {
   ohMyPi,
   pi;
 
+  /// Recognize a direct CLI launch. Leave wrappers and aliases unfiltered.
+  static AgentCliFamily? fromCommand(String command) {
+    final match = RegExp(
+      r'''^(?:"([^"]+)"|'([^']+)'|(\S+))''',
+    ).firstMatch(command.trim());
+    if (match == null) return null;
+    final executable = (match[1] ?? match[2] ?? match[3]!)
+        .split(RegExp(r'[/\\]'))
+        .last
+        .toLowerCase()
+        .replaceFirst(RegExp(r'\.(exe|cmd|bat|ps1)$'), '');
+    return switch (executable) {
+      'claude' => claude,
+      'qodercli' || 'qoder' => qoder,
+      'codex' => codex,
+      'opencode' => opencode,
+      'omp' || 'oh-my-pi' => ohMyPi,
+      'pi' => pi,
+      _ => null,
+    };
+  }
+
   /// Shell command that resumes [sessionId] in a pane running this family's
   /// CLI.
   String resumeCommand(String sessionId) => switch (this) {

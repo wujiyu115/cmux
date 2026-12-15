@@ -1,0 +1,126 @@
+part of 'chat_transcript_parser.dart';
+
+/// Codex rollouts contain both UI events and model messages. A single turn
+/// can contain both copies in either order, plus non-conversation context.
+class CodexChatTranscriptParser implements ChatTranscriptParser {
+  const CodexChatTranscriptParser();
+
+  @override
+  AgentCliFamily get family => AgentCliFamily.codex;
+
+  @override
+  List<ChatTranscriptRow> parse(List<int> bytes) {
+    final rows = <ChatTranscriptRow>[];
+    final tools = <String, int>{};
+    String? lastSource;
+    final occurrences = <String, int>{};
+    for (final line in _jsonLines(bytes)) {
+      final source = _asString(line['type']);
+      final at = _timestamp(line['timestamp']);
+      final stamp = '${line['timestamp'] ?? ''}:$source';
+      final index = occurrences.update(stamp, (i) => i + 1, ifAbsent: () => 0);
+      final id = 'codex:$stamp:$index';
+      if (source == 'compacted') {
+        rows.add(
+          ChatTranscriptRow(
+            id: id,
+            kind: ChatTranscriptRowKind.notice,
+            text: 'compacted',
+            at: at,
+          ),
+        );
+        continue;
+      }
+      final payload = line['payload'];
+      if (payload is! Map<String, Object?>) continue;
+      void message(ChatTranscriptRowKind kind, String text) {
+        final body = text.trim();
+        if (body.isEmpty) return;
+        if (kind == ChatTranscriptRowKind.user &&
+            (body.startsWith('<environment_context>') ||
+                body.startsWith('# AGENTS.md instructions for ') ||
+                body.startsWith('<permissions instructions>') ||
+                body.startsWith('<turn_aborted>'))) {
+          return;
+        }
+        final last = rows.lastOrNull;
+        if (lastSource != null &&
+            lastSource != source &&
+            last?.kind == kind &&
+            last?.text == body) {
+          lastSource = null;
+          return;
+        }
+        rows.add(ChatTranscriptRow(id: id, kind: kind, text: body, at: at));
+        lastSource = source;
+      }
+
+      final type = payload['type'];
+      if (source == 'event_msg') {
+        switch (type) {
+          case 'user_message':
+            message(ChatTranscriptRowKind.user, _asString(payload['message']));
+          case 'agent_message':
+            message(
+              ChatTranscriptRowKind.assistant,
+              _asString(payload['message']),
+            );
+          case 'agent_reasoning':
+            message(ChatTranscriptRowKind.thought, _asString(payload['text']));
+        }
+        continue;
+      }
+      if (source != 'response_item') continue;
+      final call = _asString(payload['call_id']);
+      switch (type) {
+        case 'message':
+          final role = payload['role'];
+          if (role != 'user' && role != 'assistant') continue;
+          message(
+            role == 'user'
+                ? ChatTranscriptRowKind.user
+                : ChatTranscriptRowKind.assistant,
+            _content(payload['content']),
+          );
+        case 'reasoning':
+          message(ChatTranscriptRowKind.thought, _content(payload['summary']));
+        case 'function_call':
+        case 'custom_tool_call':
+          if (call.isEmpty) continue;
+          tools[call] = rows.length;
+          final args = payload['arguments'];
+          rows.add(
+            ChatTranscriptRow(
+              id: 'codex:tool:$call',
+              kind: ChatTranscriptRowKind.tool,
+              toolName: _asString(payload['name']),
+              detail: _toolDetail(args is String ? _tryJsonLine(args) : args),
+              running: true,
+              at: at,
+            ),
+          );
+        case 'function_call_output':
+        case 'custom_tool_call_output':
+          final row = tools.remove(call);
+          if (row == null) continue;
+          rows[row] = rows[row].copyWith(
+            running: false,
+            text: _clip(
+              _content(payload['output']),
+              ClaudeStyleChatTranscriptParser.maxToolText,
+            ),
+          );
+      }
+    }
+    return rows;
+  }
+
+  String _content(Object? value) {
+    if (value is String) return value;
+    if (value is! List) return '';
+    return _joinBlocks([
+      for (final block in value)
+        if (block is Map<String, Object?>) _asString(block['text']),
+    ]);
+  }
+}

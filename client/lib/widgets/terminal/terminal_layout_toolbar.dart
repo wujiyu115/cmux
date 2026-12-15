@@ -42,16 +42,14 @@ class TerminalLayoutToolbar extends StatelessWidget {
   /// Whether the active surface currently has a zoomed pane (drives the icon).
   final bool isZoomed;
 
-  /// True when the focused pane *is* a chat pane. A chat pane still runs its
-  /// agent in a PTY, so the terminal stays one click away as an escape hatch
-  /// (permission prompts, a stuck CLI, running something by hand).
+  /// Enables switching views on the focused pane.
   final bool chatPane;
 
   /// True when this chat pane is temporarily showing its terminal instead of
   /// the conversation.
   final bool terminalView;
 
-  /// Flips the escape hatch. Null hides it (plain terminal panes never get it).
+  /// Switches the presentation of this pane without restarting the shell.
   final VoidCallback? onTogglePaneView;
 
   static const double kToolbarHeight = 32;

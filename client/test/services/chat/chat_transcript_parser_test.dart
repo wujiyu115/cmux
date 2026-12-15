@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teampilot/services/chat/chat_transcript_parser.dart';
@@ -232,8 +233,91 @@ void main() {
     expect(rows.single.text.length, lessThanOrEqualTo(4001));
   });
 
-  test('a family without a parser reports unsupported', () {
-    expect(chatTranscriptParserFor(AgentCliFamily.codex), isNull);
+  group('Codex rollouts', () {
+    final parser = chatTranscriptParserFor(AgentCliFamily.codex);
+    List<ChatTranscriptRow> fixture(String name) => parser!.parse(
+      File('test/fixtures/session_history/codex/$name.jsonl').readAsBytesSync(),
+    );
+
+    test('skips environment, developer and completion echoes', () {
+      final rows = fixture('basic');
+      expect(rows.map((r) => r.text), [
+        'list files',
+        'a.txt\nb.txt',
+        'Here are the files.',
+      ]);
+      expect(rows[1].detail, 'ls');
+      expect(rows[1].running, isFalse);
+    });
+
+    test('pairs tool calls and renders public reasoning summaries', () {
+      final rows = fixture('reasoning_and_tools');
+      expect(rows.map((r) => r.kind), [
+        ChatTranscriptRowKind.user,
+        ChatTranscriptRowKind.thought,
+        ChatTranscriptRowKind.tool,
+        ChatTranscriptRowKind.assistant,
+      ]);
+      expect(rows[2].toolName, 'shell_command');
+      expect(rows[2].text, contains('/tmp/demo'));
+    });
+
+    test(
+      'keeps repeated turns but collapses duplicate event and item records',
+      () {
+        final turn = [
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'message',
+              'role': 'user',
+              'content': [
+                {'type': 'input_text', 'text': 'hi'},
+              ],
+            },
+          },
+          {
+            'type': 'event_msg',
+            'payload': {'type': 'user_message', 'message': 'hi'},
+          },
+          {
+            'type': 'event_msg',
+            'payload': {'type': 'agent_message', 'message': 'ok'},
+          },
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'message',
+              'role': 'assistant',
+              'content': [
+                {'type': 'output_text', 'text': 'ok'},
+              ],
+            },
+          },
+        ];
+        final rows = parser!.parse(
+          _jsonl([
+            ...turn,
+            ...turn,
+            {
+              'type': 'response_item',
+              'payload': {
+                'type': 'custom_tool_call',
+                'name': 'apply_patch',
+                'call_id': 'c',
+              },
+            },
+          ]),
+        );
+        expect(rows.map((r) => r.text), ['hi', 'ok', 'hi', 'ok', '']);
+        expect(rows.map((r) => r.id).toSet(), hasLength(5));
+        expect(rows.last.running, isTrue);
+      },
+    );
+  });
+
+  test('every supported store has a reader', () {
+    expect(chatTranscriptParserFor(AgentCliFamily.opencode), isNotNull);
     expect(chatTranscriptParserFor(AgentCliFamily.claude), isNotNull);
     expect(chatTranscriptParserFor(AgentCliFamily.qoder), isNotNull);
     expect(chatTranscriptParserFor(AgentCliFamily.pi), isNotNull);

@@ -102,6 +102,7 @@ import '../services/notification/notification_recorder.dart';
 import '../services/notification/seat_input_origin.dart';
 import '../services/notification/terminal_idle_notification_service.dart';
 import '../services/terminal/command_log_sink.dart';
+import '../services/chat/workspace_chat_transcript.dart';
 import '../services/cli/sessions/agent_cli_session_service.dart';
 import '../services/session/session_lifecycle_service.dart';
 import '../services/ssh/ssh_client_factory.dart';
@@ -1232,14 +1233,29 @@ Future<AppShell> buildAppShell({
       targetIndex: pairingTargetIndex,
       gitChanges: pairingGitChanges,
       gitDiff: pairingGitDiff,
-      // A pane in chat mode is listed (and answered) as chat; the phone
-      // renders the transcript this returns instead of the mirror.
-      chatTranscript: (paneId) =>
-          workspaceTerminalRegistry.chatTranscripts[paneId]?.transcript.value,
-      // The pane's mode, not the transcript registry's: a chat pane exists
-      // as a chat pane from creation, whether or not it has painted yet.
+      // A phone may request a background pane before its first desktop paint.
+      chatTranscript: (paneId) {
+        final entry = workspaceTerminalRegistry.locatePane(paneId)?.$2;
+        if (entry == null || entry.view != PaneMode.chat) return null;
+        final reader = workspaceTerminalRegistry.chatTranscripts.forChatPane(
+          entry,
+          sessions: agentCliSessions,
+          targetFor: workspaceShellConnector.runtimeTargetFor,
+        );
+        return reader.transcript.value;
+      },
+      chatAction: (paneId, action, value, requestId) {
+        final entry = workspaceTerminalRegistry.locatePane(paneId)?.$2;
+        return entry != null &&
+            workspaceTerminalRegistry.chatTranscripts.perform(
+              entry,
+              action,
+              value,
+              requestId: requestId,
+            );
+      },
       paneMode: (paneId) =>
-          workspaceTerminalRegistry.locatePane(paneId)?.$2.mode ??
+          workspaceTerminalRegistry.locatePane(paneId)?.$2.view ??
           PaneMode.terminal,
       // Read through the cubit, not a cached copy: the phone's edit lands in the
       // same preferences the desktop's own settings screen writes.

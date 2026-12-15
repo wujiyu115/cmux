@@ -59,6 +59,7 @@ class WorkspaceTerminalEntry {
     required this.session,
     this.followWorkspace = false,
     this.mode = PaneMode.terminal,
+    this.chatAgentCommand = '',
   }) : controller = TerminalController();
 
   final String id;
@@ -75,6 +76,15 @@ class WorkspaceTerminalEntry {
   /// What this pane is: a shell or a conversation. Fixed at creation — a chat
   /// pane starts its agent, so there is nothing to flip afterwards.
   final PaneMode mode;
+
+  /// Captured at creation. Settings changes apply only to future panes.
+  final String chatAgentCommand;
+
+  // Viewing an existing terminal as chat never reruns the launch command.
+  late PaneMode _view = mode;
+  PaneMode get view => _view;
+  bool get startsAgent =>
+      mode == PaneMode.chat && chatAgentCommand.trim().isNotEmpty;
 
   WorkspaceTerminalSessionSpec spec;
   TerminalSession session;
@@ -132,6 +142,7 @@ class WorkspaceTerminalEntry {
 class WorkspaceTerminalGroup extends ChangeNotifier {
   WorkspaceTerminalGroup({
     this.workspaceId = '',
+    this.onPaneDisposed,
     String Function()? workspaceLabel,
     TerminalNotificationBridgeFactory? notificationBridgeFactory,
     ShellCommandTrackerFactory? commandTrackerFactory,
@@ -143,6 +154,12 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
 
   /// Owning workspace tab id; empty in tests that build a bare group.
   final String workspaceId;
+  final ValueChanged<String>? onPaneDisposed;
+
+  void _disposePane(WorkspaceTerminalEntry entry) {
+    onPaneDisposed?.call(entry.id);
+    entry.dispose();
+  }
 
   /// Workspace display name, resolved lazily (workspaces load asynchronously).
   final String Function() _workspaceLabel;
@@ -243,6 +260,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     String titleLabel = '',
     bool followWorkspace = false,
     PaneMode mode = PaneMode.terminal,
+    String chatAgentCommand = '',
   }) {
     final entry = _newEntry(
       cwd: cwd,
@@ -251,6 +269,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
       titleLabel: titleLabel,
       followWorkspace: followWorkspace,
       mode: mode,
+      chatAgentCommand: chatAgentCommand,
     );
     _entries.add(entry);
     final surface = TerminalSurface.single(
@@ -277,6 +296,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     String titleLabel = '',
     bool followWorkspace = false,
     PaneMode mode = PaneMode.terminal,
+    String chatAgentCommand = '',
   }) {
     final surface = surfaceById(surfaceId);
     if (surface == null) {
@@ -289,6 +309,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
       titleLabel: titleLabel,
       followWorkspace: followWorkspace,
       mode: mode,
+      chatAgentCommand: chatAgentCommand,
     );
     _entries.add(entry);
     final anchor = anchorPaneId ?? surface.focusedPaneId;
@@ -296,6 +317,15 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     _replaceSurface(surface.copyWith(root: newRoot, focusedPaneId: entry.id));
     notifyListeners();
     return entry;
+  }
+
+  void togglePaneView(String paneId) {
+    final entry = entryById(paneId);
+    if (entry == null) return;
+    entry._view = entry.view == PaneMode.chat
+        ? PaneMode.terminal
+        : PaneMode.chat;
+    notifyListeners();
   }
 
   bool removeEntry(String id) {
@@ -311,8 +341,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
         _replaceSurface(surface.withPaneRemoved(id));
       }
     }
-    _entries[index].dispose();
-    _entries.removeAt(index);
+    _disposePane(_entries.removeAt(index));
     if (_surfaces.isEmpty) {
       _activeSurfaceId = null;
       notifyListeners();
@@ -339,8 +368,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     for (final paneId in surface.paneIds) {
       final index = _entries.indexWhere((e) => e.id == paneId);
       if (index < 0) continue;
-      _entries[index].dispose();
-      _entries.removeAt(index);
+      _disposePane(_entries.removeAt(index));
     }
     _surfaces.removeAt(surfaceIndex);
     if (_surfaces.isEmpty) {
@@ -410,7 +438,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
   @override
   void dispose() {
     for (final e in _entries) {
-      e.dispose();
+      _disposePane(e);
     }
     _entries.clear();
     _surfaces.clear();
@@ -426,6 +454,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     required TerminalSession session,
     required String titleLabel,
     required bool followWorkspace,
+    required String chatAgentCommand,
     PaneMode mode = PaneMode.terminal,
   }) {
     final entry = WorkspaceTerminalEntry(
@@ -435,6 +464,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
       session: session,
       followWorkspace: followWorkspace,
       mode: mode,
+      chatAgentCommand: chatAgentCommand,
     )..titleLabel = titleLabel;
     final factory = _bridgeFactory;
     if (factory != null) {
@@ -584,6 +614,7 @@ class WorkspaceTerminalRegistry {
       _groups.putIfAbsent(workspaceId, () {
         final group = WorkspaceTerminalGroup(
           workspaceId: workspaceId,
+          onPaneDisposed: chatTranscripts.unregister,
           workspaceLabel: () => workspaceLabelResolver?.call(workspaceId) ?? '',
           notificationBridgeFactory: _bridgeFactory,
           commandTrackerFactory: _trackerFactory,

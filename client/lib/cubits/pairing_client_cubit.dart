@@ -895,6 +895,22 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// Mode and rows of the pane being mirrored. Null when nothing is mirrored, the
   /// host predates `chat.read`, or the call could not complete — the caller keeps
   /// its current view and the next poll tries again.
+  Future<bool> chatAction(
+    String action,
+    String value,
+    String? requestId,
+  ) async {
+    final sub = _activeSubscription;
+    final client = _client;
+    if (sub == null || client == null) return false;
+    try {
+      await client.chatAction(sub.sub, action, value, requestId);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<PairingChatView?> chatView() async {
     final client = _client;
     final catalogId = state.activeCatalogId;

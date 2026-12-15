@@ -605,6 +605,28 @@ void main() {
       return buffer.toString();
     }
 
+    test(
+      'newest Pi file survives a directory larger than the stat budget',
+      () async {
+        final fs = _BatchingInMemoryFilesystem();
+        for (var i = 0; i <= 70; i++) {
+          final stamp = i.toString().padLeft(3, '0');
+          final path =
+              '/home/u/.pi/agent/sessions/--home-u-proj--/'
+              '2026-11-09T13-14-26-${stamp}Z_$i.jsonl';
+          await fs.writeBytes(path, utf8.encode(piHead(sessionId: '$i')));
+          fs.mtimes[path] = DateTime.utc(2026, 11, 9, 13, 14, 26, i);
+        }
+        final records = await const PiAgentCliSessionAdapter().listSessions(
+          AgentCliSessionQuery(
+            context: _context(fs),
+            directory: '/home/u/proj',
+          ),
+        );
+        expect(records.first.sessionId, '70');
+      },
+    );
+
     test('directory rule wraps the munged cwd in double dashes', () {
       expect(
         PiAgentCliSessionAdapter.piSessionDirName(r'D:\git\teampilot'),
