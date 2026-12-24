@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -28,9 +27,6 @@ class OnboardingWizard extends StatefulWidget {
 class _OnboardingWizardState extends State<OnboardingWizard> {
   static const _pageAnimationDuration = Duration(milliseconds: 300);
   static const _maxPageViewportHeight = 520.0;
-  static const _minPageViewportHeight = 280.0;
-  /// Gap + footer buttons. Vertical page padding is subtracted separately.
-  static const _footerReserve = 96.0;
   static const _pageVerticalPadding = 16.0;
 
   late final List<OnboardingStepKind> _steps;
@@ -94,85 +90,69 @@ class _OnboardingWizardState extends State<OnboardingWizard> {
     return Scaffold(
       backgroundColor: cs.workspacePage,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Padding sits inside the LayoutBuilder, so reserve it when
-            // sizing the pinned PageView or the footer row overflows.
-            final viewportHeight = math
-                .min(
-                  _maxPageViewportHeight,
-                  constraints.maxHeight -
-                      _footerReserve -
-                      (_pageVerticalPadding * 2),
-                )
-                .clamp(_minPageViewportHeight, _maxPageViewportHeight);
-
-            return ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: _pageVerticalPadding,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: viewportHeight,
-                          child: PageView.builder(
-                            controller: _pageController,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: _steps.length,
-                            itemBuilder: (context, index) {
-                              return _OnboardingStepPage(
-                                child: _buildStep(
-                                  _steps[index],
-                                  isActive: index == _pageIndex,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Row(
-                          children: [
-                            TextButton(
-                              onPressed: navigationLocked ? null : _skip,
-                              child: Text(l10n.onboardingSkip),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: _pageVerticalPadding,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: SizedBox(
+                      height: _maxPageViewportHeight,
+                      child: PageView.builder(
+                        controller: _pageController,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _steps.length,
+                        itemBuilder: (context, index) {
+                          return _OnboardingStepPage(
+                            child: _buildStep(
+                              _steps[index],
+                              isActive: index == _pageIndex,
                             ),
-                            const Spacer(),
-                            if (!_isFirstStep) ...[
-                              OutlinedButton(
-                                onPressed: navigationLocked
-                                    ? null
-                                    : () => unawaited(_goPrevious()),
-                                child: Text(l10n.onboardingPrevious),
-                              ),
-                              const SizedBox(width: 12),
-                            ],
-                            FilledButton(
-                              onPressed: navigationLocked
-                                  ? null
-                                  : () => unawaited(_goNext()),
-                              child: Text(
-                                _isLastStep
-                                    ? l10n.onboardingGetStarted
-                                    : l10n.onboardingNext,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                          );
+                        },
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: navigationLocked ? null : _skip,
+                        child: Text(l10n.onboardingSkip),
+                      ),
+                      const Spacer(),
+                      if (!_isFirstStep) ...[
+                        OutlinedButton(
+                          onPressed: navigationLocked
+                              ? null
+                              : () => unawaited(_goPrevious()),
+                          child: Text(l10n.onboardingPrevious),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      FilledButton(
+                        onPressed: navigationLocked
+                            ? null
+                            : () => unawaited(_goNext()),
+                        child: Text(
+                          _isLastStep
+                              ? l10n.onboardingGetStarted
+                              : l10n.onboardingNext,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );

@@ -127,6 +127,104 @@ void main() {
     },
   );
 
+  testWidgets('Codex renders single-use approvals and custom option replies', (
+    tester,
+  ) async {
+    final actions = <String>[];
+    final transcript = ValueNotifier(
+      const ChatTranscriptSnapshot(
+        family: 'codex',
+        busy: true,
+        controls: ChatControls(
+          ready: true,
+          dialog: {
+            'id': 'c1',
+            'method': 'confirm',
+            'approval': 'command',
+            'title': 'echo hello',
+          },
+        ),
+      ),
+    );
+    addTearDown(transcript.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: Scaffold(
+          body: ChatTranscriptPane(
+            transcript: transcript,
+            canSend: true,
+            onAction: (action, value, id) {
+              actions.add('$action/$value/$id');
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Allow this command once?'), findsOneWidget);
+    expect(find.text('echo hello'), findsOneWidget);
+    await tester.tap(find.text('Decline'));
+    await tester.pump();
+    transcript.value = const ChatTranscriptSnapshot(
+      family: 'codex',
+      busy: true,
+      controls: ChatControls(
+        ready: true,
+        dialog: {
+          'id': 'q1',
+          'method': 'select',
+          'allowOther': true,
+          'message': 'Which color?',
+          'options': ['red', 'blue'],
+        },
+      ),
+    );
+    await tester.pump();
+    expect(find.text('red'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'green');
+    await tester.tap(find.text('Confirm'));
+    await tester.pump();
+    expect(actions, ['answer/false/c1', 'answer/green/q1']);
+  });
+
+  testWidgets(
+    'Markdown fences can be copied without decoration on a narrow screen',
+    (tester) async {
+      final transcript = ValueNotifier(
+        _snapshot([
+          const ChatTranscriptRow(
+            id: 'm',
+            kind: ChatTranscriptRowKind.assistant,
+            text: '**Snippet**\n\n```dart\nfinal value = 42;\n```',
+          ),
+        ]),
+      );
+      addTearDown(transcript.dispose);
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = call.arguments['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.binding.setSurfaceSize(const Size(320, 500));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_host(transcript));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.copy_outlined));
+      await tester.pump();
+      expect(copied?.trim(), 'final value = 42;');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('renders prompt, answer, and tool rows', (tester) async {
     final transcript = ValueNotifier(
       _snapshot([

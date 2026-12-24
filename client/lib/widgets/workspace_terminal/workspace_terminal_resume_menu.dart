@@ -3,9 +3,13 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
 import '../../models/runtime_target.dart';
+import '../../services/chat/chat_history_scope.dart';
+import '../../services/chat/chat_history_search.dart';
 import '../../services/cli/sessions/agent_cli_session_service.dart';
 import '../../services/cli/sessions/agent_cli_sessions.dart';
 import '../../utils/ui/coarse_relative_time.dart';
+
+part 'chat_history_picker.dart';
 
 /// Marker value for the "all agents" back row of a family's session list.
 class _AllAgentsBack {
@@ -65,7 +69,7 @@ Future<void> showWorkspaceTerminalResumeMenu({
       await showFamilies(instant: true);
       return;
     }
-    if (selected is AgentCliSessionRecord) {
+    if (selected is AgentCliSessionRecord && selected.canResume) {
       onRun(service.resumeCommandFor(selected));
     }
   };

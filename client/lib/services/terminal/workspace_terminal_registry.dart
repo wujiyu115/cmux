@@ -6,7 +6,9 @@ import '../../models/pane_mode.dart';
 import '../../models/terminal_split.dart';
 import '../../models/terminal_surface.dart';
 import '../../models/workspace_terminal_session_spec.dart';
+import '../chat/agent_profile.dart';
 import '../chat/chat_transcript_registry.dart';
+import '../cli/sessions/agent_cli_sessions.dart';
 import '../../pages/home_workspace/home_workspace_route.dart';
 import 'command_log_sink.dart';
 import 'shell_command_tracker.dart';
@@ -60,6 +62,7 @@ class WorkspaceTerminalEntry {
     this.followWorkspace = false,
     this.mode = PaneMode.terminal,
     this.chatAgentCommand = '',
+    this.resume,
   }) : controller = TerminalController();
 
   final String id;
@@ -79,6 +82,9 @@ class WorkspaceTerminalEntry {
 
   /// Captured at creation. Settings changes apply only to future panes.
   final String chatAgentCommand;
+  final AgentCliSessionRecord? resume;
+  AgentProfile? _profile;
+  AgentProfile? get profile => _profile;
 
   // Viewing an existing terminal as chat never reruns the launch command.
   late PaneMode _view = mode;
@@ -261,8 +267,11 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     bool followWorkspace = false,
     PaneMode mode = PaneMode.terminal,
     String chatAgentCommand = '',
+    AgentCliSessionRecord? resume,
+    AgentProfile? profile,
   }) {
     final entry = _newEntry(
+      resume: resume,
       cwd: cwd,
       spec: spec,
       session: session,
@@ -271,6 +280,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
       mode: mode,
       chatAgentCommand: chatAgentCommand,
     );
+    entry._profile = profile;
     _entries.add(entry);
     final surface = TerminalSurface.single(
       id: _uuid.v4(),
@@ -455,9 +465,11 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     required String titleLabel,
     required bool followWorkspace,
     required String chatAgentCommand,
+    AgentCliSessionRecord? resume,
     PaneMode mode = PaneMode.terminal,
   }) {
     final entry = WorkspaceTerminalEntry(
+      resume: resume,
       id: _uuid.v4(),
       cwd: cwd,
       spec: spec,

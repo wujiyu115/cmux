@@ -1,0 +1,203 @@
+import 'dart:convert';
+
+import 'chat_transcript_row.dart';
+import 'rpc_chat.dart';
+import 'streaming_agent_chat.dart';
+
+/// Claude Code stream-json. Only the current tool invocation can be allowed.
+class ClaudeRpcChat extends StreamingAgentChat {
+  ClaudeRpcChat({
+    required super.target,
+    required super.directory,
+    ChatSpawn? spawn,
+  }) : super('claude', spawn: spawn ?? NativeChatCommand.claude.spawn);
+  final _requests = <String, Map<String, Object?>>{};
+  final _partials = <String>[];
+  int _block = 0;
+  void _control(String subtype, [Map<String, Object?> extra = const {}]) {
+    final id = 'tp-${++sequence}';
+    final request = {'subtype': subtype, ...extra};
+    _requests[id] = request;
+    write({'type': 'control_request', 'request_id': id, 'request': request});
+  }
+
+  @override
+  void initialize() => _control('initialize');
+  @override
+  void send(String text) => write({
+    'type': 'user',
+    'message': {
+      'role': 'user',
+      'content': images.isEmpty
+          ? text
+          : [
+              for (final file in images)
+                {
+                  'type': 'image',
+                  'source': {
+                    'type': 'base64',
+                    'media_type': file.mime,
+                    'data': file.data,
+                  },
+                },
+              {'type': 'text', 'text': text},
+            ],
+    },
+    'parent_tool_use_id': null,
+    'session_id': session ?? '',
+  });
+  @override
+  void stop() => _control('interrupt');
+  @override
+  void select(String model) => _control('set_model', {'model': model});
+
+  void _response(Map response) {
+    final req = _requests.remove(response['request_id']);
+    if (req == null) return;
+    if (response['subtype'] != 'success') {
+      error = response['error']?.toString();
+      if (req['subtype'] == 'initialize') fail();
+      return;
+    }
+    if (req['subtype'] == 'initialize') {
+      final data = response['response'] as Map? ?? const {};
+      for (final m in (data['models'] as List? ?? const []).whereType<Map>()) {
+        if (m['value'] case final String name) models.add(name);
+      }
+      for (final c
+          in (data['commands'] as List? ?? const []).whereType<Map>()) {
+        if (c['name'] case final String name) commands.add('/$name');
+      }
+      ready = true;
+      handshakeComplete();
+    } else if (req['subtype'] == 'set_model') {
+      model = req['model'] as String;
+    }
+  }
+
+  void _permission(String id, Map request) {
+    final input = request['input'];
+    final name = request['tool_name'];
+    void answer(bool allow) => write({
+      'type': 'control_response',
+      'response': {
+        'subtype': 'success',
+        'request_id': id,
+        'response': allow
+            ? {'behavior': 'allow', 'updatedInput': input}
+            : {'behavior': 'deny', 'message': 'Declined'},
+      },
+    });
+    if (request['subtype'] != 'can_use_tool' ||
+        input is! Map ||
+        name is! String) {
+      write({
+        'type': 'control_response',
+        'response': {
+          'subtype': 'error',
+          'request_id': id,
+          'error': 'Unsupported request',
+        },
+      });
+      return;
+    }
+    ask(id, name, jsonEncode(input), answer);
+  }
+
+  void _message(Map event) {
+    final content = (event['message'] as Map?)?['content'];
+    if (content is! List) return;
+    if (event['type'] == 'assistant') {
+      for (final id in _partials) {
+        rows.remove(id);
+      }
+      _partials.clear();
+      _block++;
+    }
+    for (final b in content.whereType<Map>()) {
+      switch (b['type']) {
+        case 'text':
+          if (event['type'] == 'assistant') {
+            append(
+              'assistant-${++sequence}',
+              ChatTranscriptRowKind.assistant,
+              b['text'] as String,
+            );
+          }
+        case 'tool_use':
+          final key = 'tool-${b['id']}';
+          rows[key] = ChatTranscriptRow(
+            id: key,
+            kind: ChatTranscriptRowKind.tool,
+            toolName: b['name'] as String,
+            detail: jsonEncode(b['input']),
+            running: true,
+          );
+        case 'tool_result':
+          final key = 'tool-${b['tool_use_id']}';
+          final row = rows[key];
+          if (row == null) continue;
+          final part = b['content'];
+          final text = part is List
+              ? part
+                    .whereType<Map>()
+                    .map((v) => v['text'])
+                    .whereType<String>()
+                    .join('\n')
+              : part?.toString() ?? '';
+          rows[key] = row.copyWith(
+            text: text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
+            running: false,
+          );
+      }
+    }
+  }
+
+  @override
+  void onRecord(Map<String, Object?> event) {
+    if (event['parent_tool_use_id'] != null) return;
+    final sid = event['session_id'];
+    if (sid is String && sid.isNotEmpty) {
+      if (session != null && session != sid) return;
+      session = sid;
+    }
+    switch (event['type']) {
+      case 'control_response':
+        _response(event['response'] as Map);
+      case 'control_request':
+        _permission(event['request_id'] as String, event['request'] as Map);
+      case 'control_cancel_request':
+        withdraw(event['request_id']);
+      case 'system':
+        if (event['subtype'] == 'init') {
+          model = event['model'] as String? ?? model;
+        }
+      case 'stream_event':
+        final part = event['event'] as Map;
+        if (!busy || part['type'] != 'content_block_delta') return;
+        final delta = part['delta'] as Map;
+        if (delta['type'] != 'text_delta') return;
+        final key = 'partial-$_block-${part['index']}';
+        if (!_partials.contains(key)) _partials.add(key);
+        append(key, ChatTranscriptRowKind.assistant, delta['text'] as String);
+        refresh(streaming: true);
+        return;
+      case 'assistant':
+      case 'user':
+        _message(event);
+      case 'result':
+        if (event['is_error'] == true || event['subtype'] != 'success') {
+          error =
+              event['result']?.toString() ??
+              (event['errors'] as List?)?.join('\n') ??
+              event['subtype']?.toString();
+        }
+        _partials.clear();
+        _block++;
+        finish();
+      default:
+        return;
+    }
+    refresh();
+  }
+}

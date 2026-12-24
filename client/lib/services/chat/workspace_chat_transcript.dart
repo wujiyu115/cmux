@@ -8,9 +8,13 @@ import '../cli/sessions/agent_cli_sessions.dart';
 import '../session/launch_command_builder.dart';
 import '../terminal/terminal_session_link_providers.dart';
 import '../terminal/workspace_terminal_registry.dart';
+import 'acp_chat.dart';
 import 'chat_transcript_registry.dart';
 import 'chat_transcript_session.dart';
+import 'claude_rpc_chat.dart';
+import 'codex_rpc_chat.dart';
 import 'pi_rpc_chat.dart';
+import 'rpc_chat.dart';
 
 /// The resume menu and the reader must scan the same native directory.
 String paneSessionDirectory(
@@ -45,15 +49,41 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
     final command = entry.startsAgent
         ? entry.chatAgentCommand
         : running?.command ?? '';
-    final native = entry.startsAgent && PiRpcChat.matches(command);
+    final native = entry.startsAgent ? NativeChatCommand.parse(command) : null;
+    final ChatSpawn? profiled = entry.profile == null || native == null
+        ? null
+        : (target, cwd) => native.spawn(
+            target,
+            cwd,
+            environment: entry.profile!.environment,
+          );
     final reader = ChatTranscriptSession(
-      rpc: native
-          ? PiRpcChat(
-              target: target(),
-              directory: paneSessionDirectory(entry, target()),
-            )
-          : null,
+      rpc: switch (native) {
+        NativeChatCommand.claude => ClaudeRpcChat(
+          spawn: profiled,
+          target: target(),
+          directory: paneSessionDirectory(entry, target()),
+        ),
+        NativeChatCommand.opencode || NativeChatCommand.omp => AcpChat(
+          command: native!,
+          target: target(),
+          directory: paneSessionDirectory(entry, target()),
+        ),
+        NativeChatCommand.pi => PiRpcChat(
+          spawn: profiled,
+          target: target(),
+          directory: paneSessionDirectory(entry, target()),
+        ),
+        NativeChatCommand.codex => CodexRpcChat(
+          spawn: profiled,
+          resumeId: entry.resume?.sessionId,
+          target: target(),
+          directory: paneSessionDirectory(entry, target()),
+        ),
+        null => null,
+      },
       paneId: entry.id,
+      resume: entry.resume,
       resolveContext: sessions.resolveContextFor,
       target: target,
       directory: () => paneSessionDirectory(entry, target()),
@@ -62,8 +92,28 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
           : running?.startedAt ?? entry.startedAt,
       expectOwnSession: entry.startsAgent,
       expectedFamily: AgentCliFamily.fromCommand(command),
-      sessionService: sessions,
+      sessionService: sessions.forProfile(entry.profile?.environment),
     );
+    final rpc = reader.rpc;
+    if (rpc != null && native != null && rpc.target.kind == RuntimeKind.ssh) {
+      rpc.openRemote = () async {
+        // The phone may subscribe before the pane finishes authenticating.
+        while (entry.session.sshMemberSession == null &&
+            !entry.session.isDisposed &&
+            !rpc.failed &&
+            this[entry.id] == reader) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        final client = entry.session.sshMemberSession?.client;
+        if (client == null ||
+            entry.session.isDisposed ||
+            rpc.failed ||
+            this[entry.id] != reader) {
+          throw StateError('SSH session unavailable');
+        }
+        return client.execute(native.remoteCommand(rpc.directory));
+      };
+    }
     register(entry.id, reader);
     reader.start();
     return reader;
@@ -80,7 +130,7 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
     final reader = this[entry.id];
     if (reader == null || entry.view != PaneMode.chat) return false;
     final rpc = reader.rpc;
-    if (rpc != null) return rpc.act(action, value, requestId: requestId);
+    if (rpc != null) return rpc.dispatch(action, value, requestId: requestId);
     if (!entry.session.transportReadyForIo) return false;
     final snapshot = reader.transcript.value;
     if (action == 'stop') {

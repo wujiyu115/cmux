@@ -2,7 +2,29 @@
 
 日期：2026-11 ｜ 参考实现：[stablyai/orca](https://github.com/stablyai/orca) `main`（MIT，仅静态阅读源码 + 官方文档，未运行）
 
-本文说明 Orca 的两类聊天和 TeamPilot 的实现。默认使用终端承载的聊天。本机与 WSL 可通过 `pi --mode rpc` 启用 Pi 原生聊天。
+本文说明 Orca 的两类聊天和 TeamPilot 的实现。最新功能与验证情况见[开发进度](chat-progress.md)。
+
+| 智能体 | 新窗口原生启动命令 | 协议 |
+|---|---|---|
+| Claude Code | `claude --print --output-format stream-json` | stream-json 双向控制 |
+| OpenCode | `opencode acp` | ACP v1 |
+| oh-my-pi | `omp acp` | ACP v1 |
+| Pi | `pi --mode rpc` | Pi JSONL |
+| Codex | `codex app-server` | app-server v2 |
+
+在终端工具栏点击「启动智能体」可直接选用以上命令。各智能体的视图选择单独保存，只作用于此入口新建的窗格。普通窗口仍遵循会话设置。
+
+**跨工作区历史搜索**　从聊天工具栏「恢复 CLI 会话」进入。默认只列出当前目录的会话。切换到「所有工作区」会按目录逐步显示同一运行目标、同一配置下的结果。范围包含已登记的工作区根目录、附加文件夹和已打开的窗格目录。默认配置同时使用 Claude、Qoder、OMP、Pi、Codex 和 OpenCode 的历史适配器，具名配置只读相应 CLI 的独立存储。
+
+输入文字会即时筛选工作区名、目录、CLI、标题和会话 ID。按回车或点击「搜索近期消息正文」后，按会话读取最近 4 MiB 内可见的用户和助手消息，显示命中片段。可随时停止正文搜索。目录扫描沿用各 CLI 的近期记录上限。搜索不创建持久化索引，也不会连接其他 SSH 主机或启动其他 WSL 发行版。点击结果会在当前工作区打开一个新窗格，沿用当前运行目标和配置，并传入结果对应的工作目录。
+
+原生聊天的附件按钮支持多选和追加。桌面端可以把文件从系统文件管理器或工作区文件树拖到聊天窗格，也可以在输入框中按 `Ctrl+V`（macOS 用 `⌘V`）或在右键菜单选择「粘贴」来添加截图。拖入或粘贴只更新草稿，需主动发送。
+
+系统拖入的路径由本机文件系统读取，工作区文件树的路径按来源选择文件系统。拖放只接收文件，目录、无法读取的文件或不支持的类型会让本次操作整批取消。粘贴只尝试读取剪贴板里的图片数据，普通文本沿用编辑器的粘贴行为，路径文字保持原样。终端模式与通过终端读取记录的聊天不经过这套附件入口。
+
+每条消息最多 8 个文件，原始内容合计不超过 2 MiB，单个 UTF-8 文本不超过 128 KiB。发送时按选择顺序将文本连同文件名附在提问后，图片按顺序转换为各协议的图片块。ACP 需要在握手时声明支持图片。只发图片时会用文件名替代空提问。
+
+桌面和配对端都通过 `attach` 发送内容。单文件沿用 `text`、`name`、`data` 三个字段，多文件使用 `text` 和 `files` 数组，每项包含文件名和 Base64 编码的内容。宿主会重新检查所有文件，不会打开客户端路径。任一文件无效时整批拒收。发送端收到确认后才清空附件和提问。
 
 ---
 
@@ -46,13 +68,33 @@ TeamPilot 抄的是同一条语义，只是作用在 pane 上：`设置 → 会�
 
 ### 2.2 Pi 原生聊天
 
-在「设置 → 会话」把新窗口默认模式设为聊天，启动命令填写 `pi --mode rpc`，再新建窗口。仅这个完整命令会开启原生模式。本机从 PATH 启动 Pi，WSL 在目标发行版和窗格的工作目录下启动。SSH 尚未接入原生模式。连接失败后不会把聊天输入转发给 shell。
+在「设置 → 会话」把新窗口默认模式设为聊天，启动命令填写 `pi --mode rpc`，再新建窗口。仅这个完整命令会开启原生模式。本机从 PATH 启动 Pi，WSL 在目标发行版和窗格的工作目录下启动。SSH 使用同一连接上的独立执行通道。连接失败后不会把聊天输入转发给 shell。
 
-`PiRpcChat` 在首次查看时打开专用的 JSONL 管道。窗格保留独立的交互式 shell，切换到终端可以手动处理其他工作。关闭窗格会关闭 Pi 管道并回收进程。
+`PiRpcChat` 在首次查看时通过 `RpcChat` 打开专用的 JSONL 管道。窗格保留独立的交互式 shell，切换到终端可以手动处理其他工作。关闭窗格会关闭 Pi 管道并回收进程。
 
 - `get_state`、`get_available_models`、`get_commands` 读取当前模型、模型列表和扩展、模板、技能提供的斜杠命令。选择命令后可继续输入参数。`set_model` 只接受 Pi 返回的模型。
 - `message_update` 的片段在约 32 毫秒内合并刷新。`message_end` 替换临时内容。`abort` 取消生成。
 - `extension_ui_request` 的确认、选项、输入和编辑请求按顺序显示。只有当前请求的 ID 可以提交答复，用户必须明确确认。界面仅呈现 Pi 扩展实际发出的请求。
+
+### 2.3 Codex 原生聊天
+
+设置「新窗口默认模式」为聊天，启动命令填 `codex app-server`，再新建窗口或分屏。普通 `codex` 仍使用终端。Windows 支持 npm 安装的 `.cmd` 启动器。WSL 通过目标发行版的 `bash -lc` 启动，需能在该发行版中运行 `codex --version`。如果它指向 `/mnt/c/.../npm/codex` 且报告缺少 Linux 依赖，请在发行版内安装 Linux 版并检查 PATH。SSH 使用目标机的非交互 PATH。
+
+- `CodexRpcChat` 使用 app-server v2 的 `initialize` 和 `initialized` 握手。每个新窗格用 `thread/start` 在自身目录创建独立线程，沿用当前 Codex 的沙箱和审批配置。切换视图沿用同一线程。终端视图是独立的 shell。
+- `model/list` 分页读取可见模型，选择后在下一次 `turn/start` 生效。停止使用 `turn/interrupt`。发送后立即点停止时会等待当前轮次 ID，过期的响应不会影响下一轮。
+- `item/started`、流式片段和 `item/completed` 按线程、轮次和条目 ID 合并，支持正文、计划、公开推理摘要、命令输出、文件修改、MCP 工具与搜索。工具内容最多展示 4000 个字符。
+- 桌面与手机共用单次命令及文件修改审批。回答绑定当前请求，服务器撤回后不可继续操作。额外目录授权、缺少操作详情的请求会被拒绝。`item/tool/requestUserInput` 支持选择、文本输入和连续多题，取消时不提交部分答案，含敏感问题的请求返回空答案。
+- 通过历史入口选择 Codex 记录会在新窗格中执行 `thread/resume`。`/review` 评审未提交的修改，`/compact` 压缩上下文。其他 CLI 专有命令和会话级授权请使用终端。
+
+### 2.4 Claude 和 ACP
+
+Claude 使用双向 `stream-json`，应用追加 `--verbose`、`--include-partial-messages` 和 `--permission-prompt-tool stdio` 等参数。OpenCode 和 OMP 先执行 ACP `initialize`、`session/new`，使用 `session/prompt` 和 `session/cancel` 处理消息。工具请求仅允许本次明确批准，不选择永久授权。SSH 目标必须支持 POSIX 命令和远端 CLI。
+
+### 2.5 工作区操作
+
+聊天模式的恢复菜单可跨 CLI 按标题、ID 和类型筛选同目录记录，点击「搜索近期消息正文」可检索每个候选会话最近 4 MiB 内的用户和助手消息。默认在独立终端承载的聊天窗格继续，原生 Codex 到 Codex 使用原生恢复。具名配置只读取自己的历史目录，恢复时沿用该配置。启动器可选择已有的本机 Claude、Codex 和 Pi 配置，或输入名称新建配置。切换配置会新建窗格，已有对话保留原身份。
+
+智能体看板以当前工作区打开的原生会话为范围。并行与定时任务可使用同一目录，同时修改相同文件前请先分配不同的 worktree。定时任务随窗格关闭而取消。技能目录按需读取 `anthropics/skills` 或本地 Markdown 文件，审阅后只保存文本指令。最近回复可预览、保存 Markdown 或复制。
 
 ---
 
@@ -65,10 +107,10 @@ TeamPilot 抄的是同一条语义，只是作用在 pane 上：`设置 → 会�
 | 模式 | 是什么 | 创建时做什么 |
 |---|---|---|
 | `terminal` | 普通交互 shell | 什么也不敲 |
-| `chat` | 打开对话 | 普通命令写入 PTY，Pi 原生模式单独建立 RPC 连接 |
+| `chat` | 打开对话 | 普通命令写入 PTY，原生模式单独建立 RPC 连接 |
 
 - 设置来源：`SessionPreferences.newPaneMode` + `SessionPreferences.chatAgentCommand`（设置 → 会话）。新窗口（工作区 shell 标签、新建终端、分屏）都按它创建。
-- `WorkspaceTerminalSessionOps.startChatAgent` 仅负责发送普通启动命令。原生启动命令由 `PiRpcChat` 单独处理。
+- `WorkspaceTerminalSessionOps.startChatAgent` 仅负责发送普通启动命令。`NativeChatCommand` 统一识别原生命令，由 `RpcChat` 的对应协议适配器处理。
 - 工具条切换当前 `view`，不修改创建时的 `mode`，不会重启程序。普通终端中的智能体也能切到对话视图。
 - 不落盘：`notification`/`working directory` 那套 pane 事实本来就不持久化，模式跟着 pane 的生命周期走；重开工作区就是新建 pane，重新按设置来。
 - `ChatTranscriptRegistry` 按窗格 ID 保存读取任务。配对协议 `session.list` / `chat.read` 的 `mode` 来自 `WorkspaceTerminalEntry.view`。
@@ -107,7 +149,7 @@ TeamPilot 抄的是同一条语义，只是作用在 pane 上：`设置 → 会�
 
 ### 3.4 命令跑在 pane 自己的 shell 里
 
-除 `pi --mode rpc` 外，启动命令必须能在当前窗格的 shell 中直接运行。Windows 本地安装的 CLI 需在 PATH 中可用。WSL 与 SSH 使用目标机器上的 PATH。
+除表中的原生启动命令外，启动命令必须能在当前窗格的 shell 中直接运行。Windows 本地安装的 CLI 需在 PATH 中可用。WSL 与 SSH 使用目标机器上的 PATH。
 
 失败不会静默：agent 什么都没写出来时，聊天视图显示「智能体已启动，等它写下第一句话…」，输入框照常可用（prompt 会进到 shell 里），
 点工具条的终端图标就能看到 shell 的真实报错。
@@ -194,4 +236,4 @@ pi 的 `message` 行按 `role` 分四类：`user`（content 是 `text` block 列
 3. 轮询失败不再永久停摆：只有宿主**明确回答** `unknown method`（旧桌面）才停；超时/断线继续重试，
    否则一次掉线之后手机永远停在旧模式。
 
-当前限制包括 SSH 上的 OpenCode SQLite 存储、Pi 之外的原生 CLI 协议，以及无法仅凭会话文件判断归属的并发会话。
+当前限制包括 SSH 上的 OpenCode SQLite 存储、部分工具的扩展授权流程，以及无法仅凭会话文件判断归属的并发会话。

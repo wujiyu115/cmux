@@ -78,7 +78,9 @@ class _ExternalFileDropRegionState extends State<ExternalFileDropRegion> {
     // only the foreground workspace's subtree with TickerMode.enabled, so use
     // that to keep exactly one region listening. The DropTarget always stays in
     // the tree (only `enable` toggles) so the wrapped TerminalView never remounts.
-    final enabled = TickerMode.valuesOf(context).enabled;
+    final enabled =
+        TickerMode.valuesOf(context).enabled &&
+        widget.target.accepts(DragPayloadKind.workspaceFile);
     final cs = Theme.of(context).colorScheme;
     return DropTarget(
       enable: enabled,

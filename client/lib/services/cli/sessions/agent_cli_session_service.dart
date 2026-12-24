@@ -42,6 +42,31 @@ class AgentCliSessionService {
     const OpencodeAgentCliSessionAdapter(),
   ];
 
+  /// Named local profiles must never fall through to the default stores.
+  AgentCliSessionService forProfile(Map<String, String>? environment) {
+    if (environment == null) return this;
+    return AgentCliSessionService(
+      resolveContext: (target) {
+        if (target.kind != RuntimeKind.local) throw StateError('Local profile');
+        return _resolveContext(target);
+      },
+      adapters: [
+        if (environment['CODEX_HOME'] case final root?)
+          CodexAgentCliSessionAdapter(configRoot: root),
+        if (environment['CLAUDE_CONFIG_DIR'] case final root?)
+          ClaudeStyleAgentCliSessionAdapter(
+            family: AgentCliFamily.claude,
+            homeDotDir: '.claude',
+            configRoot: root,
+          ),
+        if (environment['PI_CODING_AGENT_DIR'] case final root?)
+          PiAgentCliSessionAdapter(configRoot: root),
+      ],
+      timeout: _timeout,
+      batchedTimeout: _batchedTimeout,
+    );
+  }
+
   /// Sessions across all families for [directory], newest first. Adapters run
   /// in parallel; a failing or slow adapter contributes nothing rather than
   /// failing the scan.
@@ -59,15 +84,54 @@ class AgentCliSessionService {
       return const [];
     }
 
-    final timeout = context.filesystem is FsBatchOps
+    return _list(
+      AgentCliSessionQuery(context: context, directory: dir),
+      family: family,
+    );
+  }
+
+  /// Each dialog owns its scan. Limit concurrent filesystem work to one
+  /// directory's adapters and let the caller display each batch as it arrives.
+  Stream<
+    ({String directory, List<AgentCliSessionRecord> records, bool partial})
+  >
+  scanHistory(
+    RuntimeTarget target,
+    Iterable<String> directories,
+    bool Function() cancelled,
+  ) async* {
+    if (cancelled()) return;
+    final context = await _resolveContext(target).timeout(_batchedTimeout);
+    final shared = <String, Future<List<AgentCliSessionHead>>>{};
+    for (final directory in directories) {
+      if (cancelled()) return;
+      var partial = false;
+      final records = await _list(
+        AgentCliSessionQuery(
+          context: context,
+          directory: directory,
+          sharedHeads: shared,
+        ),
+        onFailure: () => partial = true,
+      );
+      if (cancelled()) return;
+      yield (directory: directory, records: records, partial: partial);
+    }
+  }
+
+  Future<List<AgentCliSessionRecord>> _list(
+    AgentCliSessionQuery query, {
+    AgentCliFamily? family,
+    void Function()? onFailure,
+  }) async {
+    final timeout = query.context.filesystem is FsBatchOps
         ? _batchedTimeout
         : _timeout;
-    final query = AgentCliSessionQuery(context: context, directory: dir);
     final adapters = _adapters.where(
       (a) => family == null || a.family == family,
     );
     final results = await Future.wait(
-      adapters.map((adapter) => _safeList(adapter, query, timeout)),
+      adapters.map((adapter) => _safeList(adapter, query, timeout, onFailure)),
     );
     final records = [for (final result in results) ...result];
     records.sort(_newestFirst);
@@ -88,12 +152,12 @@ class AgentCliSessionService {
     AgentCliSessionAdapter adapter,
     AgentCliSessionQuery query,
     Duration timeout,
+    void Function()? onFailure,
   ) async {
     try {
-      return await adapter
-          .listSessions(query)
-          .timeout(timeout, onTimeout: () => const []);
+      return await adapter.listSessions(query).timeout(timeout);
     } on Object {
+      onFailure?.call();
       return const [];
     }
   }

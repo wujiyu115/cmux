@@ -3424,7 +3424,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatAgentCommandDescription.
   ///
   /// In en, this message translates to:
-  /// **'Use a terminal command such as claude or pi. Enter pi --mode rpc for native streaming, models and confirmations on local or WSL targets. In that mode the terminal opens a separate shell.'**
+  /// **'Use a CLI command or choose native chat with pi --mode rpc, codex app-server, claude --print --output-format stream-json, opencode acp or omp acp. Native chats use a separate shell.'**
   String get chatAgentCommandDescription;
 
   /// No description provided for @hostSettingsSectionTitle.
@@ -7231,6 +7231,288 @@ abstract class AppLocalizations {
   /// **'This session did not start in this pane, so a prompt may not reach it.'**
   String get chatPaneForeignSession;
 
+  /// No description provided for @chatAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach images or text files (up to 8 files, 2 MiB total)'**
+  String get chatAttach;
+
+  /// No description provided for @chatAttachDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose files, drop them into the chat, or paste a screenshot (up to 8 files, 2 MiB total)'**
+  String get chatAttachDesktop;
+
+  /// No description provided for @chatFileError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add the selection. Attach up to 8 files totaling 2 MiB. Use UTF-8 text up to 128 KiB per file or images supported by this agent.'**
+  String get chatFileError;
+
+  /// No description provided for @chatCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get chatCopyCode;
+
+  /// No description provided for @agentBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent dashboard'**
+  String get agentBoard;
+
+  /// No description provided for @agentBoardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a native chat in this workspace first.'**
+  String get agentBoardEmpty;
+
+  /// No description provided for @agentWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for input'**
+  String get agentWaiting;
+
+  /// No description provided for @agentRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get agentRunning;
+
+  /// No description provided for @agentReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get agentReady;
+
+  /// No description provided for @agentTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task for selected agents'**
+  String get agentTask;
+
+  /// No description provided for @agentRunSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Run in selected chats'**
+  String get agentRunSelected;
+
+  /// No description provided for @agentLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Session library'**
+  String get agentLibrary;
+
+  /// No description provided for @agentAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account profile'**
+  String get agentAccount;
+
+  /// No description provided for @agentProfileInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 1–40 letters, numbers, underscores or hyphens. Check local storage access.'**
+  String get agentProfileInvalid;
+
+  /// No description provided for @agentProfileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Local profile name. Leave blank for the default account.'**
+  String get agentProfileHint;
+
+  /// No description provided for @agentSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat while these panes are open'**
+  String get agentSchedule;
+
+  /// No description provided for @agentMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval in minutes'**
+  String get agentMinutes;
+
+  /// No description provided for @agentPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get agentPause;
+
+  /// No description provided for @agentResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get agentResume;
+
+  /// No description provided for @agentRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get agentRemove;
+
+  /// No description provided for @agentSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get agentSkipped;
+
+  /// No description provided for @agentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get agentFailed;
+
+  /// No description provided for @agentProfileDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default profile'**
+  String get agentProfileDefault;
+
+  /// No description provided for @agentProfileUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported tokens in open chats'**
+  String get agentProfileUsage;
+
+  /// No description provided for @agentUseProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this profile in a new pane'**
+  String get agentUseProfile;
+
+  /// No description provided for @agentSearchHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Search recent message text'**
+  String get agentSearchHistory;
+
+  /// No description provided for @chatHistoryCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current folder'**
+  String get chatHistoryCurrent;
+
+  /// No description provided for @chatHistoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All workspaces'**
+  String get chatHistoryAll;
+
+  /// No description provided for @chatHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by workspace, folder, CLI, title or session ID'**
+  String get chatHistoryHint;
+
+  /// No description provided for @chatHistoryScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Search on {target} with profile {profile}. Open results in a new pane here using the original folder.'**
+  String chatHistoryScope(Object profile, Object target);
+
+  /// No description provided for @chatHistoryStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop search'**
+  String get chatHistoryStop;
+
+  /// No description provided for @agentSearchPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some sessions were unreadable or truncated.'**
+  String get agentSearchPartial;
+
+  /// No description provided for @agentDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get agentDone;
+
+  /// No description provided for @agentContentError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load or save this content. Check the network, file type and storage access.'**
+  String get agentContentError;
+
+  /// No description provided for @agentBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse anthropics/skills on GitHub'**
+  String get agentBrowse;
+
+  /// No description provided for @agentReviewSkill.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the full instructions before adding them. Only this Markdown is saved. Scripts and linked resources are excluded. A skill with the same name will be replaced.'**
+  String get agentReviewSkill;
+
+  /// No description provided for @agentSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill catalog'**
+  String get agentSkills;
+
+  /// No description provided for @agentImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Markdown skill'**
+  String get agentImport;
+
+  /// No description provided for @agentInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to my skills'**
+  String get agentInstall;
+
+  /// No description provided for @agentInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert in task'**
+  String get agentInsert;
+
+  /// No description provided for @agentArtifact.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview and share response'**
+  String get agentArtifact;
+
+  /// No description provided for @agentExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Markdown'**
+  String get agentExport;
+
+  /// No description provided for @agentCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy for sharing'**
+  String get agentCopy;
+
+  /// No description provided for @chatLaunchAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch agent'**
+  String get chatLaunchAgent;
+
+  /// No description provided for @chatNative.
+  ///
+  /// In en, this message translates to:
+  /// **'Native chat'**
+  String get chatNative;
+
+  /// No description provided for @chatDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning effort'**
+  String get chatDepth;
+
+  /// No description provided for @chatUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Tokens'**
+  String get chatUsage;
+
   /// No description provided for @chatPaneSend.
   ///
   /// In en, this message translates to:
@@ -7330,14 +7612,26 @@ abstract class AppLocalizations {
   /// No description provided for @chatPaneStartingRpc.
   ///
   /// In en, this message translates to:
-  /// **'Connecting to Pi…'**
+  /// **'Connecting to the agent…'**
   String get chatPaneStartingRpc;
 
   /// No description provided for @chatPaneRpcFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not connect to Pi. Check that Pi is installed on the local or WSL target and reopen the pane.'**
+  /// **'Could not connect to the agent. Check the installation on this computer or in WSL, then reopen the pane.'**
   String get chatPaneRpcFailed;
+
+  /// No description provided for @chatPaneApproveCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow this command once?'**
+  String get chatPaneApproveCommand;
+
+  /// No description provided for @chatPaneApproveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow these file changes once?'**
+  String get chatPaneApproveChanges;
 
   /// No description provided for @chatPaneSendFailed.
   ///

@@ -4,7 +4,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_transcript_row.dart';
 
-/// Only the controls actually advertised by this Pi instance are offered.
+/// Only the controls advertised by the connected agent are offered.
 class ChatAgentControls extends StatelessWidget {
   const ChatAgentControls({
     super.key,
@@ -80,6 +80,38 @@ class ChatAgentControls extends StatelessWidget {
                 ],
               ],
             ),
+          if (controls.ready &&
+              dialog == null &&
+              (controls.efforts.isNotEmpty || controls.totalTokens != null))
+            Row(
+              children: [
+                if (controls.efforts.isNotEmpty)
+                  picker(
+                    controls.efforts,
+                    l.chatDepth,
+                    (v) => onAction('effort', v, null),
+                    current: controls.efforts.contains(controls.effort)
+                        ? controls.effort
+                        : null,
+                  ),
+                if (controls.totalTokens != null)
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Text(
+                        [
+                          l.chatUsage,
+                          controls.totalTokens,
+                          if (controls.contextPercent != null)
+                            '· ${controls.contextPercent}%',
+                        ].join(' '),
+                        style: TextStyle(color: foreground),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           if (controls.error case final error?)
             Text(
               error,
@@ -122,6 +154,7 @@ class _AgentDialogState extends State<_AgentDialog> {
     final l = context.l10n;
     final d = widget.dialog;
     final method = d['method'];
+    final customAnswer = method == 'select' && d['allowOther'] == true;
     void reply(String? value) => widget.onAction(
       value == null ? 'cancel' : 'answer',
       value ?? '',
@@ -133,13 +166,23 @@ class _AgentDialogState extends State<_AgentDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (d['approval'] == 'command')
+              Text(
+                l.chatPaneApproveCommand,
+                style: TextStyle(color: widget.foreground),
+              ),
+            if (d['approval'] == 'files')
+              Text(
+                l.chatPaneApproveChanges,
+                style: TextStyle(color: widget.foreground),
+              ),
             for (final field in ['title', 'message'])
               if (d[field] case final String text)
                 SelectableText(
                   text,
                   style: TextStyle(color: widget.foreground),
                 ),
-            if (method == 'editor' || method == 'input')
+            if (method == 'editor' || method == 'input' || customAnswer)
               TextField(
                 controller: _input,
                 maxLines: method == 'editor' ? 3 : 1,
@@ -165,8 +208,8 @@ class _AgentDialogState extends State<_AgentDialog> {
                     TpButton(
                       onPressed: () => reply(option),
                       child: Text(option, overflow: TextOverflow.ellipsis),
-                    )
-                else
+                    ),
+                if (method != 'select' || customAnswer)
                   TpButton(
                     onPressed: () =>
                         reply(method == 'confirm' ? 'true' : _input.text),

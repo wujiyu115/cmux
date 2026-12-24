@@ -1826,7 +1826,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatAgentCommandDescription =>
-      'Use a terminal command such as claude or pi. Enter pi --mode rpc for native streaming, models and confirmations on local or WSL targets. In that mode the terminal opens a separate shell.';
+      'Use a CLI command or choose native chat with pi --mode rpc, codex app-server, claude --print --output-format stream-json, opencode acp or omp acp. Native chats use a separate shell.';
 
   @override
   String get hostSettingsSectionTitle => 'Desktop settings';
@@ -3937,6 +3937,158 @@ class AppLocalizationsEn extends AppLocalizations {
       'This session did not start in this pane, so a prompt may not reach it.';
 
   @override
+  String get chatAttach =>
+      'Attach images or text files (up to 8 files, 2 MiB total)';
+
+  @override
+  String get chatAttachDesktop =>
+      'Choose files, drop them into the chat, or paste a screenshot (up to 8 files, 2 MiB total)';
+
+  @override
+  String get chatFileError =>
+      'Could not add the selection. Attach up to 8 files totaling 2 MiB. Use UTF-8 text up to 128 KiB per file or images supported by this agent.';
+
+  @override
+  String get chatCopyCode => 'Copy code';
+
+  @override
+  String get agentBoard => 'Agent dashboard';
+
+  @override
+  String get agentBoardEmpty => 'Open a native chat in this workspace first.';
+
+  @override
+  String get agentWaiting => 'Waiting for input';
+
+  @override
+  String get agentRunning => 'Running';
+
+  @override
+  String get agentReady => 'Ready';
+
+  @override
+  String get agentTask => 'Task for selected agents';
+
+  @override
+  String get agentRunSelected => 'Run in selected chats';
+
+  @override
+  String get agentLibrary => 'Session library';
+
+  @override
+  String get agentAccount => 'Account profile';
+
+  @override
+  String get agentProfileInvalid =>
+      'Use 1–40 letters, numbers, underscores or hyphens. Check local storage access.';
+
+  @override
+  String get agentProfileHint =>
+      'Local profile name. Leave blank for the default account.';
+
+  @override
+  String get agentSchedule => 'Repeat while these panes are open';
+
+  @override
+  String get agentMinutes => 'Interval in minutes';
+
+  @override
+  String get agentPause => 'Pause';
+
+  @override
+  String get agentResume => 'Resume';
+
+  @override
+  String get agentRemove => 'Remove';
+
+  @override
+  String get agentSkipped => 'Skipped';
+
+  @override
+  String get agentFailed => 'Failed';
+
+  @override
+  String get agentProfileDefault => 'Default profile';
+
+  @override
+  String get agentProfileUsage => 'Reported tokens in open chats';
+
+  @override
+  String get agentUseProfile => 'Use this profile in a new pane';
+
+  @override
+  String get agentSearchHistory => 'Search recent message text';
+
+  @override
+  String get chatHistoryCurrent => 'Current folder';
+
+  @override
+  String get chatHistoryAll => 'All workspaces';
+
+  @override
+  String get chatHistoryHint =>
+      'Search by workspace, folder, CLI, title or session ID';
+
+  @override
+  String chatHistoryScope(Object profile, Object target) {
+    return 'Search on $target with profile $profile. Open results in a new pane here using the original folder.';
+  }
+
+  @override
+  String get chatHistoryStop => 'Stop search';
+
+  @override
+  String get agentSearchPartial =>
+      'Some sessions were unreadable or truncated.';
+
+  @override
+  String get agentDone => 'Completed';
+
+  @override
+  String get agentContentError =>
+      'Could not load or save this content. Check the network, file type and storage access.';
+
+  @override
+  String get agentBrowse => 'Browse anthropics/skills on GitHub';
+
+  @override
+  String get agentReviewSkill =>
+      'Review the full instructions before adding them. Only this Markdown is saved. Scripts and linked resources are excluded. A skill with the same name will be replaced.';
+
+  @override
+  String get agentSkills => 'Skill catalog';
+
+  @override
+  String get agentImport => 'Import Markdown skill';
+
+  @override
+  String get agentInstall => 'Add to my skills';
+
+  @override
+  String get agentInsert => 'Insert in task';
+
+  @override
+  String get agentArtifact => 'Preview and share response';
+
+  @override
+  String get agentExport => 'Save Markdown';
+
+  @override
+  String get agentCopy => 'Copy for sharing';
+
+  @override
+  String get chatLaunchAgent => 'Launch agent';
+
+  @override
+  String get chatNative => 'Native chat';
+
+  @override
+  String get chatDepth => 'Reasoning effort';
+
+  @override
+  String get chatUsage => 'Tokens';
+
+  @override
   String get chatPaneSend => 'Send';
 
   @override
@@ -3989,11 +4141,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatPaneCancel => 'Cancel';
 
   @override
-  String get chatPaneStartingRpc => 'Connecting to Pi…';
+  String get chatPaneStartingRpc => 'Connecting to the agent…';
 
   @override
   String get chatPaneRpcFailed =>
-      'Could not connect to Pi. Check that Pi is installed on the local or WSL target and reopen the pane.';
+      'Could not connect to the agent. Check the installation on this computer or in WSL, then reopen the pane.';
+
+  @override
+  String get chatPaneApproveCommand => 'Allow this command once?';
+
+  @override
+  String get chatPaneApproveChanges => 'Allow these file changes once?';
 
   @override
   String get chatPaneSendFailed =>

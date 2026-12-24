@@ -213,6 +213,12 @@ class ChatTranscriptSnapshot {
 @immutable
 class ChatControls {
   const ChatControls({
+    this.efforts = const [],
+    this.effort,
+    this.totalTokens,
+    this.contextPercent,
+    this.files = false,
+    this.images = false,
     this.ready = false,
     this.failed = false,
     this.model,
@@ -222,6 +228,11 @@ class ChatControls {
     this.error,
   });
 
+  final List<String> efforts;
+  final String? effort;
+  final int? totalTokens, contextPercent;
+  final bool files;
+  final bool images;
   final bool ready;
   final bool failed;
   final String? model;
@@ -231,6 +242,13 @@ class ChatControls {
   final String? error;
 
   factory ChatControls.fromJson(Map<String, Object?> data) => ChatControls(
+    efforts:
+        (data['efforts'] as List?)?.whereType<String>().toList() ?? const [],
+    effort: data['effort'] as String?,
+    totalTokens: data['totalTokens'] as int?,
+    contextPercent: data['contextPercent'] as int?,
+    files: data['files'] == true,
+    images: data['images'] == true,
     ready: data['ready'] == true,
     failed: data['failed'] == true,
     model: data['model'] as String?,
@@ -242,6 +260,12 @@ class ChatControls {
   );
 
   Map<String, Object?> toJson() => {
+    'efforts': efforts,
+    'effort': effort,
+    'totalTokens': totalTokens,
+    'contextPercent': contextPercent,
+    'files': files,
+    'images': images,
     'ready': ready,
     'failed': failed,
     'model': model,

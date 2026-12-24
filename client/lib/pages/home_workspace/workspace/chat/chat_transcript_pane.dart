@@ -6,9 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../../../l10n/l10n_extensions.dart';
+import '../../../../services/chat/chat_attachment.dart';
+import '../../../../services/chat/chat_attachment_import.dart';
 import '../../../../services/chat/chat_transcript_row.dart';
 import '../../../../services/chat/pending_chat_prompt.dart';
+import '../../../../widgets/workspace_dnd/external_file_drop_region.dart';
+import '../../../../widgets/workspace_dnd/workspace_file_drop_region.dart';
 import 'chat_agent_controls.dart';
+import 'chat_attachment_input.dart';
+import 'chat_markdown.dart';
 import 'chat_transcript_type.dart';
 
 /// Shared transcript and composer for terminal-backed and native conversations.
@@ -22,6 +28,7 @@ class ChatTranscriptPane extends StatefulWidget {
     this.background,
     this.foreground,
     this.composerFocusNode,
+    this.attachmentImport = const ChatAttachmentImport(),
     super.key,
   }) : assert(onAction != null || onSend != null);
 
@@ -44,6 +51,7 @@ class ChatTranscriptPane extends StatefulWidget {
   final Color? background;
   final Color? foreground;
   final FocusNode? composerFocusNode;
+  final ChatAttachmentImport attachmentImport;
 
   @override
   State<ChatTranscriptPane> createState() => _ChatTranscriptPaneState();
@@ -52,6 +60,56 @@ class ChatTranscriptPane extends StatefulWidget {
 class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   final _scroll = ScrollController();
   final _composer = TextEditingController();
+  List<ChatAttachment> _files = const [];
+  bool _badFile = false;
+  bool _picking = false;
+  bool _sendingFiles = false;
+  int _paneGeneration = 0;
+
+  bool _canAttach(ChatTranscriptSnapshot snapshot) =>
+      _canType(snapshot) &&
+      snapshot.controls?.files == true &&
+      !_picking &&
+      !_sendingFiles;
+
+  void _paste(VoidCallback pasteText) {
+    unawaited(
+      _importFiles(widget.attachmentImport.paste, pasteText: pasteText),
+    );
+  }
+
+  Future<int> _importFiles(
+    Future<List<ChatAttachment>?> Function(List<ChatAttachment>) load, {
+    VoidCallback? pasteText,
+  }) async {
+    if (!mounted || !_canAttach(widget.transcript.value)) return 0;
+    final pane = _paneGeneration;
+    setState(() => _picking = true);
+    try {
+      final files = await load(_files);
+      if (!mounted || pane != _paneGeneration) return 0;
+      final snapshot = widget.transcript.value;
+      if (!_canType(snapshot) || snapshot.controls?.files != true) return 0;
+      if (files == null) {
+        pasteText?.call();
+        return 0;
+      }
+      if (snapshot.controls?.images != true &&
+          files.any((file) => file.mime != null)) {
+        throw const FormatException();
+      }
+      final added = files.length - _files.length;
+      _badFile = false;
+      _files = files;
+      return added;
+    } on Object {
+      if (mounted && pane == _paneGeneration) _badFile = true;
+      return 0;
+    } finally {
+      if (mounted && pane == _paneGeneration) setState(() => _picking = false);
+    }
+  }
+
   final _expanded = <String>{};
 
   /// A prompt that never showed up in the store — the pane's agent may not be
@@ -82,6 +140,9 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
       _actionFailed = false;
       _undelivered = false;
       _composer.clear();
+      _paneGeneration++;
+      _files = const [];
+      _sendingFiles = _picking = _badFile = false;
       _expanded.clear();
       widget.transcript.addListener(_onTranscriptChanged);
       _followBottom();
@@ -142,16 +203,52 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     });
   }
 
+  // Keep the whole draft until the host acknowledges this batch.
+  Future<void> _sendFiles(String text) async {
+    final pane = _paneGeneration;
+    setState(() {
+      _sendingFiles = true;
+      _badFile = _actionFailed = false;
+    });
+    var accepted = false;
+    try {
+      accepted = await widget.onAction!(
+        'attach',
+        ChatAttachment.encodeAll(text, _files),
+        null,
+      );
+    } on Exception {
+      accepted = false;
+    }
+    if (!mounted || pane != _paneGeneration) return;
+    setState(() {
+      _sendingFiles = false;
+      _actionFailed = !accepted;
+      if (accepted) {
+        _files = const [];
+        _composer.clear();
+      }
+    });
+  }
+
   void _send() {
     final text = _composer.text.trim();
     final snapshot = widget.transcript.value;
-    if (text.isEmpty ||
+    if (_picking ||
+        _sendingFiles ||
+        (text.isEmpty && _files.isEmpty) ||
+        (_files.isNotEmpty && snapshot.controls?.files != true) ||
         !_canType(snapshot) ||
         (snapshot.controls != null && snapshot.busy)) {
       return;
     }
     _deliveryCheck?.cancel();
     _pending = null;
+    if (_files.isNotEmpty) {
+      unawaited(_sendFiles(text));
+      return;
+    }
+    _badFile = false;
     _composer.clear();
     _restored = false;
     setState(() => _undelivered = false);
@@ -182,7 +279,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     if (!widget.canSend) return false;
     final controls = snapshot.controls;
     if (controls != null) {
-      // Keep the draft editable while Pi is streaming. Send waits for idle.
+      // Keep the draft editable while the agent is streaming. Send waits for idle.
       return widget.onAction != null &&
           controls.ready &&
           controls.dialog == null;
@@ -206,7 +303,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
       child: ValueListenableBuilder<ChatTranscriptSnapshot>(
         valueListenable: widget.transcript,
         builder: (context, snapshot, _) {
-          return Column(
+          final pane = Column(
             children: [
               Expanded(child: _buildBody(context, snapshot, foreground)),
               // Another window's conversation is a real possibility here; say
@@ -251,8 +348,67 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                   },
                 ),
               TpSeparator(color: foreground.withValues(alpha: 0.12)),
+              if (_badFile)
+                _buildNotice(
+                  context,
+                  context.l10n.chatFileError,
+                  Icons.warning_amber,
+                ),
+              if (_files.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 96),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: Column(
+                      children: [
+                        for (final file in _files)
+                          Row(
+                            children: [
+                              if (file.mime != null)
+                                Image.memory(
+                                  file.bytes,
+                                  width: 44,
+                                  height: 44,
+                                  cacheWidth: 96,
+                                  errorBuilder: (_, _, _) =>
+                                      const Icon(Icons.broken_image_outlined),
+                                ),
+                              Expanded(
+                                child: Text(
+                                  file.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: foreground),
+                                ),
+                              ),
+                              TpIconButton(
+                                icon: Icons.close,
+                                tooltip: context.l10n.chatPaneCancel,
+                                enabled: !_sendingFiles && !_picking,
+                                onTap: () => setState(() {
+                                  _files = [..._files]..remove(file);
+                                  _badFile = false;
+                                }),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               _buildComposer(context, foreground, snapshot),
             ],
+          );
+          if (snapshot.controls?.files != true) return pane;
+          final target = ChatAttachmentDropTarget(
+            _canAttach(snapshot) && TickerMode.valuesOf(context).enabled
+                ? (payload) => _importFiles(
+                    (files) => widget.attachmentImport.drop(files, payload),
+                  )
+                : null,
+          );
+          return ExternalFileDropRegion(
+            target: target,
+            child: WorkspaceFileDropRegion(target: target, child: pane),
           );
         },
       ),
@@ -323,7 +479,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
           child: Text(row.text, style: type.bodyIn(fg)),
         );
       case ChatTranscriptRowKind.assistant:
-        return SelectableText(row.text, style: type.bodyIn(fg));
+        return ChatMarkdown(source: row.text, style: type.bodyIn(fg));
       case ChatTranscriptRowKind.thought:
         return _CollapsibleRow(
           label: l10n.chatPaneThoughts,
@@ -384,12 +540,32 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   ) {
     final l10n = context.l10n;
     final type = ChatTranscriptType.of(context);
-    final enabled = _canType(snapshot);
+    final enabled = _canType(snapshot) && !_sendingFiles;
+    final desktop = switch (defaultTargetPlatform) {
+      TargetPlatform.linux ||
+      TargetPlatform.macOS ||
+      TargetPlatform.windows => true,
+      _ => false,
+    };
+    final pasteImages =
+        snapshot.controls?.files == true &&
+        (desktop || defaultTargetPlatform == TargetPlatform.android);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (snapshot.controls?.files == true)
+            TpIconButton(
+              icon: Icons.attach_file,
+              tooltip: desktop && snapshot.controls?.images == true
+                  ? l10n.chatAttachDesktop
+                  : l10n.chatAttach,
+              enabled:
+                  _canAttach(snapshot) &&
+                  _files.length < ChatAttachment.maxFiles,
+              onTap: () => unawaited(_importFiles(ChatAttachment.pickMore)),
+            ),
           Expanded(
             // Enter sends, Shift+Enter breaks the line. The field is multiline
             // (`maxLines: 6`), so on its own it treats every Enter as a newline
@@ -401,6 +577,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
               },
               child: Actions(
                 actions: {
+                  if (pasteImages) PasteTextIntent: ChatPasteAction(_paste),
                   _SendIntent: CallbackAction<_SendIntent>(
                     onInvoke: (_) {
                       _send();
@@ -410,6 +587,11 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                 },
                 child: TextField(
                   controller: _composer,
+                  contextMenuBuilder: (context, editor) => pasteImages
+                      ? chatPasteMenu(editor, _paste)
+                      : AdaptiveTextSelectionToolbar.editableText(
+                          editableTextState: editor,
+                        ),
                   onChanged: (_) => _restored = false,
                   focusNode: widget.composerFocusNode,
                   enabled: enabled,
@@ -453,7 +635,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
             TpIconButton(
               icon: Icons.arrow_upward,
               tooltip: l10n.chatPaneSend,
-              enabled: enabled,
+              enabled: enabled && !_picking,
               onTap: _send,
             ),
         ],

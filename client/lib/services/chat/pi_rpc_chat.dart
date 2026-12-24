@@ -1,50 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import '../../models/runtime_target.dart';
-import '../host/host_wsl_argv.dart';
 import 'chat_transcript_parser.dart';
 import 'chat_transcript_row.dart';
+import 'rpc_chat.dart';
 
-/// Explicit opt-in. JSONL needs clean pipes, so never write RPC records or
-/// prompts to an interactive shell, even when startup fails.
-class PiRpcChat {
-  PiRpcChat({
-    required this.target,
-    required this.directory,
-    this.spawn = _spawn,
-  });
-
-  static bool matches(String command) => command.trim() == 'pi --mode rpc';
-  final RuntimeTarget target;
-  final String directory;
-  final Future<Process> Function(RuntimeTarget, String) spawn;
-  static Future<Process> _spawn(RuntimeTarget target, String cwd) {
-    if (cwd.trim().isEmpty) throw StateError('Missing cwd');
-    return switch (target.kind) {
-      RuntimeKind.local => Process.start('pi', const [
-        '--mode',
-        'rpc',
-      ], workingDirectory: cwd),
-      RuntimeKind.wsl => Process.start(
-        'wsl.exe',
-        HostWslArgv.processInvocation(
-          distro: target.wslDistro,
-          workingDirectory: cwd,
-          executable: 'bash',
-          arguments: const ['-lc', 'exec pi --mode rpc'],
-        ),
-      ),
-      RuntimeKind.ssh => throw UnsupportedError('SSH'),
-    };
-  }
+class PiRpcChat extends RpcChat {
+  PiRpcChat({required super.target, required super.directory, ChatSpawn? spawn})
+    : super(spawn: spawn ?? NativeChatCommand.pi.spawn);
 
   final _state = ValueNotifier(
     const ChatTranscriptSnapshot(family: 'pi', controls: ChatControls()),
   );
+  @override
   ValueListenable<ChatTranscriptSnapshot> get transcript => _state;
   final _rows = <ChatTranscriptRow>[];
   final _partial = <int, ChatTranscriptRow>{};
@@ -52,77 +22,50 @@ class PiRpcChat {
   final _timeouts = <String, Timer>{};
   final _models = <String, (String, String)>{};
   final _requests = <String, String>{};
+  List<String> _levels = const [];
+  String? _level;
+  int? _tokens, _percent;
   List<String> _commands = const [];
   String? _model, _session, _error;
-  bool _ready = false, _failed = false, _busy = false, _disposed = false;
+  bool _ready = false, _busy = false;
   int _seq = 0, _message = 0;
-  Timer? _startup, _frame;
-  Process? _process;
 
-  Future<void> start() async {
-    if (_disposed || _startup != null || _process != null) return;
-    _startup = Timer(const Duration(seconds: 30), _fail);
-    try {
-      final child = await spawn(target, directory);
-      if (_disposed || _failed) {
-        child.kill();
-        return;
-      }
-      _process = child;
-      unawaited(child.stderr.drain<void>().catchError((Object _) {}));
-      unawaited(child.stdin.done.catchError((Object _) => _fail()));
-      child.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(
-            (line) {
-              if (_disposed || _failed) return;
-              try {
-                final record = jsonDecode(line);
-                if (record is Map<String, Object?>) _event(record);
-              } on FormatException {
-                // An extension may print non-protocol diagnostics on startup.
-              } on TypeError {
-                // Ignore records from incompatible extension versions.
-              }
-            },
-            onError: (Object _) => _fail(),
-            onDone: _fail,
-          );
-      _request('get_state');
-      _request('get_available_models');
-      _request('get_commands');
-    } on Object {
-      _fail();
-    }
+  @override
+  void initialize() {
+    _request('get_state');
+    _request('get_available_models');
+    _request('get_commands');
   }
 
   void _request(String type, [Map<String, Object?> fields = const {}]) {
     final id = 'tp-${++_seq}';
     _requests[id] = type;
-    _write({'type': type, 'id': id, ...fields});
+    write({'type': type, 'id': id, ...fields});
   }
 
-  void _write(Map<String, Object?> data) {
-    try {
-      _process!.stdin.add(utf8.encode('${jsonEncode(data)}\n'));
-    } on Object {
-      _fail();
-    }
-  }
-
+  @override
   bool act(String action, String value, {String? requestId}) {
-    if (_disposed || _failed || _process == null) return false;
+    if (!connected) return false;
     if (!_ready && action != 'answer' && action != 'cancel') return false;
     switch (action) {
       case 'send':
         if (_busy || value.trim().isEmpty || _dialogs.isNotEmpty) return false;
         _busy = true;
         _error = null;
-        _request('prompt', {'message': value});
+        _request('prompt', {
+          'message': value,
+          if (images.isNotEmpty)
+            'images': [
+              for (final file in images)
+                {'type': 'image', 'data': file.data, 'mimeType': file.mime},
+            ],
+        });
       case 'stop':
         if (!_busy) return false;
         _request('abort');
+      case 'effort':
+        if (_busy || !_levels.contains(value)) return false;
+        _request('set_thinking_level', {'level': value});
       case 'model':
         final selected = _models[value];
         if (_busy || selected == null) return false;
@@ -152,21 +95,22 @@ class PiRpcChat {
         }
         _dialogs.remove(requestId);
         _timeouts.remove(requestId)?.cancel();
-        _write(reply);
+        write(reply);
       default:
         return false;
     }
-    _publish();
-    return !_failed;
+    refresh();
+    return !failed;
   }
 
-  void _event(Map<String, Object?> event) {
+  @override
+  void onRecord(Map<String, Object?> event) {
     switch (event['type']) {
       case 'response':
         final command = _requests.remove(event['id']);
         if (command == null || command != event['command']) return;
         if (event['success'] != true) {
-          if (command == 'get_state') return _fail();
+          if (command == 'get_state') return fail();
           if (command == 'prompt') _busy = false;
           _error = event['error'] as String?;
           break;
@@ -174,10 +118,22 @@ class PiRpcChat {
         final data = event['data'] as Map? ?? const {};
         switch (command) {
           case 'get_state':
-            _startup?.cancel();
+            handshakeComplete();
             _ready = true;
             _session = data['sessionId'] as String?;
             _model = _modelLabel(data['model']);
+            _level = data['thinkingLevel'] as String?;
+            _request('get_available_thinking_levels');
+          case 'get_available_thinking_levels':
+            _levels = (data['levels'] as List? ?? const [])
+                .whereType<String>()
+                .toList();
+          case 'set_thinking_level':
+            _request('get_state');
+          case 'get_session_stats':
+            _tokens = (data['tokens'] as Map?)?['total'] as int?;
+            _percent = ((data['contextUsage'] as Map?)?['percent'] as num?)
+                ?.round();
           case 'get_available_models':
             for (final model
                 in (data['models'] as List? ?? const []).whereType<Map>()) {
@@ -197,6 +153,8 @@ class PiRpcChat {
             ];
           case 'set_model':
             _model = _modelLabel(data) ?? _model;
+            _levels = const [];
+            _request('get_state');
             _error = null;
           case 'prompt':
             if (data['disposition'] == 'handled') _busy = false;
@@ -215,7 +173,7 @@ class PiRpcChat {
             _timeouts[id] = Timer(Duration(milliseconds: timeout), () {
               _dialogs.remove(id);
               _timeouts.remove(id);
-              _publish();
+              refresh();
             });
           }
         }
@@ -223,7 +181,7 @@ class PiRpcChat {
         _busy = true;
       case 'message_update':
         _delta(event['assistantMessageEvent'] as Map);
-        _frame ??= Timer(const Duration(milliseconds: 32), _publish);
+        refresh(streaming: true);
         return;
       case 'message_end':
         final message = event['message'] as Map;
@@ -252,12 +210,13 @@ class PiRpcChat {
         _result(event['toolCallId'], (event['result'] as Map?)?['content']);
       case 'agent_end':
       case 'agent_settled':
+        if (_busy) _request('get_session_stats');
         _busy = false;
         _partial.clear();
       default:
         return;
     }
-    _publish();
+    refresh();
   }
 
   String? _modelLabel(Object? model) =>
@@ -305,18 +264,22 @@ class PiRpcChat {
     );
   }
 
-  void _publish() {
-    _frame?.cancel();
-    _frame = null;
-    if (_disposed) return;
+  @override
+  void publish() {
     _state.value = ChatTranscriptSnapshot(
       family: 'pi',
       sessionId: _session,
       rows: [..._rows, ..._partial.values],
       busy: _busy,
       controls: ChatControls(
+        efforts: _levels,
+        effort: _level,
+        totalTokens: _tokens,
+        contextPercent: _percent,
+        files: true,
+        images: supportsImages,
         ready: _ready,
-        failed: _failed,
+        failed: failed,
         model: _model,
         models: _models.keys.toList(),
         commands: _commands,
@@ -326,38 +289,18 @@ class PiRpcChat {
     );
   }
 
-  void _fail() {
-    if (_disposed || _failed) return;
-    _failed = true;
+  @override
+  void onDisconnect() {
     _ready = _busy = false;
     _dialogs.clear();
-    _shutdown();
-    _publish();
-  }
-
-  void _shutdown() {
-    _startup?.cancel();
-    _frame?.cancel();
     for (final t in _timeouts.values) {
       t.cancel();
     }
-    final process = _process;
-    _process = null;
-    if (process != null) unawaited(_close(process));
   }
 
-  Future<void> _close(Process child) async {
-    try {
-      await child.stdin.close().timeout(const Duration(seconds: 1));
-      await child.exitCode.timeout(const Duration(seconds: 3));
-    } on Object {
-      child.kill();
-    }
-  }
-
+  @override
   void dispose() {
-    _disposed = true;
-    _shutdown();
+    super.dispose();
     _state.dispose();
   }
 }

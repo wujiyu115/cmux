@@ -73,6 +73,16 @@ class AgentCliSessionRecord {
   /// target's own filesystem. Null when the adapter could not name it (e.g. an
   /// opencode session whose messages live in a sibling directory).
   final String? filePath;
+
+  /// Session metadata is read from disk. Never interpolate shell syntax.
+  bool get canResume =>
+      RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]*$').hasMatch(sessionId);
+
+  bool matches(String query) => [
+    title ?? '',
+    sessionId,
+    family.name,
+  ].join(' ').toLowerCase().contains(query.trim().toLowerCase());
 }
 
 /// Claude/Qoder project-directory rule: every non-alphanumeric char of the
@@ -99,14 +109,20 @@ String? posixDirectoryFromOsc7(String raw) {
   return path;
 }
 
-/// Case- and separator-insensitive directory equality. Session stores record
-/// the same directory with varying drive-letter casing and separators.
+/// Windows stores vary drive-letter case and separators. POSIX directories
+/// differing only in case can belong to separate workspaces.
 bool sameCliDirectory(String a, String b) {
-  String normalize(String value) => value
-      .trim()
-      .replaceAll('\\', '/')
-      .replaceAll(RegExp(r'/+$'), '')
-      .toLowerCase();
+  String normalize(String value) {
+    final path = value.trim();
+    if (path.startsWith('/') && !path.startsWith('//')) {
+      return path == '/' ? path : path.replaceAll(RegExp(r'/+$'), '');
+    }
+    return path
+        .replaceAll('\\', '/')
+        .replaceAll(RegExp(r'/+$'), '')
+        .toLowerCase();
+  }
+
   final na = normalize(a);
   return na.isNotEmpty && na == normalize(b);
 }

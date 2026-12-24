@@ -4,7 +4,9 @@ import 'package:flutter_alacritty/flutter_alacritty.dart';
 import '../../models/pane_mode.dart';
 import '../../models/terminal_split.dart';
 import '../../models/workspace_terminal_session_spec.dart';
-import '../chat/pi_rpc_chat.dart';
+import '../chat/agent_profile.dart';
+import '../chat/rpc_chat.dart';
+import '../cli/sessions/agent_cli_sessions.dart';
 import 'workspace_shell_connector.dart';
 import 'workspace_terminal_connect_coordinator.dart';
 import 'workspace_terminal_registry.dart';
@@ -17,7 +19,7 @@ import 'workspace_terminal_registry.dart';
 String? chatAgentLaunchLine({required PaneMode mode, required String command}) {
   if (mode != PaneMode.chat) return null;
   final trimmed = command.trim();
-  if (trimmed.isEmpty || PiRpcChat.matches(trimmed)) return null;
+  if (trimmed.isEmpty || NativeChatCommand.parse(trimmed) != null) return null;
   return '$trimmed\r';
 }
 
@@ -38,6 +40,9 @@ class WorkspaceTerminalSessionOps {
     required TerminalTheme theme,
     required String sshConnectFailedMessage,
     required bool select,
+    AgentCliSessionRecord? resume,
+    AgentProfile? profile,
+    bool launchCli = false,
     String titleLabel = '',
     bool followWorkspace = false,
     PaneMode mode = PaneMode.terminal,
@@ -50,6 +55,8 @@ class WorkspaceTerminalSessionOps {
         ? titleLabel
         : await connector.labelForSpec(spec);
     final entry = group.addEntry(
+      resume: resume,
+      profile: profile,
       cwd: cwd,
       spec: spec,
       session: session,
@@ -71,6 +78,7 @@ class WorkspaceTerminalSessionOps {
     await startChatAgent(
       entry: entry,
       chatAgentCommand: chatAgentCommand,
+      launchCli: launchCli,
       mounted: mounted,
     );
     return entry;
@@ -146,10 +154,11 @@ class WorkspaceTerminalSessionOps {
   Future<void> startChatAgent({
     required WorkspaceTerminalEntry entry,
     required String chatAgentCommand,
+    bool launchCli = false,
     bool Function()? mounted,
   }) async {
     final line = chatAgentLaunchLine(
-      mode: entry.mode,
+      mode: launchCli ? PaneMode.chat : entry.mode,
       command: chatAgentCommand,
     );
     if (line == null) return;

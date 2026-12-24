@@ -63,6 +63,7 @@ class WorkspaceTerminalConnectCoordinator {
 
     entry.session.sshMemberSession = sshSession;
     final plan = _connector.resolveLaunchPlan(
+      profileEnvironment: entry.profile?.environment ?? const {},
       spec: entry.spec,
       workingDirectory: cwd,
       paneId: entry.id,

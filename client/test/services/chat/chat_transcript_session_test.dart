@@ -71,6 +71,50 @@ void main() {
         sessionService: sessions,
       );
 
+  test(
+    'explicit history stays pinned even when an identical prompt lands elsewhere',
+    () async {
+      await fs.writeBytes(
+        _sessionPath,
+        utf8.encode('${_userPrompt('history')}\n'),
+      );
+      final selected = (await sessions.listSessions(
+        target: context.target,
+        directory: _cwd,
+      )).single;
+      expect(selected.matches('11111111'), isTrue);
+      expect(selected.canResume, isTrue);
+      expect(
+        const AgentCliSessionRecord(
+          family: AgentCliFamily.pi,
+          sessionId: 'x && echo',
+        ).canResume,
+        isFalse,
+      );
+      final session = ChatTranscriptSession(
+        paneId: 'resume',
+        resolveContext: (_) async => context,
+        target: () => context.target,
+        directory: () => _cwd,
+        startedAt: DateTime.utc(2030),
+        expectOwnSession: true,
+        resume: selected,
+        sessionService: sessions,
+      );
+      addTearDown(session.dispose);
+      await session.refreshNow();
+      expect(session.transcript.value.rows.single.text, 'history');
+      session.markPromptSent('hello');
+      await fs.writeBytes(
+        _sessionPath.replaceFirst('11111111', '22222222'),
+        utf8.encode('${_userPrompt('hello')}\n'),
+      );
+      await session.refreshNow();
+      expect(session.resolvedPath, _sessionPath);
+      expect(session.transcript.value.borrowed, isFalse);
+    },
+  );
+
   test('resolves the pane session file through the runtime context', () async {
     await fs.writeBytes(
       _sessionPath,

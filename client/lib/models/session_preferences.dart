@@ -13,9 +13,11 @@ class SessionPreferences {
     this.notifyOnSessionIdle = true,
     this.notifyOnPtyIdle = false,
     this.notifyWhileWatching = true,
+    Map<String, String> agentViews = const {},
     this.newPaneMode = PaneMode.terminal,
     this.chatAgentCommand = defaultChatAgentCommand,
-  }) : cliExecutablePaths = Map.unmodifiable(
+  }) : agentViews = Map.unmodifiable(agentViews),
+       cliExecutablePaths = Map.unmodifiable(
          _normalizeCliExecutablePaths(cliExecutablePaths),
        ),
        toolchainPaths = Map.unmodifiable(
@@ -49,6 +51,7 @@ class SessionPreferences {
       notifyOnSessionIdle: json['notifyOnSessionIdle'] as bool? ?? true,
       notifyOnPtyIdle: json['notifyOnPtyIdle'] as bool? ?? false,
       notifyWhileWatching: json['notifyWhileWatching'] as bool? ?? true,
+      agentViews: _cliExecutablePathsFromJson(json['agentViews']),
       newPaneMode: PaneMode.parse(json['newPaneMode']),
       chatAgentCommand: _commandOr(
         json['chatAgentCommand'],
@@ -114,6 +117,10 @@ class SessionPreferences {
   final bool notifyWhileWatching;
 
   /// Mode a newly created pane starts in: a shell or a conversation.
+  final Map<String, String> agentViews;
+  PaneMode agentView(String executable) => agentViews.containsKey(executable)
+      ? PaneMode.parse(agentViews[executable])
+      : newPaneMode;
   final PaneMode newPaneMode;
 
   /// Command typed into a pane that starts in [PaneMode.chat], e.g. `claude`,
@@ -141,6 +148,7 @@ class SessionPreferences {
     bool? notifyOnSessionIdle,
     bool? notifyOnPtyIdle,
     bool? notifyWhileWatching,
+    Map<String, String>? agentViews,
     PaneMode? newPaneMode,
     String? chatAgentCommand,
   }) {
@@ -162,6 +170,7 @@ class SessionPreferences {
       notifyOnSessionIdle: notifyOnSessionIdle ?? this.notifyOnSessionIdle,
       notifyOnPtyIdle: notifyOnPtyIdle ?? this.notifyOnPtyIdle,
       notifyWhileWatching: notifyWhileWatching ?? this.notifyWhileWatching,
+      agentViews: agentViews ?? this.agentViews,
       newPaneMode: newPaneMode ?? this.newPaneMode,
       chatAgentCommand: chatAgentCommand ?? this.chatAgentCommand,
     );
@@ -180,6 +189,7 @@ class SessionPreferences {
       'notifyOnSessionIdle': notifyOnSessionIdle,
       'notifyOnPtyIdle': notifyOnPtyIdle,
       'notifyWhileWatching': notifyWhileWatching,
+      if (agentViews.isNotEmpty) 'agentViews': agentViews,
       'newPaneMode': newPaneMode.wire,
       'chatAgentCommand': chatAgentCommand,
     };

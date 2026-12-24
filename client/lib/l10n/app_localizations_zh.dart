@@ -1763,7 +1763,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatAgentCommandDescription =>
-      '可填写 claude、pi 等终端命令。本机和 WSL 可填 pi --mode rpc，启用原生流式聊天、模型选择和确认卡片。此时终端是独立的 shell。';
+      '可填写普通命令，或用 pi --mode rpc、codex app-server、claude --print --output-format stream-json、opencode acp、omp acp 启用原生聊天。原生聊天使用独立的 shell。';
 
   @override
   String get hostSettingsSectionTitle => '桌面端设置';
@@ -3796,6 +3796,151 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatPaneForeignSession => '这个会话不是本窗格启动的，消息可能到不了它。';
 
   @override
+  String get chatAttach => '添加图片或文本文件（最多 8 个，合计 2 MiB）';
+
+  @override
+  String get chatAttachDesktop => '选择文件、拖入聊天窗格或粘贴截图（最多 8 个，合计 2 MiB）';
+
+  @override
+  String get chatFileError =>
+      '未添加本次选择的文件。每条消息最多 8 个附件，合计不超过 2 MiB。单个 UTF-8 文本限 128 KiB，图片需智能体支持。';
+
+  @override
+  String get chatCopyCode => '复制代码';
+
+  @override
+  String get agentBoard => '智能体看板';
+
+  @override
+  String get agentBoardEmpty => '请先在当前工作区打开原生聊天。';
+
+  @override
+  String get agentWaiting => '等待确认或输入';
+
+  @override
+  String get agentRunning => '运行中';
+
+  @override
+  String get agentReady => '就绪';
+
+  @override
+  String get agentTask => '分派给所选智能体的任务';
+
+  @override
+  String get agentRunSelected => '在所选会话中运行';
+
+  @override
+  String get agentLibrary => '会话库';
+
+  @override
+  String get agentAccount => '账号配置';
+
+  @override
+  String get agentProfileInvalid => '请输入 1 至 40 个英文字母、数字、下划线或短横线，并确认本机目录可写。';
+
+  @override
+  String get agentProfileHint => '本机配置名称，留空使用默认账号';
+
+  @override
+  String get agentSchedule => '在这些窗格打开期间重复运行';
+
+  @override
+  String get agentMinutes => '间隔分钟数';
+
+  @override
+  String get agentPause => '暂停';
+
+  @override
+  String get agentResume => '继续';
+
+  @override
+  String get agentRemove => '移除';
+
+  @override
+  String get agentSkipped => '已跳过';
+
+  @override
+  String get agentFailed => '执行失败';
+
+  @override
+  String get agentProfileDefault => '默认配置';
+
+  @override
+  String get agentProfileUsage => '打开的会话已报告的 Token 用量';
+
+  @override
+  String get agentUseProfile => '新窗格使用此配置';
+
+  @override
+  String get agentSearchHistory => '搜索近期消息正文';
+
+  @override
+  String get chatHistoryCurrent => '当前目录';
+
+  @override
+  String get chatHistoryAll => '所有工作区';
+
+  @override
+  String get chatHistoryHint => '搜索工作区、目录、CLI、标题或会话 ID';
+
+  @override
+  String chatHistoryScope(Object profile, Object target) {
+    return '在 $target 使用「$profile」配置搜索。选中后在这里新开窗格，使用会话原目录。';
+  }
+
+  @override
+  String get chatHistoryStop => '停止搜索';
+
+  @override
+  String get agentSearchPartial => '部分会话无法读取或仅搜索了最近的消息。';
+
+  @override
+  String get agentDone => '已完成';
+
+  @override
+  String get agentContentError => '无法加载或保存内容，请检查网络、文件类型和存储权限。';
+
+  @override
+  String get agentBrowse => '浏览 GitHub 的 anthropics/skills';
+
+  @override
+  String get agentReviewSkill =>
+      '请先审阅完整指令。只保存当前 Markdown，不会安装脚本或关联资源。同名技能会被替换。';
+
+  @override
+  String get agentSkills => '技能目录';
+
+  @override
+  String get agentImport => '导入 Markdown 技能';
+
+  @override
+  String get agentInstall => '添加到我的技能';
+
+  @override
+  String get agentInsert => '插入任务';
+
+  @override
+  String get agentArtifact => '预览与分享回复';
+
+  @override
+  String get agentExport => '保存 Markdown';
+
+  @override
+  String get agentCopy => '复制以分享';
+
+  @override
+  String get chatLaunchAgent => '启动智能体';
+
+  @override
+  String get chatNative => '原生聊天';
+
+  @override
+  String get chatDepth => '推理深度';
+
+  @override
+  String get chatUsage => 'Token 用量';
+
+  @override
   String get chatPaneSend => '发送';
 
   @override
@@ -3844,10 +3989,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatPaneCancel => '取消';
 
   @override
-  String get chatPaneStartingRpc => '正在连接 Pi…';
+  String get chatPaneStartingRpc => '正在连接智能体…';
 
   @override
-  String get chatPaneRpcFailed => '无法连接 Pi。请确认本机或 WSL 中已安装 Pi，然后重新打开窗格。';
+  String get chatPaneRpcFailed => '无法连接智能体。请确认本机或 WSL 中已安装对应的 CLI，然后重新打开窗格。';
+
+  @override
+  String get chatPaneApproveCommand => '允许执行这一次命令吗？';
+
+  @override
+  String get chatPaneApproveChanges => '允许这一次文件修改吗？';
 
   @override
   String get chatPaneSendFailed => '请求发送失败，请检查连接后重试。';

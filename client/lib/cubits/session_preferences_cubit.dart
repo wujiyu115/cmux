@@ -219,6 +219,15 @@ class SessionPreferencesCubit extends Cubit<SessionPreferencesState> {
 
   /// Mode a newly created pane starts in. Already-open panes keep theirs: the
   /// mode is a launch option, not a global view switch.
+  Future<void> setAgentView(String executable, PaneMode mode) {
+    final preferences = state.preferences;
+    return _save(
+      preferences.copyWith(
+        agentViews: {...preferences.agentViews, executable: mode.wire},
+      ),
+    );
+  }
+
   Future<void> setNewPaneMode(PaneMode mode) {
     return _save(state.preferences.copyWith(newPaneMode: mode));
   }

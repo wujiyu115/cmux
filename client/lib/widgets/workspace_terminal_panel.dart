@@ -7,6 +7,7 @@ import 'package:flutter_alacritty/flutter_alacritty.dart';
 import 'package:flutter_alacritty/input/term_mode.dart' show anyMouse;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../cubits/chat_cubit.dart';
 import '../cubits/session_preferences_cubit.dart';
 import '../cubits/command_log_cubit.dart';
 import '../cubits/layout_cubit.dart';
@@ -21,6 +22,7 @@ import '../pages/command_history/command_history_dialog.dart';
 import '../pages/command_log/command_log_dialog.dart';
 import '../services/commands/command_bus.dart';
 import '../services/commands/content_find_command_registrar.dart';
+import '../services/chat/chat_history_scope.dart';
 import '../services/chat/workspace_chat_transcript.dart';
 import '../services/commands/terminal_split_command_registrar.dart';
 import '../services/cli/sessions/agent_cli_session_service.dart';
@@ -32,6 +34,7 @@ import '../services/terminal/terminal_layout_coordinator.dart';
 // top-level `applyLayoutPreset` function this file also calls.
 import '../services/terminal/terminal_layout_presets.dart' as layout_presets;
 import '../services/terminal/terminal_theme_mapper.dart';
+import '../services/chat/rpc_chat.dart';
 import '../services/terminal/terminal_uri_opener.dart';
 import '../services/host/host_interactive_shell.dart';
 import '../services/terminal/workspace_shell_connector.dart';
@@ -48,6 +51,8 @@ import 'terminal_find_bar.dart';
 import '../pages/home_workspace/workspace/chat/chat_transcript_pane.dart';
 import 'workspace_terminal/workspace_terminal_body_kind.dart';
 import 'workspace_terminal/workspace_terminal_empty_pane.dart';
+import 'workspace_terminal/agent_board.dart';
+import 'workspace_terminal/agent_launcher.dart';
 import 'workspace_terminal/workspace_terminal_resume_menu.dart';
 import 'workspace_terminal/workspace_terminal_view.dart';
 
@@ -345,8 +350,13 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     required WorkspaceTerminalSessionSpec spec,
     required bool select,
     bool followWorkspace = false,
+    AgentCliSessionRecord? resume,
+    AgentLaunch? launch,
   }) async {
     await _sessionOps.openEntry(
+      launchCli: launch?.mode == PaneMode.terminal,
+      profile: launch?.profile,
+      resume: resume,
       group: _group,
       connector: _connector,
       connectCoordinator: _connect,
@@ -356,8 +366,12 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
       sshConnectFailedMessage: context.l10n.workspaceTerminalSshConnectFailed,
       select: select,
       followWorkspace: followWorkspace,
-      mode: _newPaneMode,
-      chatAgentCommand: _chatAgentCommand,
+      mode: launch?.mode ?? (resume == null ? _newPaneMode : PaneMode.chat),
+      chatAgentCommand:
+          launch?.command ??
+          (resume == null
+              ? _chatAgentCommand
+              : resume.family.resumeCommand(resume.sessionId)),
       onStateChanged: () {
         if (mounted) setState(() {});
       },
@@ -666,6 +680,26 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
         _group.toggleZoom();
         if (mounted) setState(() {});
       },
+      onLaunchAgent: () async {
+        final entry = _activeEntry;
+        if (entry == null) return;
+        final launch = await chooseAgent(
+          context,
+          context.read<SessionPreferencesCubit>(),
+          AgentBoard(group: _group, registry: _registry.chatTranscripts),
+          _connector.runtimeTargetFor(entry.spec).kind == RuntimeKind.local,
+        );
+        if (!mounted || entry != _activeEntry || launch == null) return;
+        await _addEntry(
+          cwd: paneSessionDirectory(
+            entry,
+            _connector.runtimeTargetFor(entry.spec),
+          ),
+          spec: entry.spec,
+          select: true,
+          launch: launch,
+        );
+      },
       onShowCommandLog: showCommandLog,
       onShowAgentSessions: (position) =>
           unawaited(_showAgentSessionsMenu(position)),
@@ -715,13 +749,73 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     final target = _connector.runtimeTargetFor(entry.spec);
     final directory = paneSessionDirectory(entry, target);
     if (directory.trim().isEmpty) return;
+    final service = context.read<AgentCliSessionService>().forProfile(
+      entry.profile?.environment,
+    );
+    if (entry.view == PaneMode.chat) {
+      final group = _group;
+      final folders = chatHistoryFolders(
+        target: target,
+        directory: directory,
+        workspaceId: widget.workspaceId,
+        workspaces: context.read<ChatCubit?>()?.state.workspaces ?? const [],
+        openPanes: [
+          for (final owner in _registry.groups)
+            for (final pane in owner.entries)
+              if (_connector.runtimeTargetFor(pane.spec).id == target.id &&
+                  pane.profile?.name == entry.profile?.name)
+                (
+                  workspaceId: owner.workspaceId,
+                  directory: paneSessionDirectory(pane, target),
+                ),
+        ],
+      );
+      final choice = await pickChatHistory(
+        context,
+        folders: folders,
+        service: service,
+        target: target,
+        profile: entry.profile?.name,
+      );
+      if (!mounted ||
+          group != _group ||
+          entry != _activeEntry ||
+          choice == null) {
+        return;
+      }
+      final selected = choice.record;
+      final nativeCodex =
+          selected.family == AgentCliFamily.codex &&
+          NativeChatCommand.parse(entry.chatAgentCommand) ==
+              NativeChatCommand.codex;
+      await _addEntry(
+        cwd: choice.folder.directory,
+        spec: entry.spec,
+        select: true,
+        resume: selected,
+        launch: (
+          command: nativeCodex
+              ? NativeChatCommand.codex.setting
+              : service.resumeCommandFor(selected),
+          mode: PaneMode.chat,
+          profile: entry.profile,
+        ),
+      );
+      return;
+    }
     await showWorkspaceTerminalResumeMenu(
       context: context,
       globalPosition: globalPosition,
-      service: context.read<AgentCliSessionService>(),
+      service: service,
       target: target,
       directory: directory,
-      onRun: (command) => _writeToActivePane(command, submit: true),
+      onRun: (command) {
+        if (mounted &&
+            identical(entry, _activeEntry) &&
+            entry.view == PaneMode.terminal) {
+          _writeToActivePane(command, submit: true);
+        }
+      },
     );
   }
 

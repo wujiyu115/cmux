@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'agent_task_board.dart';
 import 'chat_transcript_session.dart';
 
 /// The live transcript behind each chat pane.
@@ -15,6 +16,7 @@ import 'chat_transcript_session.dart';
 class ChatTranscriptRegistry {
   ChatTranscriptRegistry();
 
+  late final tasks = AgentTaskBoard((id) => _byPane[id]?.rpc);
   final _byPane = <String, ChatTranscriptSession>{};
   final _changes = StreamController<void>.broadcast();
 
@@ -34,7 +36,10 @@ class ChatTranscriptRegistry {
   void register(String paneId, ChatTranscriptSession session) {
     final previous = _byPane[paneId];
     _byPane[paneId] = session;
-    if (previous != null && !identical(previous, session)) previous.dispose();
+    if (previous != null && !identical(previous, session)) {
+      tasks.remove(paneId);
+      previous.dispose();
+    }
     _notify();
   }
 
@@ -43,11 +48,13 @@ class ChatTranscriptRegistry {
   void unregister(String paneId, {bool dispose = true}) {
     final session = _byPane.remove(paneId);
     if (session == null) return;
+    tasks.remove(paneId);
     if (dispose) session.dispose();
     _notify();
   }
 
   void dispose() {
+    tasks.dispose();
     for (final session in _byPane.values) {
       session.dispose();
     }

@@ -9,10 +9,23 @@ import 'opencode_store.dart';
 /// Inputs for one scan: the target machine's home context and the pane cwd
 /// in that machine's native form.
 class AgentCliSessionQuery {
-  const AgentCliSessionQuery({required this.context, required this.directory});
+  const AgentCliSessionQuery({
+    required this.context,
+    required this.directory,
+    this.sharedHeads,
+  });
 
   final RuntimeContext context;
   final String directory;
+
+  /// Scoped to one history scan on one target and profile. Only stores whose
+  /// files span multiple directories may reuse the unfiltered file heads.
+  final Map<String, Future<List<AgentCliSessionHead>>>? sharedHeads;
+
+  Future<List<AgentCliSessionHead>> headsFor(
+    String root,
+    Future<List<AgentCliSessionHead>> Function() load,
+  ) => sharedHeads?.putIfAbsent(root, load) ?? load();
 }
 
 /// Scans one CLI family's session store for sessions bound to [directory].
@@ -28,6 +41,7 @@ class ClaudeStyleAgentCliSessionAdapter implements AgentCliSessionAdapter {
   const ClaudeStyleAgentCliSessionAdapter({
     required this.family,
     required this.homeDotDir,
+    this.configRoot,
   });
 
   @override
@@ -35,6 +49,7 @@ class ClaudeStyleAgentCliSessionAdapter implements AgentCliSessionAdapter {
 
   /// `.claude` or `.qoder` under the target home.
   final String homeDotDir;
+  final String? configRoot;
 
   /// Head read per file: Claude-style files can open with several KB of
   /// hook/system metadata before the first user prompt or title line.
@@ -53,7 +68,10 @@ class ClaudeStyleAgentCliSessionAdapter implements AgentCliSessionAdapter {
     final munged = mungeDirectory(query.directory);
     if (munged.isEmpty) return const [];
 
-    final projectsDir = path.join(query.context.home, homeDotDir, 'projects');
+    final projectsDir = path.join(
+      configRoot ?? path.join(query.context.home, homeDotDir),
+      'projects',
+    );
     var projectDirName = munged;
     var files = await io.listJsonlFiles(path.join(projectsDir, munged));
     if (files.isEmpty) {
@@ -96,7 +114,8 @@ class ClaudeStyleAgentCliSessionAdapter implements AgentCliSessionAdapter {
 /// `~/.codex/sessions/<Y>/<M>/<D>/rollout-*.jsonl`; the first line
 /// (`session_meta`) carries the session id and cwd within its first bytes.
 class CodexAgentCliSessionAdapter implements AgentCliSessionAdapter {
-  const CodexAgentCliSessionAdapter();
+  const CodexAgentCliSessionAdapter({this.configRoot});
+  final String? configRoot;
 
   @override
   AgentCliFamily get family => AgentCliFamily.codex;
@@ -112,21 +131,26 @@ class CodexAgentCliSessionAdapter implements AgentCliSessionAdapter {
   ) async {
     final io = AgentCliSessionIo(query.context.filesystem);
     final path = query.context.filesystem.pathContext;
-    final sessionsRoot = path.join(query.context.home, '.codex', 'sessions');
-
-    final allFiles = await io.listFilesRecursive(
-      sessionsRoot,
-      extension: '.jsonl',
+    final sessionsRoot = path.join(
+      configRoot ?? path.join(query.context.home, '.codex'),
+      'sessions',
     );
-    // Filenames embed the creation timestamp, so a path sort is a time sort.
-    final sorted = allFiles.toList()..sort((a, b) => b.compareTo(a));
-    final newest = _newestByDayDirs(sorted, io.maxFileReads);
-    if (newest.isEmpty) return const [];
 
-    final heads = await io.readHeads(
-      newest.map((rel) => path.joinAll([sessionsRoot, ...rel.split('/')])),
-      headBytes: headBytes,
-    );
+    final heads = await query.headsFor(sessionsRoot, () async {
+      final allFiles = await io.listFilesRecursive(
+        sessionsRoot,
+        extension: '.jsonl',
+      );
+      // Filenames embed the creation timestamp, so a path sort is a time sort.
+      final sorted = allFiles.toList()..sort((a, b) => b.compareTo(a));
+      final newest = _newestByDayDirs(sorted, io.maxFileReads);
+      if (newest.isEmpty) return const [];
+
+      return io.readHeads(
+        newest.map((rel) => path.joinAll([sessionsRoot, ...rel.split('/')])),
+        headBytes: headBytes,
+      );
+    });
     return [
       for (final head in heads)
         if (_matchesDirectory(head.bytes, query.directory))
@@ -194,16 +218,18 @@ class OpencodeAgentCliSessionAdapter implements AgentCliSessionAdapter {
       'session',
     );
 
-    final allFiles = await io.listFilesRecursive(
-      sessionsRoot,
-      extension: '.json',
-    );
-    if (allFiles.isEmpty) return const [];
+    final heads = await query.headsFor(sessionsRoot, () async {
+      final allFiles = await io.listFilesRecursive(
+        sessionsRoot,
+        extension: '.json',
+      );
+      if (allFiles.isEmpty) return const [];
 
-    final heads = await io.readHeads(
-      allFiles.map((rel) => path.joinAll([sessionsRoot, ...rel.split('/')])),
-      headBytes: 4096,
-    );
+      return io.readHeads(
+        allFiles.map((rel) => path.joinAll([sessionsRoot, ...rel.split('/')])),
+        headBytes: 4096,
+      );
+    });
     return [
       for (final head in heads)
         if (_parse(head.bytes) case final json?
@@ -333,7 +359,8 @@ class OhMyPiAgentCliSessionAdapter implements AgentCliSessionAdapter {
 /// `D:\git\teampilot` is `--D--git-teampilot--` and `/home/u/git/x` is
 /// `--home-u-git-x--`.
 class PiAgentCliSessionAdapter implements AgentCliSessionAdapter {
-  const PiAgentCliSessionAdapter();
+  const PiAgentCliSessionAdapter({this.configRoot});
+  final String? configRoot;
 
   @override
   AgentCliFamily get family => AgentCliFamily.pi;
@@ -352,9 +379,7 @@ class PiAgentCliSessionAdapter implements AgentCliSessionAdapter {
     if (munged.isEmpty) return const [];
 
     final sessionsRoot = path.join(
-      query.context.home,
-      '.pi',
-      'agent',
+      configRoot ?? path.join(query.context.home, '.pi', 'agent'),
       'sessions',
     );
     var projectDirName = munged;

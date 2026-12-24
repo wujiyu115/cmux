@@ -102,6 +102,7 @@ class WorkspaceShellConnector {
     required WorkspaceTerminalSessionSpec spec,
     required String workingDirectory,
     String paneId = '',
+    Map<String, String> profileEnvironment = const {},
   }) {
     final target = runtimeTargetFor(spec);
     if (target.kind == RuntimeKind.wsl) {
@@ -121,7 +122,10 @@ class WorkspaceShellConnector {
         spec: spec,
         workingDirectory: workingDirectory,
         runtimeTarget: target,
-        environment: _registerAgentStatusSeat(paneId: paneId, usesWsl: false),
+        environment: {
+          ..._registerAgentStatusSeat(paneId: paneId, usesWsl: false),
+          ...profileEnvironment,
+        },
       ),
     };
   }

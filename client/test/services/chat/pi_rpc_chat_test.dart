@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:teampilot/models/pane_mode.dart';
 import 'package:teampilot/models/runtime_target.dart';
 import 'package:teampilot/services/chat/chat_transcript_row.dart';
+import 'package:teampilot/services/chat/chat_attachment.dart';
 import 'package:teampilot/services/chat/pi_rpc_chat.dart';
 import 'package:teampilot/services/terminal/workspace_terminal_session_ops.dart';
 
@@ -63,6 +64,22 @@ void main() {
     );
     expect(chatAgentLaunchLine(mode: PaneMode.chat, command: 'pi'), 'pi\r');
     expect(chatAgentLaunchLine(mode: PaneMode.terminal, command: 'pi'), isNull);
+  });
+  test('image-only batch sends one Pi prompt with both images', () {
+    reply('get_state', {'sessionId': 's'});
+    final files = [
+      for (final name in ['a', 'b'])
+        ChatAttachment.parse(name, ascii.encode('GIF89a$name')),
+    ];
+    expect(
+      chat.dispatch('attach', ChatAttachment.encodeAll('', files)),
+      isTrue,
+    );
+    expect(calls.last['message'], '[a] [b]');
+    expect(
+      (calls.last['images'] as List).map((item) => item['data']),
+      files.map((f) => f.data),
+    );
   });
   test('startup response IDs, advertised models, commands, and abort', () {
     expect(chat.act('send', 'before ready'), isFalse);

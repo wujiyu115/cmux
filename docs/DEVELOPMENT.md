@@ -109,6 +109,8 @@ flutter test --tags "integration && linux-pty"
 flutter test --tags "integration && docker"
 ```
 
+The Codex RPC test uses a temporary `CODEX_HOME` and a loopback Responses API server. It skips when `codex` is absent from PATH. Run `flutter test test/integration/codex_rpc_chat_integration_test.dart` from `client/` to check a real app-server handshake, partial updates, and the final message without a model account.
+
 The PTY probe tests boot a real shell over `LocalPtyTransport` and assert terminal
 input/output behavior (delivery, fullscreen-input reinjection). They need the matching
 CLI (`codex`, `opencode`, `cursor-agent`, …) on PATH; skip cleanly when it is absent.

@@ -18,6 +18,7 @@ class TerminalLayoutToolbar extends StatelessWidget {
     required this.onEqualize,
     required this.onToggleZoom,
     required this.onShowCommandLog,
+    this.onLaunchAgent,
     this.onShowAgentSessions,
     this.isZoomed = false,
     this.chatPane = false,
@@ -37,6 +38,7 @@ class TerminalLayoutToolbar extends StatelessWidget {
 
   /// Opens the resumable agent-CLI sessions menu anchored at the button.
   /// Null hides the button (e.g. tests and harnesses without the service).
+  final VoidCallback? onLaunchAgent;
   final void Function(Offset globalPosition)? onShowAgentSessions;
 
   /// Whether the active surface currently has a zoomed pane (drives the icon).
@@ -102,6 +104,14 @@ class TerminalLayoutToolbar extends StatelessWidget {
             tooltip: l10n.workspaceTerminalCommandLog,
             onTap: onShowCommandLog,
           ),
+          if (onLaunchAgent != null)
+            TpIconButton(
+              icon: Icons.smart_toy_outlined,
+              compact: true,
+              size: TpIconButton.kCompactSize,
+              tooltip: l10n.chatLaunchAgent,
+              onTap: onLaunchAgent!,
+            ),
           if (onShowAgentSessions != null)
             _AgentSessionsMenuButton(onShow: onShowAgentSessions!),
           if (chatPane && onTogglePaneView != null) ...[

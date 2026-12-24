@@ -21,6 +21,41 @@ RuntimeContext _context(Filesystem fs) => RuntimeContext(
 );
 
 void main() {
+  test(
+    'profile scans only its own CLI store and never falls back to home',
+    () async {
+      final fs = InMemoryFilesystem();
+      for (final root in ['/home/u/.claude', '/profiles/work']) {
+        await fs.writeBytes(
+          '$root/projects/-home-u-proj/aaa11111-1111-1111-1111-111111111111.jsonl',
+          utf8.encode(
+            '{"type":"user","message":{"role":"user","content":"hello"}}\n',
+          ),
+        );
+      }
+      final service = AgentCliSessionService(
+        resolveContext: (_) async => _context(fs),
+      );
+      Future<List<AgentCliSessionRecord>> scan(Map<String, String>? env) =>
+          service
+              .forProfile(env)
+              .listSessions(
+                target: RuntimeTarget.local(),
+                directory: '/home/u/proj',
+              );
+      expect(
+        (await scan(null)).single.filePath,
+        startsWith('/home/u/.claude/'),
+      );
+      expect(
+        (await scan({'CLAUDE_CONFIG_DIR': '/profiles/work'})).single.filePath,
+        startsWith('/profiles/work/'),
+      );
+      expect(await scan({'CODEX_HOME': '/profiles/empty'}), isEmpty);
+      expect(await scan({'PI_CODING_AGENT_DIR': '/profiles/empty'}), isEmpty);
+      expect(await scan({}), isEmpty);
+    },
+  );
   group('mungeDirectory', () {
     test('replaces every non-alphanumeric char', () {
       expect(mungeDirectory(r'D:\git\mo_token'), 'D--git-mo-token');
@@ -56,6 +91,7 @@ void main() {
       expect(sameCliDirectory(r'D:\Git\Teampilot', 'd:/git/teampilot'), isTrue);
       expect(sameCliDirectory('/home/u/proj/', '/home/u/proj'), isTrue);
       expect(sameCliDirectory('/home/u/proj', '/home/u/other'), isFalse);
+      expect(sameCliDirectory('/home/u/proj', '/home/u/Proj'), isFalse);
       expect(sameCliDirectory('', ''), isFalse);
     });
   });

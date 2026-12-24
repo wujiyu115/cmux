@@ -10,11 +10,11 @@ import '../storage/runtime_context.dart';
 import 'chat_transcript_parser.dart';
 import 'chat_transcript_row.dart';
 import 'pending_chat_prompt.dart';
-import 'pi_rpc_chat.dart';
+import 'rpc_chat.dart';
 
 /// Live chat transcript of one pane's agent CLI session.
 ///
-/// Native Pi delegates to [rpc]. Other agents run in the terminal and publish
+/// Native chat delegates to [rpc]. Other agents run in the terminal and publish
 /// session files through their runtime's filesystem.
 ///
 /// Polling at human speed rather than watching the file keeps WSL cheap — every
@@ -30,6 +30,7 @@ class ChatTranscriptSession {
     required DateTime startedAt,
     this.expectOwnSession = false,
     this.expectedFamily,
+    this.resume,
     this.rpc,
     AgentCliSessionService? sessionService,
     this.pollInterval = const Duration(milliseconds: 800),
@@ -66,7 +67,8 @@ class ChatTranscriptSession {
   /// into — some other window's live conversation while its own agent boots.
   final bool expectOwnSession;
   final AgentCliFamily? expectedFamily;
-  final PiRpcChat? rpc;
+  final RpcChat? rpc;
+  final AgentCliSessionRecord? resume;
 
   final Future<RuntimeContext> Function(RuntimeTarget target) _resolveContext;
   final RuntimeTarget Function() _target;
@@ -111,7 +113,7 @@ class ChatTranscriptSession {
   /// polls can follow it to the session file that receives it.
   void markPromptSent(String text) {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty || resume != null) return;
     _pendingPrompt = PendingChatPrompt(trimmed, _transcript.value);
   }
 
@@ -333,6 +335,13 @@ class ChatTranscriptSession {
   /// Newest session file bound to this pane's cwd that a parser understands.
   Future<void> _resolveFile() async {
     if (_resolving) return;
+    if (resume case final chosen?) {
+      _path = chosen.filePath;
+      _sessionId = chosen.sessionId;
+      _family = chosen.family;
+      _parser = chatTranscriptParserFor(chosen.family);
+      return;
+    }
     final directory = _directory().trim();
     if (directory.isEmpty) return;
     _resolving = true;

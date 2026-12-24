@@ -2,11 +2,13 @@
 
 > Fork 自 [hhoao/teampilot](https://github.com/hhoao/teampilot/)。
 
-[开发指南](docs/DEVELOPMENT.md) · 架构与 AI 约定见 [AGENTS.md](AGENTS.md)
+[开发指南](docs/DEVELOPMENT.md) · [聊天与 Agent 开发进度](docs/chat-progress.md) · 架构与 AI 约定见 [AGENTS.md](AGENTS.md)
 
 **TeamPilot** 是一个面向开发者的桌面客户端：以**工作区**为中心，把仓库目录、内嵌**终端会话**、**分屏复用**和一个轻量**内置 IDE**（文件树、编辑器、Git、worktree）整合到同一个窗口里。会话标签是**普通的交互式终端**——桌面端直接以本机 PTY 打开，或通过 **SSH** 连接远端主机。你可以在终端里运行任何命令行工具，包括各类 AI Agent CLI（Claude Code、Codex、opencode、cursor、flashskyai 等）。
 
-TeamPilot 不会替你启动或编排这些 CLI；它只负责把它们跑起来的环境组织好。此外还内置了 **Agent 状态通知**：Claude Code / Qoder / Codex / opencode / flashskyai 通过 hook 上报，cursor 通过窗口标题探测——Agent 结束一轮、被打断或需要授权时弹出系统通知。**手机**可通过配对远程操作桌面终端：实时镜像、接管输入、上传文件、语音输入、接收通知。
+**聊天模式**可以在终端与对话视图之间切换。进入「设置 → 会话」，把新窗口默认模式设为聊天，填写启动命令后新建窗口。普通的 `codex`、`pi`、`claude` 等命令继续在终端运行。使用工具栏的「启动智能体」可为 Claude、Codex、Pi、OpenCode 和 OMP 分别选择终端或原生聊天。原生聊天使用独立进程，切换到终端可使用另一个 shell。WSL 和 SSH 需要在目标环境内安装对应 CLI。展开「智能体看板」可搜索当前工作区的原生会话、分派并行任务、设置定时任务、管理 Markdown 技能和导出回复。详见[聊天模式说明](docs/chat-mode-design.md)。
+
+内置的 **Agent 状态通知** 支持Claude Code / Qoder / Codex / opencode / flashskyai 通过 hook 上报，cursor 通过窗口标题探测——Agent 结束一轮、被打断或需要授权时弹出系统通知。**手机**可通过配对远程操作桌面终端：实时镜像、接管输入、上传文件、语音输入、接收通知。
 
 | 桌面端 | 移动端（配对） |
 |:---:|:---:|

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:teampilot/services/agent_status/agent_hook_installer.dart';
 import 'package:teampilot/services/io/filesystem.dart';
 
@@ -360,6 +361,14 @@ void main() {
     });
   });
 
+  String hostAgentDir(String variable, String folder) {
+    final configured = Platform.environment[variable]?.trim();
+    if (configured != null && configured.isNotEmpty) return configured;
+    final home =
+        Platform.environment['HOME'] ?? Platform.environment['USERPROFILE']!;
+    return p.join(home.trim(), folder, 'agent');
+  }
+
   group('ohMyPi target', () {
     test('forHost resolves the module under the omp agent dir', () {
       final installer = AgentHookInstaller.forHost(
@@ -370,8 +379,15 @@ void main() {
       // omp discovers hook modules from <agentDir>/hooks/pre/; unlike the other
       // targets nothing lands in the TeamPilot agent-hooks dir.
       expect(
-        installer!.scriptPath,
-        endsWith('.omp/agent/hooks/pre/$agentHookModuleFileName'),
+        p.normalize(installer!.scriptPath),
+        p.normalize(
+          p.join(
+            hostAgentDir('PI_CONFIG_DIR', '.omp'),
+            'hooks',
+            'pre',
+            agentHookModuleFileName,
+          ),
+        ),
       );
       expect(installer.scriptPath, isNot(contains('/host/app/agent-hooks')));
       // The module file is the whole install; the settings path is the module.
@@ -454,8 +470,14 @@ void main() {
       // pi auto-discovers extension modules from <agentDir>/extensions/;
       // nothing lands in the TeamPilot agent-hooks dir.
       expect(
-        installer!.scriptPath,
-        endsWith('.pi/agent/extensions/$agentHookModuleFileName'),
+        p.normalize(installer!.scriptPath),
+        p.normalize(
+          p.join(
+            hostAgentDir('PI_CODING_AGENT_DIR', '.pi'),
+            'extensions',
+            agentHookModuleFileName,
+          ),
+        ),
       );
       expect(installer.scriptPath, isNot(contains('/host/app/agent-hooks')));
       // The module file is the whole install; the settings path is the module.

@@ -4,6 +4,25 @@ import 'package:teampilot/models/session_preferences.dart';
 import 'package:teampilot/services/terminal/workspace_terminal_session_ops.dart';
 
 void main() {
+  test(
+    'agent launch choices persist independently of ordinary pane defaults',
+    () {
+      final prefs = SessionPreferences(
+        newPaneMode: PaneMode.terminal,
+        agentViews: {'pi': 'chat', 'codex': 'terminal'},
+      );
+      final copy = SessionPreferences.fromJson(
+        prefs.toJson(),
+      ).copyWith(newPaneMode: PaneMode.chat);
+      expect(copy.agentView('pi'), PaneMode.chat);
+      expect(copy.agentView('codex'), PaneMode.terminal);
+      expect(copy.agentView('omp'), PaneMode.chat);
+      expect(
+        SessionPreferences.fromJson({}).agentView('pi'),
+        PaneMode.terminal,
+      );
+    },
+  );
   group('PaneMode', () {
     test('parses its own wire form', () {
       expect(PaneMode.parse('chat'), PaneMode.chat);
