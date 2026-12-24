@@ -3,6 +3,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
 import '../../models/runtime_target.dart';
+import '../../services/chat/chat_history_index.dart';
 import '../../services/chat/chat_history_scope.dart';
 import '../../services/chat/chat_history_search.dart';
 import '../../services/cli/sessions/agent_cli_session_service.dart';

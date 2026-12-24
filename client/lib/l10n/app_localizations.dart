@@ -7417,6 +7417,102 @@ abstract class AppLocalizations {
   /// **'Stop search'**
   String get chatHistoryStop;
 
+  /// No description provided for @chatSshDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH agent disconnected. Interrupted messages will not be resent.'**
+  String get chatSshDisconnected;
+
+  /// No description provided for @chatReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get chatReconnect;
+
+  /// No description provided for @chatEditText.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit as a new message (Ctrl/⌘ + ↑ for the last message)'**
+  String get chatEditText;
+
+  /// No description provided for @chatResendText.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend text without attachments'**
+  String get chatResendText;
+
+  /// No description provided for @chatQuoteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote in a new message'**
+  String get chatQuoteText;
+
+  /// No description provided for @chatScheduleRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this schedule after restart'**
+  String get chatScheduleRestore;
+
+  /// No description provided for @chatScheduleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves the prompt locally and starts a fresh chat in the same folder and profile on restart. Closing the pane removes the schedule.'**
+  String get chatScheduleHint;
+
+  /// No description provided for @chatScheduleError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save or restore a schedule. Check local storage and the agent profile.'**
+  String get chatScheduleError;
+
+  /// No description provided for @chatOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline index'**
+  String get chatOffline;
+
+  /// No description provided for @chatOfflineSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search indexed messages'**
+  String get chatOfflineSearch;
+
+  /// No description provided for @chatIndexRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild index'**
+  String get chatIndexRefresh;
+
+  /// No description provided for @chatIndexRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear index'**
+  String get chatIndexRemove;
+
+  /// No description provided for @chatIndexHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild saves visible messages on this device in plain text for the selected folders, target and profile. Results reflect the last build.'**
+  String get chatIndexHint;
+
+  /// No description provided for @chatIndexFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update or read the local history index.'**
+  String get chatIndexFailed;
+
+  /// No description provided for @chatIndexStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop indexing'**
+  String get chatIndexStop;
+
+  /// No description provided for @chatIndexCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} sessions indexed'**
+  String chatIndexCount(Object count);
+
   /// No description provided for @agentSearchPartial.
   ///
   /// In en, this message translates to:

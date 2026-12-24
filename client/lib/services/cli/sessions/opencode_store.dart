@@ -75,8 +75,9 @@ print(json.dumps([dict(r) for r in conn.execute(sys.argv[2], (sys.argv[3],))]))'
 
   static Future<List<AgentCliSessionRecord>> sessions(
     RuntimeContext context,
-    String directory,
-  ) async {
+    String directory, {
+    bool indexing = false,
+  }) async {
     final fs = context.filesystem;
     final db = fs.pathContext.join(
       context.home,
@@ -89,7 +90,7 @@ print(json.dumps([dict(r) for r in conn.execute(sys.argv[2], (sys.argv[3],))]))'
     final rows = await _query(
       context,
       db,
-      _sessions,
+      indexing ? _sessions.replaceFirst('LIMIT 20', 'LIMIT 256') : _sessions,
       directory.replaceAll('\\', '/').replaceFirst(RegExp(r'/+$'), ''),
     );
     return [

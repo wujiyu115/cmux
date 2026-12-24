@@ -118,9 +118,11 @@ class PiRpcChat extends RpcChat {
         final data = event['data'] as Map? ?? const {};
         switch (command) {
           case 'get_state':
+            final sid = data['sessionId'] as String?;
+            if (!_ready && _session != null && sid != _session) return fail();
             handshakeComplete();
             _ready = true;
-            _session = data['sessionId'] as String?;
+            _session = sid;
             _model = _modelLabel(data['model']);
             _level = data['thinkingLevel'] as String?;
             _request('get_available_thinking_levels');
@@ -280,6 +282,7 @@ class PiRpcChat extends RpcChat {
         images: supportsImages,
         ready: _ready,
         failed: failed,
+        remote: remote,
         model: _model,
         models: _models.keys.toList(),
         commands: _commands,
@@ -292,6 +295,8 @@ class PiRpcChat extends RpcChat {
   @override
   void onDisconnect() {
     _ready = _busy = false;
+    _requests.clear();
+    _partial.clear();
     _dialogs.clear();
     for (final t in _timeouts.values) {
       t.cancel();

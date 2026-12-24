@@ -45,10 +45,10 @@ class ChatTranscriptRegistry {
 
   /// Drops [paneId] from chat mode. The session is disposed unless
   /// [dispose] is false (a caller that keeps it for another pane).
-  void unregister(String paneId, {bool dispose = true}) {
+  void unregister(String paneId, {bool dispose = true, bool shutdown = false}) {
     final session = _byPane.remove(paneId);
     if (session == null) return;
-    tasks.remove(paneId);
+    tasks.remove(paneId, preserve: shutdown);
     if (dispose) session.dispose();
     _notify();
   }

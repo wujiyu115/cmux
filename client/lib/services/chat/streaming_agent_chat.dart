@@ -110,6 +110,7 @@ abstract class StreamingAgentChat extends RpcChat {
         images: supportsImages,
         ready: ready,
         failed: failed,
+        remote: remote,
         model: model,
         models: models.toList(),
         commands: commands.toList(),

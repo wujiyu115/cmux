@@ -6,6 +6,7 @@ import '../../models/workspace_terminal_session_spec.dart';
 import '../cli/sessions/agent_cli_session_service.dart';
 import '../cli/sessions/agent_cli_sessions.dart';
 import '../session/launch_command_builder.dart';
+import '../ssh/ssh_member_session.dart';
 import '../terminal/terminal_session_link_providers.dart';
 import '../terminal/workspace_terminal_registry.dart';
 import 'acp_chat.dart';
@@ -40,6 +41,8 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
     WorkspaceTerminalEntry entry, {
     required AgentCliSessionService sessions,
     required RuntimeTarget Function(WorkspaceTerminalSessionSpec) targetFor,
+    Future<SshMemberSession?> Function(WorkspaceTerminalSessionSpec)? reopenSsh,
+    bool waitForPty = true,
   }) {
     assert(entry.view == PaneMode.chat);
     final existing = this[entry.id];
@@ -97,21 +100,40 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
     final rpc = reader.rpc;
     if (rpc != null && native != null && rpc.target.kind == RuntimeKind.ssh) {
       rpc.openRemote = () async {
-        // The phone may subscribe before the pane finishes authenticating.
-        while (entry.session.sshMemberSession == null &&
+        final epoch = rpc.epoch;
+        bool valid() =>
+            rpc.isCurrent(epoch) &&
             !entry.session.isDisposed &&
-            !rpc.failed &&
-            this[entry.id] == reader) {
+            this[entry.id] == reader &&
+            target().id == rpc.target.id;
+        // The phone may subscribe before the pane finishes authenticating.
+        while (waitForPty &&
+            !rpc.retrying &&
+            entry.session.sshMemberSession == null &&
+            valid()) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
-        final client = entry.session.sshMemberSession?.client;
-        if (client == null ||
-            entry.session.isDisposed ||
-            rpc.failed ||
-            this[entry.id] != reader) {
+        var client = entry.session.sshMemberSession?.client;
+        if (valid() &&
+            (client == null || client.isClosed) &&
+            reopenSsh != null) {
+          final owned = await reopenSsh(entry.spec);
+          if (!valid()) {
+            owned?.close();
+            throw StateError('Stale SSH session');
+          }
+          rpc.releaseRemote = owned?.close;
+          client = owned?.client;
+        }
+        if (client == null || !valid()) {
           throw StateError('SSH session unavailable');
         }
-        return client.execute(native.remoteCommand(rpc.directory));
+        return client.execute(
+          native.remoteCommand(
+            rpc.directory,
+            resumeId: rpc.transcript.value.sessionId,
+          ),
+        );
       };
     }
     register(entry.id, reader);

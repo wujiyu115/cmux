@@ -4038,6 +4038,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatHistoryStop => 'Stop search';
 
   @override
+  String get chatSshDisconnected =>
+      'SSH agent disconnected. Interrupted messages will not be resent.';
+
+  @override
+  String get chatReconnect => 'Reconnect';
+
+  @override
+  String get chatEditText =>
+      'Edit as a new message (Ctrl/⌘ + ↑ for the last message)';
+
+  @override
+  String get chatResendText => 'Resend text without attachments';
+
+  @override
+  String get chatQuoteText => 'Quote in a new message';
+
+  @override
+  String get chatScheduleRestore => 'Restore this schedule after restart';
+
+  @override
+  String get chatScheduleHint =>
+      'Saves the prompt locally and starts a fresh chat in the same folder and profile on restart. Closing the pane removes the schedule.';
+
+  @override
+  String get chatScheduleError =>
+      'Could not save or restore a schedule. Check local storage and the agent profile.';
+
+  @override
+  String get chatOffline => 'Offline index';
+
+  @override
+  String get chatOfflineSearch => 'Search indexed messages';
+
+  @override
+  String get chatIndexRefresh => 'Rebuild index';
+
+  @override
+  String get chatIndexRemove => 'Clear index';
+
+  @override
+  String get chatIndexHint =>
+      'Rebuild saves visible messages on this device in plain text for the selected folders, target and profile. Results reflect the last build.';
+
+  @override
+  String get chatIndexFailed =>
+      'Could not update or read the local history index.';
+
+  @override
+  String get chatIndexStop => 'Stop indexing';
+
+  @override
+  String chatIndexCount(Object count) {
+    return '$count sessions indexed';
+  }
+
+  @override
   String get agentSearchPartial =>
       'Some sessions were unreadable or truncated.';
 

@@ -720,6 +720,7 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
       entry,
       sessions: context.read<AgentCliSessionService>(),
       targetFor: _connector.runtimeTargetFor,
+      reopenSsh: _connector.openSshSession,
     );
     return ColoredBox(
       color: background,

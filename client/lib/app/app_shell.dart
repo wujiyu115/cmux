@@ -102,6 +102,7 @@ import '../services/notification/notification_recorder.dart';
 import '../services/notification/seat_input_origin.dart';
 import '../services/notification/terminal_idle_notification_service.dart';
 import '../services/terminal/command_log_sink.dart';
+import '../services/chat/agent_schedule_restore.dart';
 import '../services/chat/workspace_chat_transcript.dart';
 import '../services/cli/sessions/agent_cli_session_service.dart';
 import '../services/session/session_lifecycle_service.dart';
@@ -826,6 +827,14 @@ Future<AppShell> buildAppShell({
       homeWorkspaceUiCache: homeWorkspaceUiCache,
       workspaces: chatCubit.state.workspaces,
     );
+    await restoreAgentSchedules(
+      registry: workspaceTerminalRegistry,
+      connector: workspaceShellConnector,
+      sessions: agentCliSessions,
+      preferences: preferences,
+      home: defaultTargetResolver().id,
+      workspaces: () => chatCubit.state.workspaces,
+    );
     bootstrapCubit?.markAppReady(showOnboardingWizard: showOnboarding);
     LivePerfDriver.instance?.markAppReady();
     boot('bootstrapAppData complete');
@@ -1241,6 +1250,7 @@ Future<AppShell> buildAppShell({
           entry,
           sessions: agentCliSessions,
           targetFor: workspaceShellConnector.runtimeTargetFor,
+          reopenSsh: workspaceShellConnector.openSshSession,
         );
         return reader.transcript.value;
       },

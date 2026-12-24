@@ -12,7 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:teampilot/services/chat/agent_skill_store.dart';
 import 'package:teampilot/services/chat/agent_profile.dart';
 import 'package:teampilot/services/chat/agent_task_board.dart';
+import 'package:teampilot/services/chat/agent_schedule_store.dart';
 import 'package:teampilot/services/chat/acp_chat.dart';
+import 'package:teampilot/services/chat/pi_rpc_chat.dart';
 import 'package:teampilot/services/chat/claude_rpc_chat.dart';
 import 'package:teampilot/services/chat/rpc_chat.dart';
 
@@ -78,6 +80,218 @@ void main() {
     chat.dispose();
     await pipe.events.close();
   });
+  test(
+    'durable jobs survive shutdown, keep pause, isolate homes and delete on close',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final store = AgentScheduleStore(prefs, 'local');
+      const destination = (
+        workspace: 'a',
+        target: 'local',
+        cwd: '/work',
+        command: NativeChatCommand.claude,
+        profile: null,
+      );
+      AgentTaskBoard board() => AgentTaskBoard((_) => chat)
+        ..store = store
+        ..destinationFor = (_) => destination;
+      final first = board();
+      expect(first.schedule({'pane': chat}, 'test', 3, persist: true), {
+        'pane',
+      });
+      first.toggle('pane');
+      first.remove('pane', preserve: true);
+      first.dispose();
+      await store.flushed;
+      final saved = AgentScheduleStore(prefs, 'local').read().single;
+      expect(saved.paused, isTrue);
+      expect(AgentScheduleStore(prefs, 'wsl:dev').read(), isEmpty);
+      final second = board();
+      second.destinationFor = (_) => (
+        workspace: 'b',
+        target: 'local',
+        cwd: '/work',
+        command: NativeChatCommand.claude,
+        profile: null,
+      );
+      second.restore(saved, 'new', chat);
+      expect(second.scheduleFor('new'), isNull);
+      second.destinationFor = (_) => destination;
+      second.restore(saved, 'new', chat);
+      expect(second.scheduleFor('new')!.interval, const Duration(minutes: 3));
+      second.toggle('new');
+      await store.flushed;
+      expect(store.read().single.paused, isFalse);
+      second.remove('new');
+      await store.flushed;
+      expect(store.read(), isEmpty);
+      second.dispose();
+    },
+  );
+
+  test(
+    'SSH reconnect resumes exact thread, never replays input or accepts stale output',
+    () async {
+      registerFallbackValue(Uint8List(0));
+      final requests = <Map>[];
+      final streams = <StreamController<Uint8List>>[];
+      final rpc = CodexRpcChat(
+        target: RuntimeTarget.ssh('one', label: 'One'),
+        directory: '/a',
+      );
+      rpc.openRemote = () async {
+        final channel = _Ssh();
+        final stream = StreamController<Uint8List>(sync: true);
+        streams.add(stream);
+        when(() => channel.stdout).thenAnswer((_) => stream.stream);
+        when(() => channel.stderr).thenAnswer((_) => const Stream.empty());
+        when(() => channel.done).thenAnswer((_) async {});
+        when(() => channel.write(any())).thenAnswer((call) {
+          requests.add(
+            jsonDecode(
+                  utf8.decode(call.positionalArguments.single as Uint8List),
+                )
+                as Map,
+          );
+        });
+        return channel;
+      };
+      void result(String method, Map data) {
+        final id = requests.lastWhere((r) => r['method'] == method)['id'];
+        streams.last.add(
+          utf8.encode('${jsonEncode({'id': id, 'result': data})}\n'),
+        );
+      }
+
+      await rpc.start();
+      result('initialize', {});
+      result('thread/start', {
+        'thread': {'id': 't'},
+      });
+      expect(rpc.dispatch('send', 'only once'), isTrue);
+      streams.first.addError(StateError('closed'));
+      expect(rpc.failed, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2200));
+      expect(streams, hasLength(2));
+      result('initialize', {});
+      expect(
+        requests.lastWhere(
+          (r) => r['method'] == 'thread/resume',
+        )['params']['threadId'],
+        't',
+      );
+      expect(rpc.dispatch('send', 'early'), isFalse);
+      result('thread/resume', {
+        'thread': {'id': 'wrong'},
+      });
+      expect(rpc.failed, isTrue);
+      expect(rpc.dispatch('reconnect', ''), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      result('initialize', {});
+      result('thread/resume', {
+        'thread': {'id': 't'},
+      });
+      await streams.first.close();
+      expect(rpc.transcript.value.controls!.ready, isTrue);
+      expect(requests.where((r) => r['method'] == 'turn/start'), hasLength(1));
+      rpc.dispose();
+      for (final stream in streams.skip(1)) {
+        await stream.close();
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(streams, hasLength(3));
+      expect(
+        NativeChatCommand.pi.remoteCommand('/a', resumeId: 'abc'),
+        endsWith('--session abc'),
+      );
+      expect(
+        NativeChatCommand.claude.remoteCommand('/a', resumeId: 'abc'),
+        endsWith('--resume abc'),
+      );
+      expect(
+        () => NativeChatCommand.pi.remoteCommand('/a', resumeId: 'a; echo hi'),
+        throwsFormatException,
+      );
+    },
+  );
+
+  for (final command in [
+    NativeChatCommand.opencode,
+    NativeChatCommand.omp,
+    NativeChatCommand.pi,
+  ]) {
+    test('${command.name} reconnect verifies the original session', () async {
+      registerFallbackValue(Uint8List(0));
+      final target = RuntimeTarget.ssh('id', label: 'Remote');
+      final pi = command == NativeChatCommand.pi;
+      final RpcChat rpc = pi
+          ? PiRpcChat(target: target, directory: '/work')
+          : AcpChat(command: command, target: target, directory: '/work');
+      final calls = <Map>[];
+      late StreamController<Uint8List> stream;
+      rpc.openRemote = () async {
+        final channel = _Ssh();
+        stream = StreamController<Uint8List>(sync: true);
+        when(() => channel.stdout).thenAnswer((_) => stream.stream);
+        when(() => channel.stderr).thenAnswer((_) => const Stream.empty());
+        when(() => channel.done).thenAnswer((_) async {});
+        when(() => channel.write(any())).thenAnswer((call) {
+          calls.add(
+            jsonDecode(
+                  utf8.decode(call.positionalArguments.single as Uint8List),
+                )
+                as Map,
+          );
+        });
+        return channel;
+      };
+      void result(String method, Map data) {
+        final id = calls.lastWhere(
+          (c) => c[pi ? 'type' : 'method'] == method,
+        )['id'];
+        final payload = pi
+            ? {
+                'type': 'response',
+                'id': id,
+                'command': method,
+                'success': true,
+                'data': data,
+              }
+            : {'id': id, 'result': data};
+        stream.add(utf8.encode('${jsonEncode(payload)}\n'));
+      }
+
+      await rpc.start();
+      if (!pi) result('initialize', {'protocolVersion': 1});
+      result(pi ? 'get_state' : 'session/new', {'sessionId': 'original'});
+      expect(rpc.transcript.value.sessionId, 'original');
+      await stream.close();
+      expect(rpc.reconnect(), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      if (pi) {
+        result('get_state', {'sessionId': 'wrong'});
+        expect(rpc.failed, isTrue);
+      } else {
+        result('initialize', {
+          'protocolVersion': 1,
+          'agentCapabilities': {'loadSession': true},
+        });
+        expect(calls.last['method'], 'session/load');
+        expect(calls.last['params']['sessionId'], 'original');
+        result('session/load', {});
+        expect(rpc.transcript.value.controls!.ready, isTrue);
+        await stream.close();
+        expect(rpc.reconnect(), isTrue);
+        await Future<void>.delayed(Duration.zero);
+        result('initialize', {'protocolVersion': 1});
+        expect(rpc.failed, isTrue);
+        expect(calls.where((c) => c['method'] == 'session/new'), hasLength(1));
+      }
+      rpc.dispose();
+      await stream.close();
+    });
+  }
   test('Claude startup, partial replacement and interruption', () async {
     expect(NativeChatCommand.parse('claude'), isNull);
     expect(

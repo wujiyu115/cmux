@@ -23,6 +23,15 @@ class ClaudeRpcChat extends StreamingAgentChat {
 
   @override
   void initialize() => _control('initialize');
+
+  @override
+  void onDisconnect() {
+    _requests.clear();
+    _partials.clear();
+    _block++;
+    super.onDisconnect();
+  }
+
   @override
   void send(String text) => write({
     'type': 'user',
@@ -158,7 +167,10 @@ class ClaudeRpcChat extends StreamingAgentChat {
     if (event['parent_tool_use_id'] != null) return;
     final sid = event['session_id'];
     if (sid is String && sid.isNotEmpty) {
-      if (session != null && session != sid) return;
+      if (session != null && session != sid) {
+        if (remote) fail();
+        return;
+      }
       session = sid;
     }
     switch (event['type']) {

@@ -22,7 +22,7 @@ class _AgentBoardState extends State<AgentBoard> {
   final _selected = <String, RpcChat>{};
   final _prompt = TextEditingController();
   String _query = '';
-  bool _failed = false, _repeat = false;
+  bool _failed = false, _repeat = false, _persist = false;
   int _minutes = 30;
   AgentTaskBoard get tasks => widget.registry.tasks;
   @override
@@ -33,7 +33,7 @@ class _AgentBoardState extends State<AgentBoard> {
 
   void _run() {
     final sent = _repeat
-        ? tasks.schedule(_selected, _prompt.text, _minutes)
+        ? tasks.schedule(_selected, _prompt.text, _minutes, persist: _persist)
         : tasks.dispatch(_selected, _prompt.text);
     setState(() {
       _failed = sent.length != _selected.length;
@@ -100,6 +100,7 @@ class _AgentBoardState extends State<AgentBoard> {
               listenable: tasks,
               builder: (context, _) => Column(
                 children: [
+                  if (tasks.persistenceError) Text(l.chatScheduleError),
                   for (final id in chats.keys)
                     if (tasks.scheduleFor(id) case final job?)
                       ExpansionTile(
@@ -109,7 +110,11 @@ class _AgentBoardState extends State<AgentBoard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          job.paused ? l.agentPause : l.agentSchedule,
+                          job.paused
+                              ? l.agentPause
+                              : job.savedId == null
+                              ? l.agentSchedule
+                              : l.chatScheduleRestore,
                         ),
                         children: [
                           Wrap(
@@ -158,6 +163,13 @@ class _AgentBoardState extends State<AgentBoard> {
               onChanged: (v) => setState(() => _repeat = v == true),
               title: Text(l.agentSchedule),
             ),
+            if (_repeat && tasks.store != null)
+              CheckboxListTile(
+                value: _persist,
+                title: Text(l.chatScheduleRestore),
+                subtitle: Text(l.chatScheduleHint),
+                onChanged: (v) => setState(() => _persist = v == true),
+              ),
             if (_repeat)
               TpInput(
                 initialValue: _minutes.toString(),

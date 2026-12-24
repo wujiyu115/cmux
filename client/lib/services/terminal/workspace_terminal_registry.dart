@@ -645,6 +645,11 @@ class WorkspaceTerminalRegistry {
   }
 
   void disposeAll() {
+    // Application shutdown preserves opted-in jobs. Explicit pane/workspace
+    // closure still unregisters the job and deletes its saved configuration.
+    for (final id in chatTranscripts.chatPaneIds.toList()) {
+      chatTranscripts.unregister(id, shutdown: true);
+    }
     for (final g in _groups.values) {
       g.removeListener(_changes.notify);
       g.dispose();

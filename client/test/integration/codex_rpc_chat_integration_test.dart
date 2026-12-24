@@ -124,10 +124,15 @@ wire_api = "responses"
       workingDirectory: cwd,
     ),
   );
-  addTearDown(() async {
+  var closed = false;
+  Future<void> closeFirst() async {
+    if (closed) return;
+    closed = true;
     chat.dispose();
     await child?.exitCode.timeout(const Duration(seconds: 6));
-  });
+  }
+
+  addTearDown(closeFirst);
   chat.transcript.addListener(() {
     final snapshot = chat.transcript.value;
     if (!ready.isCompleted &&
@@ -192,6 +197,39 @@ wire_api = "responses"
   ]);
   expect(
     snapshot.rows
+        .where((r) => r.kind == ChatTranscriptRowKind.assistant)
+        .single
+        .text,
+    'hello TeamPilot',
+  );
+  if (withFiles) return;
+  final id = snapshot.sessionId!;
+  await closeFirst();
+  // Exercise the same thread/resume handshake used after an SSH channel loss
+  // against a second real app-server process, keeping inference on loopback.
+  final restored = CodexRpcChat(
+    target: RuntimeTarget.local(),
+    directory: home.path,
+    resumeId: id,
+    spawn: chat.spawn,
+  );
+  final resumed = Completer<void>();
+  addTearDown(() async {
+    restored.dispose();
+    await child?.exitCode.timeout(const Duration(seconds: 6));
+  });
+  restored.transcript.addListener(() {
+    final controls = restored.transcript.value.controls!;
+    if (!resumed.isCompleted && (controls.ready || controls.failed)) {
+      resumed.complete();
+    }
+  });
+  await restored.start();
+  await resumed.future.timeout(const Duration(seconds: 35));
+  expect(restored.transcript.value.sessionId, id);
+  expect(restored.transcript.value.controls!.ready, isTrue);
+  expect(
+    restored.transcript.value.rows
         .where((r) => r.kind == ChatTranscriptRowKind.assistant)
         .single
         .text,

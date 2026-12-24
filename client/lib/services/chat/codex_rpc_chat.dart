@@ -21,7 +21,9 @@ class CodexRpcChat extends RpcChat {
   @override
   ValueListenable<ChatTranscriptSnapshot> get transcript => _state;
   final String? resumeId;
-  final _items = CodexTurnItems();
+  var _items = CodexTurnItems();
+  bool _ready = false;
+  String? get _resume => _thread ?? resumeId;
   final _requests = <int, String>{};
   final _levels = <String, List<String>>{};
   final _defaults = <String, String?>{};
@@ -52,7 +54,7 @@ class CodexRpcChat extends RpcChat {
 
   @override
   bool act(String action, String value, {String? requestId}) {
-    if (!connected || _thread == null) return false;
+    if (!connected || !_ready || _thread == null) return false;
     switch (action) {
       case 'send':
         if (_busy || value.trim().isEmpty) return false;
@@ -218,22 +220,21 @@ class CodexRpcChat extends RpcChat {
     switch (method) {
       case 'initialize':
         write({'method': 'initialized', 'params': <String, Object?>{}});
-        if (resumeId == null) {
+        if (_resume == null) {
           _request('thread/start', {'cwd': directory});
         } else {
-          _request('thread/resume', {'threadId': resumeId, 'cwd': directory});
+          _request('thread/resume', {'threadId': _resume, 'cwd': directory});
         }
         _request('model/list', {});
       case 'thread/start':
       case 'thread/resume':
         final thread = result['thread'] as Map?;
         final id = thread?['id'];
-        if (id is! String ||
-            id.isEmpty ||
-            (resumeId != null && id != resumeId)) {
+        if (id is! String || id.isEmpty || (_resume != null && id != _resume)) {
           return fail();
         }
-        if (resumeId != null) {
+        if (_resume != null) {
+          _items = CodexTurnItems();
           for (final turn
               in (thread?['turns'] as List? ?? const []).whereType<Map>()) {
             final key = turn['id'];
@@ -254,6 +255,7 @@ class CodexRpcChat extends RpcChat {
           }
         }
         _thread = id;
+        _ready = true;
         _model = result['model'] as String?;
         _effort = result['reasoningEffort'] as String? ?? _defaults[_model];
         handshakeComplete();
@@ -357,7 +359,8 @@ class CodexRpcChat extends RpcChat {
         efforts: _levels[_model] ?? const [],
         files: true,
         images: supportsImages,
-        ready: _thread != null && !failed,
+        ready: _ready,
+        remote: remote,
         failed: failed,
         commands: const ['/review', '/compact'],
         model: _model,
@@ -370,8 +373,10 @@ class CodexRpcChat extends RpcChat {
 
   @override
   void onDisconnect() {
+    _ready = false;
     _finish();
     _requests.clear();
+    _pages.clear();
   }
 
   @override

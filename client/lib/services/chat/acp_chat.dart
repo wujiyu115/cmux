@@ -108,7 +108,11 @@ class AcpChat extends StreamingAgentChat {
     final data = record['result'];
     if (data is! Map) {
       error = (record['error'] as Map?)?['message']?.toString();
-      if (method == 'initialize' || method == 'session/new') return fail();
+      if (method == 'initialize' ||
+          method == 'session/new' ||
+          method == 'session/load') {
+        return fail();
+      }
       if (method == 'session/prompt') finish();
       ready = true;
       return;
@@ -120,7 +124,22 @@ class AcpChat extends StreamingAgentChat {
             ((data['agentCapabilities'] as Map?)?['promptCapabilities']
                 as Map?)?['image'] ==
             true;
-        _request('session/new', {'cwd': directory, 'mcpServers': <Object>[]});
+        if (session != null &&
+            (data['agentCapabilities'] as Map?)?['loadSession'] != true) {
+          return fail();
+        }
+        _request(session == null ? 'session/new' : 'session/load', {
+          if (session != null) 'sessionId': session,
+          'cwd': directory,
+          'mcpServers': <Object>[],
+        });
+      case 'session/load':
+        if (data['sessionId'] != null && data['sessionId'] != session) {
+          return fail();
+        }
+        _config(data);
+        handshakeComplete();
+        ready = true;
       case 'session/new':
         final sid = data['sessionId'];
         if (sid is! String || sid.isEmpty) return fail();
@@ -136,6 +155,13 @@ class AcpChat extends StreamingAgentChat {
       case 'session/prompt':
         finish();
     }
+  }
+
+  @override
+  void onDisconnect() {
+    _sent.clear();
+    _textKey = null;
+    super.onDisconnect();
   }
 
   void _permission(Object id, Map p) {

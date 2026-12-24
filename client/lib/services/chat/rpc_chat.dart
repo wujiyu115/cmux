@@ -41,12 +41,19 @@ enum NativeChatCommand {
       .where((c) => c.setting == value.trim() || c.command == value.trim())
       .firstOrNull;
 
-  String remoteCommand(String cwd) {
+  String remoteCommand(String cwd, {String? resumeId}) {
     if (cwd.trim().isEmpty || cwd.contains('\x00')) {
       throw const FormatException();
     }
     final quoted = cwd.replaceAll("'", "'\\''");
-    return "cd '$quoted' && exec $command";
+    var suffix = '';
+    if (resumeId != null && (this == claude || this == pi)) {
+      if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$').hasMatch(resumeId)) {
+        throw const FormatException('Invalid session identifier');
+      }
+      suffix = ' ${this == pi ? '--session' : '--resume'} $resumeId';
+    }
+    return "cd '$quoted' && exec $command$suffix";
   }
 
   Future<Process> spawn(
@@ -103,6 +110,7 @@ abstract class RpcChat {
   List<ChatAttachment> get images => _images;
   bool get supportsImages => true;
   bool dispatch(String action, String value, {String? requestId}) {
+    if (action == 'reconnect') return reconnect();
     if (action != 'attach') return act(action, value, requestId: requestId);
     final input = ChatAttachment.decode(value);
     if (input == null) return false;
@@ -129,7 +137,25 @@ abstract class RpcChat {
   Process? _process;
   SSHSession? _ssh;
   Future<SSHSession> Function()? openRemote;
-  Timer? _startup, _frame;
+  Timer? _startup, _frame, _retry;
+  void Function()? releaseRemote;
+  int _epoch = 0, _attempts = 0;
+  bool get remote => target.kind == RuntimeKind.ssh;
+  bool get retrying => _attempts > 0;
+  bool isCurrent(int epoch) => !_disposed && !_failed && _epoch == epoch;
+  int get epoch => _epoch;
+
+  bool reconnect() {
+    if (!remote || _disposed || !_failed) return false;
+    _retry?.cancel();
+    _attempts++;
+    _failed = false;
+    _startup = null;
+    refresh();
+    unawaited(start());
+    return true;
+  }
+
   bool _disposed = false, _failed = false;
   bool get failed => _failed;
   bool get connected =>
@@ -137,7 +163,12 @@ abstract class RpcChat {
 
   Future<void> start() async {
     if (_disposed || _startup != null || _failed) return;
-    _startup = Timer(const Duration(seconds: 30), fail);
+    final generation = ++_epoch;
+    void disconnected() {
+      if (isCurrent(generation)) fail();
+    }
+
+    _startup = Timer(const Duration(seconds: 30), disconnected);
     try {
       final Stream<List<int>> stdout;
       final Stream<List<int>> stderr;
@@ -145,14 +176,14 @@ abstract class RpcChat {
         final remote = openRemote;
         if (remote == null) return fail();
         final channel = await remote();
-        if (_disposed || _failed) {
+        if (!isCurrent(generation)) {
           channel.close();
           return;
         }
         _ssh = channel;
         stdout = channel.stdout.cast<List<int>>();
         stderr = channel.stderr;
-        unawaited(channel.done.catchError((Object _) => fail()));
+        unawaited(channel.done.catchError((Object _) => disconnected()));
       } else {
         final child = await spawn(target, directory);
         if (_disposed || _failed) {
@@ -170,7 +201,7 @@ abstract class RpcChat {
           .transform(const LineSplitter())
           .listen(
             (line) {
-              if (!connected) return;
+              if (!isCurrent(generation) || !connected) return;
               try {
                 final record = jsonDecode(line);
                 if (record is Map<String, Object?>) onRecord(record);
@@ -180,17 +211,24 @@ abstract class RpcChat {
                 // Ignore records from incompatible extension versions.
               }
             },
-            onError: (Object _) => fail(),
-            onDone: fail,
+            onError: (Object _) => disconnected(),
+            onDone: disconnected,
           );
       initialize();
     } on Object {
-      fail();
+      disconnected();
     }
   }
 
   @protected
-  void handshakeComplete() => _startup?.cancel();
+  void handshakeComplete() {
+    _startup?.cancel();
+    // Count rapid handshake/disconnect loops towards the retry limit.
+    if (remote && _attempts > 0) {
+      _retry?.cancel();
+      _retry = Timer(const Duration(seconds: 30), () => _attempts = 0);
+    }
+  }
 
   @protected
   void write(Map<String, Object?> data) {
@@ -224,16 +262,23 @@ abstract class RpcChat {
     if (_disposed || _failed) return;
     _failed = true;
     _shutdown();
+    const delays = [2, 5, 12];
+    if (remote && _attempts < delays.length) {
+      _retry = Timer(Duration(seconds: delays[_attempts]), reconnect);
+    }
     refresh();
   }
 
   void _shutdown() {
+    _retry?.cancel();
     _startup?.cancel();
     _frame?.cancel();
     final child = _process;
     _process = null;
     _ssh?.close();
     _ssh = null;
+    releaseRemote?.call();
+    releaseRemote = null;
     onDisconnect();
     if (child != null) unawaited(_close(child));
   }

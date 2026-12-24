@@ -258,6 +258,7 @@ class _CleanupWindowListener extends WindowListener {
       await chatCubit.close();
     } finally {
       workspaceTerminalRegistry.disposeAll();
+      await workspaceTerminalRegistry.chatTranscripts.tasks.store?.flushed;
       gitRepoStore.dispose();
       workspaceFileTreeStore.dispose();
       workspaceWorktreeRegistry.dispose();
@@ -775,9 +776,7 @@ Future<void> _bootStartup() async {
                 RepositoryProvider<WorkspaceSearchStore>.value(
                   value: shell.workspaceSearchStore,
                 ),
-                RepositoryProvider<SearchHost>.value(
-                  value: shell.searchHost,
-                ),
+                RepositoryProvider<SearchHost>.value(value: shell.searchHost),
               ],
               child: MultiBlocProvider(
                 providers: [
@@ -974,7 +973,11 @@ class _TeamPilotMaterialAppState extends State<_TeamPilotMaterialApp> {
     // delta, damped (see TpIconSizes.resolveIconMultiplier). The whole UI now
     // renders at dpr natively (no 1/dpr zoom baseline), so divide by dpr to
     // preserve that invariant.
-    final dpr = WidgetsBinding.instance.platformDispatcher.implicitView
+    final dpr =
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .implicitView
             ?.devicePixelRatio ??
         1.0;
     final iconMultiplier =

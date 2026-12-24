@@ -11,6 +11,7 @@ class AgentCliSessionService {
     required Future<RuntimeContext> Function(RuntimeTarget target)
     resolveContext,
     List<AgentCliSessionAdapter>? adapters,
+    this.profileScope = '',
     Duration timeout = const Duration(seconds: 3),
     Duration batchedTimeout = const Duration(seconds: 20),
   }) : _resolveContext = resolveContext,
@@ -21,6 +22,7 @@ class AgentCliSessionService {
   final Future<RuntimeContext> Function(RuntimeTarget target) _resolveContext;
   final List<AgentCliSessionAdapter> _adapters;
   final Duration _timeout;
+  final String profileScope;
 
   /// Budget for spawn-per-op backends (WSL): every filesystem call pays a
   /// `wsl.exe` process spend that alone can run seconds on a loaded machine,
@@ -46,6 +48,14 @@ class AgentCliSessionService {
   AgentCliSessionService forProfile(Map<String, String>? environment) {
     if (environment == null) return this;
     return AgentCliSessionService(
+      profileScope: [
+        for (final key in const [
+          'CODEX_HOME',
+          'CLAUDE_CONFIG_DIR',
+          'PI_CODING_AGENT_DIR',
+        ])
+          if (environment[key] case final root?) '$key=$root',
+      ].join('\n'),
       resolveContext: (target) {
         if (target.kind != RuntimeKind.local) throw StateError('Local profile');
         return _resolveContext(target);
@@ -98,8 +108,9 @@ class AgentCliSessionService {
   scanHistory(
     RuntimeTarget target,
     Iterable<String> directories,
-    bool Function() cancelled,
-  ) async* {
+    bool Function() cancelled, {
+    bool indexing = false,
+  }) async* {
     if (cancelled()) return;
     final context = await _resolveContext(target).timeout(_batchedTimeout);
     final shared = <String, Future<List<AgentCliSessionHead>>>{};
@@ -111,6 +122,8 @@ class AgentCliSessionService {
           context: context,
           directory: directory,
           sharedHeads: shared,
+          indexing: indexing,
+          cancelled: cancelled,
         ),
         onFailure: () => partial = true,
       );
@@ -124,7 +137,9 @@ class AgentCliSessionService {
     AgentCliFamily? family,
     void Function()? onFailure,
   }) async {
-    final timeout = query.context.filesystem is FsBatchOps
+    final timeout = query.indexing
+        ? const Duration(minutes: 2)
+        : query.context.filesystem is FsBatchOps
         ? _batchedTimeout
         : _timeout;
     final adapters = _adapters.where(

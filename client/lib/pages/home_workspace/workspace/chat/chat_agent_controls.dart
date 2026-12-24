@@ -52,7 +52,18 @@ class ChatAgentControls extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (controls.failed)
+          if (controls.failed && controls.remote)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l.chatSshDisconnected),
+                TpButton(
+                  onPressed: () => onAction('reconnect', '', null),
+                  child: Text(l.chatReconnect),
+                ),
+              ],
+            )
+          else if (controls.failed)
             Text(
               l.chatPaneRpcFailed,
               style: TextStyle(color: Theme.of(context).colorScheme.error),

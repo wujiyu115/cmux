@@ -60,6 +60,8 @@ class ChatTranscriptPane extends StatefulWidget {
 class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   final _scroll = ScrollController();
   final _composer = TextEditingController();
+  final _fallbackFocus = FocusNode();
+  FocusNode get _focus => widget.composerFocusNode ?? _fallbackFocus;
   List<ChatAttachment> _files = const [];
   bool _badFile = false;
   bool _picking = false;
@@ -154,6 +156,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     _deliveryCheck?.cancel();
     widget.transcript.removeListener(_onTranscriptChanged);
     _scroll.dispose();
+    _fallbackFocus.dispose();
     _composer.dispose();
     super.dispose();
   }
@@ -191,7 +194,12 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     if (callback == null) return;
     final generation = ++_actionGeneration;
     if (_actionFailed) setState(() => _actionFailed = false);
-    final ok = await callback(action, value, requestId);
+    bool ok;
+    try {
+      ok = await callback(action, value, requestId);
+    } on Object {
+      ok = false;
+    }
     if (!mounted || ok || generation != _actionGeneration) return;
     setState(() {
       _actionFailed = true;
@@ -229,6 +237,21 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
         _composer.clear();
       }
     });
+  }
+
+  bool get _emptyDraft =>
+      _composer.text.isEmpty && _files.isEmpty && !_picking && !_sendingFiles;
+
+  void _reuse(String text, {bool send = false}) {
+    final snapshot = widget.transcript.value;
+    if (!_emptyDraft || !_canType(snapshot) || (send && snapshot.busy)) return;
+    _restored = false;
+    _composer.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _focus.requestFocus();
+    if (send) _send();
   }
 
   void _send() {
@@ -469,17 +492,68 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     final l10n = context.l10n;
     switch (row.kind) {
       case ChatTranscriptRowKind.user:
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: fg.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(row.text, style: type.bodyIn(fg)),
-        );
       case ChatTranscriptRowKind.assistant:
-        return ChatMarkdown(source: row.text, style: type.bodyIn(fg));
+        final user = row.kind == ChatTranscriptRowKind.user;
+        final snapshot = widget.transcript.value;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (user)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: fg.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(row.text, style: type.bodyIn(fg)),
+              )
+            else
+              ChatMarkdown(source: row.text, style: type.bodyIn(fg)),
+            if (row.text.trim().isNotEmpty)
+              ValueListenableBuilder(
+                valueListenable: _composer,
+                builder: (context, _, _) {
+                  final canReuse = _emptyDraft && _canType(snapshot);
+                  return Wrap(
+                    alignment: WrapAlignment.end,
+                    children: [
+                      TpIconButton(
+                        icon: Icons.copy_outlined,
+                        tooltip: l10n.editorCopy,
+                        onTap: () =>
+                            Clipboard.setData(ClipboardData(text: row.text)),
+                      ),
+                      if (user) ...[
+                        TpIconButton(
+                          icon: Icons.edit_outlined,
+                          tooltip: l10n.chatEditText,
+                          enabled: canReuse,
+                          onTap: () => _reuse(row.text),
+                        ),
+                        TpIconButton(
+                          icon: Icons.replay,
+                          tooltip: l10n.chatResendText,
+                          enabled: canReuse && !snapshot.busy,
+                          onTap: () => _reuse(row.text, send: true),
+                        ),
+                      ] else
+                        TpIconButton(
+                          icon: Icons.format_quote,
+                          tooltip: l10n.chatQuoteText,
+                          enabled: canReuse,
+                          onTap: () => _reuse(
+                            '${row.text.split('\n').map((line) => '> $line').join('\n')}\n\n',
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+          ],
+        );
       case ChatTranscriptRowKind.thought:
         return _CollapsibleRow(
           label: l10n.chatPaneThoughts,
@@ -574,10 +648,25 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
             child: Shortcuts(
               shortcuts: const {
                 SingleActivator(LogicalKeyboardKey.enter): _SendIntent(),
+                SingleActivator(LogicalKeyboardKey.arrowUp, control: true):
+                    _EditLastIntent(),
+                SingleActivator(LogicalKeyboardKey.arrowUp, meta: true):
+                    _EditLastIntent(),
               },
               child: Actions(
                 actions: {
                   if (pasteImages) PasteTextIntent: ChatPasteAction(_paste),
+                  _EditLastIntent: CallbackAction<_EditLastIntent>(
+                    onInvoke: (_) {
+                      final last = snapshot.rows
+                          .where(
+                            (row) => row.kind == ChatTranscriptRowKind.user,
+                          )
+                          .lastOrNull;
+                      if (last != null) _reuse(last.text);
+                      return null;
+                    },
+                  ),
                   _SendIntent: CallbackAction<_SendIntent>(
                     onInvoke: (_) {
                       _send();
@@ -593,7 +682,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                           editableTextState: editor,
                         ),
                   onChanged: (_) => _restored = false,
-                  focusNode: widget.composerFocusNode,
+                  focusNode: _focus,
                   enabled: enabled,
                   minLines: 1,
                   maxLines: 6,
@@ -776,4 +865,8 @@ class _ToolRow extends StatelessWidget {
 /// newline handling does not swallow the key first.
 class _SendIntent extends Intent {
   const _SendIntent();
+}
+
+class _EditLastIntent extends Intent {
+  const _EditLastIntent();
 }

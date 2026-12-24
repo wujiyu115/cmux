@@ -221,6 +221,7 @@ class ChatControls {
     this.images = false,
     this.ready = false,
     this.failed = false,
+    this.remote = false,
     this.model,
     this.models = const [],
     this.commands = const [],
@@ -235,6 +236,7 @@ class ChatControls {
   final bool images;
   final bool ready;
   final bool failed;
+  final bool remote;
   final String? model;
   final List<String> models;
   final List<String> commands;
@@ -251,6 +253,7 @@ class ChatControls {
     images: data['images'] == true,
     ready: data['ready'] == true,
     failed: data['failed'] == true,
+    remote: data['remote'] == true,
     model: data['model'] as String?,
     models: (data['models'] as List?)?.whereType<String>().toList() ?? const [],
     commands:
@@ -268,6 +271,7 @@ class ChatControls {
     'images': images,
     'ready': ready,
     'failed': failed,
+    if (remote) 'remote': true,
     'model': model,
     'models': models,
     'commands': commands,

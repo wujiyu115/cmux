@@ -3892,6 +3892,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatHistoryStop => '停止搜索';
 
   @override
+  String get chatSshDisconnected => 'SSH 智能体已断开。中断的消息不会自动重发。';
+
+  @override
+  String get chatReconnect => '重新连接';
+
+  @override
+  String get chatEditText => '编辑为新消息（Ctrl/⌘ + ↑ 编辑上一条）';
+
+  @override
+  String get chatResendText => '重新发送文字，不含附件';
+
+  @override
+  String get chatQuoteText => '引用到新消息';
+
+  @override
+  String get chatScheduleRestore => '重启后恢复定时任务';
+
+  @override
+  String get chatScheduleHint => '任务内容将保存到本机。重启后在原目录使用原配置新建聊天，主动关闭窗格会移除任务。';
+
+  @override
+  String get chatScheduleError => '定时任务保存或恢复失败，请检查本地存储和智能体配置。';
+
+  @override
+  String get chatOffline => '离线索引';
+
+  @override
+  String get chatOfflineSearch => '搜索已索引的消息';
+
+  @override
+  String get chatIndexRefresh => '重建索引';
+
+  @override
+  String get chatIndexRemove => '清除索引';
+
+  @override
+  String get chatIndexHint => '重建会将所选目录、运行目标和配置下的可见消息以明文保存在本机。结果以最后一次重建为准。';
+
+  @override
+  String get chatIndexFailed => '无法更新或读取本地聊天索引。';
+
+  @override
+  String get chatIndexStop => '停止索引';
+
+  @override
+  String chatIndexCount(Object count) {
+    return '已索引 $count 个会话';
+  }
+
+  @override
   String get agentSearchPartial => '部分会话无法读取或仅搜索了最近的消息。';
 
   @override

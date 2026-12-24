@@ -58,6 +58,50 @@ ChatTranscriptSnapshot _snapshot(List<ChatTranscriptRow> rows) =>
     ChatTranscriptSnapshot(rows: rows, family: 'claude', sessionId: 's1');
 
 void main() {
+  testWidgets('reuse text, preserve a draft and quote without sending', (
+    tester,
+  ) async {
+    final transcript = ValueNotifier(
+      _snapshot(const [
+        ChatTranscriptRow(
+          id: 'a',
+          kind: ChatTranscriptRowKind.user,
+          text: 'original',
+        ),
+        ChatTranscriptRow(
+          id: 'b',
+          kind: ChatTranscriptRowKind.assistant,
+          text: 'first\nsecond',
+        ),
+      ]),
+    );
+    final sent = <String>[];
+    await tester.pumpWidget(_host(transcript, onSend: sent.add));
+    final field = find.byType(TextField).last;
+    String draft() => tester.widget<TextField>(field).controller!.text;
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pump();
+    expect(draft(), 'original');
+    await tester.enterText(field, 'draft');
+    await tester.tap(find.byIcon(Icons.replay));
+    expect(sent, isEmpty);
+    expect(draft(), 'draft');
+    await tester.enterText(field, '');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(draft(), 'original');
+    await tester.enterText(field, '');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.format_quote));
+    expect(draft(), '> first\n> second\n\n');
+    await tester.enterText(field, '');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.replay));
+    expect(sent, ['original']);
+    await tester.pumpWidget(const SizedBox());
+    transcript.dispose();
+  });
   testWidgets(
     'native controls send an explicit decision and an abort to the active agent',
     (tester) async {
@@ -218,7 +262,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(_host(transcript));
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.copy_outlined));
+      await tester.tap(find.byIcon(Icons.copy_outlined).first);
       await tester.pump();
       expect(copied?.trim(), 'final value = 42;');
       expect(tester.takeException(), isNull);

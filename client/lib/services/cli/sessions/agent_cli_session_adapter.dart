@@ -13,9 +13,18 @@ class AgentCliSessionQuery {
     required this.context,
     required this.directory,
     this.sharedHeads,
+    this.indexing = false,
+    this.cancelled,
   });
 
   final RuntimeContext context;
+  final bool indexing;
+  final bool Function()? cancelled;
+  AgentCliSessionIo get io => AgentCliSessionIo(
+    context.filesystem,
+    indexing: indexing,
+    cancelled: cancelled,
+  );
   final String directory;
 
   /// Scoped to one history scan on one target and profile. Only stores whose
@@ -63,7 +72,7 @@ class ClaudeStyleAgentCliSessionAdapter implements AgentCliSessionAdapter {
   Future<List<AgentCliSessionRecord>> listSessions(
     AgentCliSessionQuery query,
   ) async {
-    final io = AgentCliSessionIo(query.context.filesystem);
+    final io = query.io;
     final path = query.context.filesystem.pathContext;
     final munged = mungeDirectory(query.directory);
     if (munged.isEmpty) return const [];
@@ -129,7 +138,7 @@ class CodexAgentCliSessionAdapter implements AgentCliSessionAdapter {
   Future<List<AgentCliSessionRecord>> listSessions(
     AgentCliSessionQuery query,
   ) async {
-    final io = AgentCliSessionIo(query.context.filesystem);
+    final io = query.io;
     final path = query.context.filesystem.pathContext;
     final sessionsRoot = path.join(
       configRoot ?? path.join(query.context.home, '.codex'),
@@ -143,7 +152,9 @@ class CodexAgentCliSessionAdapter implements AgentCliSessionAdapter {
       );
       // Filenames embed the creation timestamp, so a path sort is a time sort.
       final sorted = allFiles.toList()..sort((a, b) => b.compareTo(a));
-      final newest = _newestByDayDirs(sorted, io.maxFileReads);
+      final newest = query.indexing
+          ? sorted.take(io.maxStatReads).toList()
+          : _newestByDayDirs(sorted, io.maxFileReads);
       if (newest.isEmpty) return const [];
 
       return io.readHeads(
@@ -198,12 +209,13 @@ class OpencodeAgentCliSessionAdapter implements AgentCliSessionAdapter {
   Future<List<AgentCliSessionRecord>> listSessions(
     AgentCliSessionQuery query,
   ) async {
-    final io = AgentCliSessionIo(query.context.filesystem);
+    final io = query.io;
     final path = query.context.filesystem.pathContext;
     try {
       final current = await OpencodeStore.sessions(
         query.context,
         query.directory,
+        indexing: query.indexing,
       );
       if (current.isNotEmpty) return current;
     } on Object {
@@ -283,7 +295,7 @@ class OhMyPiAgentCliSessionAdapter implements AgentCliSessionAdapter {
   Future<List<AgentCliSessionRecord>> listSessions(
     AgentCliSessionQuery query,
   ) async {
-    final io = AgentCliSessionIo(query.context.filesystem);
+    final io = query.io;
     final path = query.context.filesystem.pathContext;
     final munged = _sessionDirName(query.directory, query.context.home);
     if (munged == null || munged.isEmpty) return const [];
@@ -373,7 +385,7 @@ class PiAgentCliSessionAdapter implements AgentCliSessionAdapter {
   Future<List<AgentCliSessionRecord>> listSessions(
     AgentCliSessionQuery query,
   ) async {
-    final io = AgentCliSessionIo(query.context.filesystem);
+    final io = query.io;
     final path = query.context.filesystem.pathContext;
     final munged = piSessionDirName(query.directory);
     if (munged.isEmpty) return const [];
@@ -516,7 +528,10 @@ String? _ohMyPiSessionIdFromFileName(String filePath) {
 /// Reads capped file heads through a [Filesystem], keeping per-op backends
 /// (WSL: every call is a `wsl.exe` spawn) inside a small round-trip budget.
 class AgentCliSessionIo {
-  AgentCliSessionIo(this.fs);
+  AgentCliSessionIo(this.fs, {this.indexing = false, this.cancelled});
+  final bool indexing;
+  final bool Function()? cancelled;
+  int get maxStatReads => indexing && !batches ? 512 : maxStatCalls;
 
   final Filesystem fs;
 
@@ -524,7 +539,7 @@ class AgentCliSessionIo {
 
   /// Hard cap on stat+head reads per adapter call. Batched backends pay a
   /// process spawn per read (~350ms), so they get a much smaller budget.
-  int get maxFileReads => batches ? 6 : 20;
+  int get maxFileReads => indexing ? (batches ? 64 : 256) : (batches ? 6 : 20);
 
   /// Upper bound on stat calls before the mtime sort. Local stats are cheap
   /// but remote (SFTP) ones are round trips.
@@ -584,7 +599,8 @@ class AgentCliSessionIo {
       // Local/SFTP stats: stat the newest-looking subset, keep the newest
       // [maxFileReads] of them, then read head + tail of the survivors.
       final stats = <AgentCliSessionHead>[];
-      for (final path in candidates.take(maxStatCalls)) {
+      for (final path in candidates.take(maxStatReads)) {
+        if (cancelled?.call() == true) return const [];
         try {
           final stat = await fs.stat(path);
           if (stat.isFile) {
@@ -603,6 +619,7 @@ class AgentCliSessionIo {
       stats.sort(_newestFirst);
       final heads = <AgentCliSessionHead>[];
       for (final stat in stats.take(maxFileReads)) {
+        if (cancelled?.call() == true) return const [];
         final bytes = await _readHead(stat.path, headBytes);
         final tail = await _readTail(stat, headBytes, tailCap);
         heads.add(stat.copyWith(bytes: bytes, tailBytes: tail));
@@ -640,6 +657,7 @@ class AgentCliSessionIo {
     // the latency.
     final heads = <AgentCliSessionHead>[];
     for (final path in batched.take(maxFileReads)) {
+      if (cancelled?.call() == true) return const [];
       final result = await (fs as FsBatchOps).statAndReadBytes(
         path,
         maxBytes: headBytes,
