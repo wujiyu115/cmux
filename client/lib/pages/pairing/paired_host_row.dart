@@ -76,13 +76,10 @@ class PairedHostRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: mobileOnlineColor(context),
-                          shape: BoxShape.circle,
-                        ),
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 14,
+                        color: cs.onSurfaceVariant,
                       ),
                       const SizedBox(width: 7),
                       Flexible(
@@ -121,10 +118,16 @@ class PairedHostRow extends StatelessWidget {
               color: cs.onSurfaceVariant,
               onTap: onRemove,
             ),
-            Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+            Tooltip(
+              message: l10n.pairingConnect,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 21,
+                  color: cs.primary,
+                ),
+              ),
             ),
           ],
         ),

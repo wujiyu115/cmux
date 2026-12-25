@@ -220,7 +220,7 @@ void main() {
       expect(find.byKey(AppKeys.pairingSessionNode('ws:p1')), findsOneWidget);
     });
 
-    testWidgets('the embedded title is the sidebar size, not the page title', (
+    testWidgets('host and status share a compact header on phone and tablet', (
       tester,
     ) async {
       cubit.set(
@@ -236,7 +236,7 @@ void main() {
       );
 
       final title = tester.widget<Text>(find.text('Studio'));
-      expect(title.style?.fontSize, 22);
+      expect(title.style?.fontSize, 19);
 
       await pumpAt(
         tester,
@@ -244,7 +244,8 @@ void main() {
         const PairingSessionListPage(),
       );
       final fullPageTitle = tester.widget<Text>(find.text('Studio'));
-      expect(fullPageTitle.style?.fontSize, 30);
+      expect(fullPageTitle.style?.fontSize, title.style?.fontSize);
+      expect(find.textContaining('Connected'), findsOneWidget);
     });
   });
 }

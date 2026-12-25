@@ -31,6 +31,7 @@ import 'package:teampilot/services/pairing/lan_pairing_server.dart';
 import 'package:teampilot/services/pairing/pairing_crypto.dart';
 import 'package:teampilot/services/pairing/pairing_upload_target.dart';
 import 'package:teampilot/services/pairing/pairing_workspace_index.dart';
+import 'package:teampilot/services/pairing/pairing_workbench_files.dart';
 import 'package:teampilot/services/pairing/session_catalog.dart';
 import 'package:teampilot/services/io/local_filesystem.dart';
 import 'package:teampilot/services/storage/app_storage.dart';
@@ -409,6 +410,13 @@ Future<void> main() async {
   final registry = DeviceRegistry(store);
   await registry.load();
 
+  var showingChat = true;
+  final preview = await Directory(
+    p.join(_probeHome, 'preview'),
+  ).create(recursive: true);
+  await File(
+    p.join(preview.path, 'README.md'),
+  ).writeAsString('TeamPilot mobile workspace preview');
   final server = LanPairingServer(
     hostStaticKey: hostKey,
     registry: registry,
@@ -427,10 +435,43 @@ Future<void> main() async {
     ],
     advertisedAddress: Platform.environment['TP_PROBE_ADDR']?.trim(),
     chatTranscript: (paneId) => chatTranscripts[paneId]?.transcript.value,
-    // The probe's chat pane was created as a chat pane, like a real one now is:
-    // the mode is a property of the pane, not something the host flips at will.
-    paneMode: (paneId) =>
-        paneId == _chatPaneId ? PaneMode.chat : PaneMode.terminal,
+    paneMode: (paneId) => paneId == _chatPaneId && showingChat
+        ? PaneMode.chat
+        : PaneMode.terminal,
+    // Only the temporary preview directory is exposed, never the probe's
+    // pretend shell cwd or the adjacent pairing identity store.
+    workbench: (paneId, action, params, active) async {
+      if (!active()) throw StateError('stale mirror');
+      switch (action) {
+        case 'files':
+          final result = await PairingWorkbenchFiles(
+            LocalFilesystem(),
+            preview.path,
+          ).read((params['parts'] as List).cast<String>());
+          return {...result, if (result['text'] != null) 'scope': 'probe'};
+        case 'save':
+          await PairingWorkbenchFiles(LocalFilesystem(), preview.path).save(
+            (params['parts'] as List).cast<String>(),
+            params['original'] as String,
+            params['text'] as String,
+            () {
+              if (!active()) throw StateError('stale mirror');
+            },
+          );
+          return {'saved': true};
+        case 'view':
+          if (paneId != _chatPaneId) throw StateError('not a chat');
+          showingChat = params['mode'] == 'chat';
+          return {'mode': showingChat ? 'chat' : 'terminal'};
+        case 'board':
+        case 'history':
+          return {'items': <Object>[]};
+        case 'git':
+          return {'repo': false};
+        default:
+          throw UnsupportedError(action);
+      }
+    },
   );
 
   await server.ensureStarted();

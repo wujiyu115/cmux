@@ -43,14 +43,22 @@ class _PairedHostsPageState extends State<PairedHostsPage> {
   Widget build(BuildContext context) {
     return BlocBuilder<PairingClientCubit, PairingClientState>(
       buildWhen: (a, b) =>
-          a.pairedDesktops != b.pairedDesktops || a.localIp != b.localIp,
+          a.pairedDesktops != b.pairedDesktops ||
+          a.localIp != b.localIp ||
+          a.phase != b.phase,
       builder: (context, state) {
         // Built lazily: the settings tab needs cubits (layout / voice) that the
         // activity feed does not, and an IndexedStack would force them on every
         // home build.
         final body = _tab == MobileTab.activity
             ? _ActivityFeed(
-                desktops: state.pairedDesktops,
+                desktops: [...state.pairedDesktops]
+                  ..sort(
+                    (a, b) => (b.lastConnectedAt?.millisecondsSinceEpoch ?? 0)
+                        .compareTo(
+                          a.lastConnectedAt?.millisecondsSinceEpoch ?? 0,
+                        ),
+                  ),
                 localIp: state.localIp,
                 onScan: widget.onScan,
               )
@@ -58,7 +66,8 @@ class _PairedHostsPageState extends State<PairedHostsPage> {
                 embedded: true,
                 desktops: state.pairedDesktops,
               );
-        return Scaffold(
+        final connecting = state.phase == PairingClientPhase.confirmConnecting;
+        final page = Scaffold(
           key: AppKeys.pairedHostsPage,
           // Tablet (iPad / Android): the destinations move to a leading rail and
           // the feed is capped and centred rather than crossing 1366pt. On a
@@ -97,6 +106,59 @@ class _PairedHostsPageState extends State<PairedHostsPage> {
                   current: _tab,
                   onSelected: (tab) => setState(() => _tab = tab),
                 ),
+        );
+        return PopScope(
+          canPop: !connecting,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped && connecting) {
+              context.read<PairingClientCubit>().cancel();
+            }
+          },
+          child: Stack(
+            children: [
+              AbsorbPointer(absorbing: connecting, child: page),
+              if (connecting)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: SafeArea(
+                    child: Material(
+                      elevation: 5,
+                      borderRadius: BorderRadius.circular(16),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                        child: Row(
+                          children: [
+                            const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                '${context.l10n.pairingConnecting} ${state.activeHostName ?? ''}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: context
+                                  .read<PairingClientCubit>()
+                                  .cancel,
+                              child: Text(context.l10n.cancel),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );

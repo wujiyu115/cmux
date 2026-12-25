@@ -49,12 +49,8 @@ class PairingTabletShell extends StatelessWidget {
         Expanded(
           child: mirroring
               ? PairingMirrorPage(
-                  // Keyed exactly like the phone shell's mirror: a new mirror
-                  // needs a fresh engine, and a reconnect must rebind to the
-                  // *new* subscription while `activeCatalogId` is unchanged.
-                  key: ValueKey(
-                    'mirror-${state.activeCatalogId}-${state.connectGeneration}',
-                  ),
+                  key: ValueKey('mirror-${state.activeCatalogId}'),
+                  generation: state.connectGeneration,
                 )
               : const PairingNoMirrorPlaceholder(),
         ),

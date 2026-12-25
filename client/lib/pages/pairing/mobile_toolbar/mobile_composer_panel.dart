@@ -232,6 +232,7 @@ class _MobileComposerPanelState extends State<MobileComposerPanel> {
                           // pulse animation.
                           buildWhen: (a, b) =>
                               a.status != b.status ||
+                              a.configured != b.configured ||
                               a.available != b.available ||
                               a.provider != b.provider,
                           builder: (context, voiceState) {

@@ -131,7 +131,7 @@ class _PairingMobileShellState extends State<PairingMobileShell>
           secureStore: const FlutterSecureKeyValueStore(),
         ),
         providerFactory: buildSttProvider,
-      )..load(),
+      )..load(deferSystemProbe: true),
       child: BlocListener<PairingClientCubit, PairingClientState>(
         listenWhen: (a, b) => a.notice != b.notice && b.notice != null,
         listener: _showNotice,
@@ -152,6 +152,12 @@ class _PairingMobileShellState extends State<PairingMobileShell>
   void _showNotice(BuildContext context, PairingClientState state) {
     final notice = state.notice;
     if (notice == null) return;
+    if (notice == PairingNotice.connectionLost ||
+        notice == PairingNotice.reconnected) {
+      // A persistent inline status handles longer outages without toast churn.
+      context.read<PairingClientCubit>().clearNotice();
+      return;
+    }
     final l10n = context.l10n;
     final message = switch (notice) {
       PairingNotice.activateFailed => l10n.pairingActivateFailed,
@@ -181,8 +187,8 @@ class _PairingMobileShellState extends State<PairingMobileShell>
   /// across 600pt on either platform) moves [PairingMirrorPage] to a different place in the tree, which
   /// rebuilds it with a fresh [TerminalEngine]. The engine has no scrollback of
   /// its own: it is fed the host's snapshot on `terminal.subscribe`, and the
-  /// subscription's broadcast stream does not replay that snapshot to a second
-  /// listener — so a re-parented mirror comes up blank until the program next
+  /// subscription belongs to one engine for its lifetime. A re-parented
+  /// mirror would need a new subscription before it could receive live
   /// writes. Pinning the layout until the mirror is closed keeps the engine, the
   /// scrollback and the composer draft alive; the next open uses the new size.
   bool _useTwoPane(PairingClientState state) {
@@ -205,6 +211,8 @@ class _PairingMobileShellState extends State<PairingMobileShell>
     switch (state.phase) {
       case PairingClientPhase.idle:
         return PairedHostsPage(onScan: () => _openScanner(context));
+      case PairingClientPhase.confirmConnecting when state.pendingOffer == null:
+        return PairedHostsPage(onScan: () => _openScanner(context));
       case PairingClientPhase.confirmAwaiting:
       case PairingClientPhase.confirmConnecting:
       case PairingClientPhase.error:
@@ -212,13 +220,10 @@ class _PairingMobileShellState extends State<PairingMobileShell>
       case PairingClientPhase.connected:
         return const PairingSessionListPage();
       case PairingClientPhase.mirroring:
-        // Key on the session so a new mirror gets a fresh engine, and on the
-        // connection generation so a reconnect rebinds to the *new*
-        // subscription — the catalogId alone is unchanged across a drop.
+        // Keep the composer and chat scroll position across a transport swap.
         return PairingMirrorPage(
-          key: ValueKey(
-            'mirror-${state.activeCatalogId}-${state.connectGeneration}',
-          ),
+          key: ValueKey('mirror-${state.activeCatalogId}'),
+          generation: state.connectGeneration,
         );
     }
   }

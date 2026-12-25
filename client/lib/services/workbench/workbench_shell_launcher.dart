@@ -10,6 +10,9 @@ import '../../models/pane_mode.dart';
 import '../../models/workspace_folder.dart';
 import '../../models/workspace_terminal_session_spec.dart';
 import '../host/host_interactive_shell.dart';
+import '../chat/rpc_chat.dart';
+import '../chat/agent_profile.dart';
+import '../cli/sessions/agent_cli_sessions.dart';
 import '../terminal/terminal_theme_for_launch.dart';
 import '../terminal/workspace_shell_connector.dart';
 import '../terminal/workspace_terminal_connect_coordinator.dart';
@@ -155,8 +158,9 @@ class WorkbenchShellLauncher {
   /// bring a workspace terminal live headlessly. Returns null when the workspace
   /// is unknown or has no primary directory.
   Future<WorkspaceTerminalEntry?> openDefaultShellForWorkspace(
-    String workspaceId,
-  ) async {
+    String workspaceId, {
+    String? launch,
+  }) async {
     final id = workspaceId.trim();
     if (id.isEmpty) return null;
     final workspace = _chat.state.workspaces
@@ -170,7 +174,13 @@ class WorkbenchShellLauncher {
       folders: folders,
       fallbackLocalShell: _fallbackLocalShell(),
     );
-    return openAndSelect(workspaceId: id, tabScopeId: id, cwd: cwd, spec: spec);
+    return openAndSelect(
+      workspaceId: id,
+      tabScopeId: id,
+      cwd: cwd,
+      spec: spec,
+      launch: launch,
+    );
   }
 
   /// Opens [spec] via [WorkspaceTerminalSessionOps.openEntry], then ensures and
@@ -183,6 +193,9 @@ class WorkbenchShellLauncher {
     TerminalTheme? theme,
     String? sshConnectFailedMessage,
     bool followWorkspace = true,
+    String? launch,
+    AgentProfile? profile,
+    AgentCliSessionRecord? resume,
     VoidCallback? onStateChanged,
     bool Function()? mounted,
   }) async {
@@ -190,6 +203,10 @@ class WorkbenchShellLauncher {
     if (trimmedCwd.isEmpty) return null;
 
     final group = _registry.groupFor(tabScopeId);
+    final native = launch == null || launch == 'terminal'
+        ? null
+        : NativeChatCommand.values.byName(launch);
+    if (resume != null && !resume.canResume) return null;
     final entry = await _sessionOps.openEntry(
       group: group,
       connector: _connector,
@@ -208,8 +225,20 @@ class WorkbenchShellLauncher {
           sshConnectFailedMessage ?? _sshConnectFailedMessage(),
       select: true,
       followWorkspace: followWorkspace,
-      mode: _newPaneMode(),
-      chatAgentCommand: _chatAgentCommand(),
+      profile: profile,
+      resume: resume,
+      mode: launch == 'terminal'
+          ? PaneMode.terminal
+          : native != null || resume != null
+          ? PaneMode.chat
+          : _newPaneMode(),
+      chatAgentCommand:
+          native?.setting ??
+          (resume != null
+              ? resume.family.resumeCommand(resume.sessionId)
+              : launch == 'terminal'
+              ? ''
+              : _chatAgentCommand()),
       onStateChanged: onStateChanged,
       mounted: mounted,
     );

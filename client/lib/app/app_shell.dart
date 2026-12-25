@@ -68,6 +68,8 @@ import '../services/pairing/pairing_git_view.dart';
 import '../services/pairing/filesystem_upload_target.dart';
 import '../services/pairing/pairing_upload_target.dart';
 import '../services/pairing/pairing_workspace_index.dart';
+import '../services/pairing/pairing_workbench.dart';
+import '../services/pairing/pairing_workbench_files.dart';
 import '../services/pairing/session_catalog.dart';
 import '../repositories/user_terminal_theme_repository.dart';
 import '../router/app_router.dart';
@@ -1106,6 +1108,7 @@ Future<AppShell> buildAppShell({
       }
       final entry = await resolvedShellLauncher.openDefaultShellForWorkspace(
         request.workspaceId,
+        launch: request.launch,
       );
       if (entry == null) return null;
       // A phone can spin up a terminal in a workspace the desktop never opened;
@@ -1174,7 +1177,9 @@ Future<AppShell> buildAppShell({
     ) async {
       final context = await pairingPaneContext(workspaceId, cwd);
       final git = GitService.forContext(context);
-      final root = await git.repoRoot(cwd);
+      final root = await git.repoRoot(
+        pairingLaunchDirectory(context.target, cwd),
+      );
       if (root == null || root.isEmpty) return null;
       return (git: git, root: root);
     }
@@ -1242,6 +1247,12 @@ Future<AppShell> buildAppShell({
       targetIndex: pairingTargetIndex,
       gitChanges: pairingGitChanges,
       gitDiff: pairingGitDiff,
+      workbench: PairingWorkbench(
+        registry: workspaceTerminalRegistry,
+        connector: workspaceShellConnector,
+        launcher: resolvedShellLauncher,
+        sessions: agentCliSessions,
+      ).call,
       // A phone may request a background pane before its first desktop paint.
       chatTranscript: (paneId) {
         final entry = workspaceTerminalRegistry.locatePane(paneId)?.$2;
@@ -1444,7 +1455,9 @@ List<SessionCatalogEntry> _workspaceCatalogEntries(
         SessionCatalogEntry(
           PairedSessionRef(
             catalogId: PairedSessionRef.paneCatalogId(entry.id),
-            title: entry.titleLabel.isEmpty ? entry.cwd : entry.titleLabel,
+            title:
+                group.surfaceForPane(entry.id)?.paneNames[entry.id] ??
+                (entry.titleLabel.isEmpty ? entry.cwd : entry.titleLabel),
             subtitle: entry.cwd,
             workspaceId: group.workspaceId,
             paneId: entry.id,

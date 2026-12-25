@@ -8,6 +8,8 @@ import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
 import 'mobile_chrome.dart';
 import 'pairing_delete_sheet.dart';
+import 'pairing_reconnect_strip.dart';
+import 'mobile_workbench.dart';
 import 'pairing_new_group_sheet.dart';
 import 'pairing_new_workspace_sheet.dart';
 import 'pairing_tablet_layout.dart';
@@ -53,6 +55,11 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
         final l10n = context.l10n;
         final cubit = context.read<PairingClientCubit>();
         final visible = _visibleWorkspaces(state);
+        final recent = cubit.recentPane;
+        final livePanes = state.workspaces
+            .expand((w) => w.panes)
+            .where((p) => p.live)
+            .length;
         final liveWorkspaces = state.workspaces
             .where((w) => w.panes.any((p) => p.live))
             .length;
@@ -65,28 +72,72 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                 _TopBar(
                   onBack: cubit.cancel,
                   onMore: () => _showMoreMenu(context, cubit),
+                  state: state,
+                  livePanes: livePanes,
                 ),
+                if (!widget.embedded || state.activeCatalogId == null)
+                  PairingReconnectStrip(cubit: cubit),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: cubit.refreshWorkspaces,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
                       children: [
-                        Text(
-                          state.activeHostName ?? l10n.pairingDesktopFallback,
-                          style: TextStyle(
-                            fontSize: widget.embedded ? 22 : 30,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
-                            color: Theme.of(context).colorScheme.onSurface,
+                        if (recent != null &&
+                            state.activeCatalogId == null &&
+                            _query.isEmpty)
+                          Card.filled(
+                            color: mobileCardColor(context),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              leading: Icon(
+                                Icons.history_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              title: Text(
+                                recent.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                l10n.mobileResumePane,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 20,
+                              ),
+                              enabled: !state.reconnecting,
+                              onTap: () => cubit.activateAndOpen(recent),
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${l10n.pairingWorkspaces}  ${visible.length}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            _FilterButton(
+                              active: _onlineOnly,
+                              compact: widget.embedded,
+                              badgeCount: liveWorkspaces,
+                              onTap: () =>
+                                  setState(() => _onlineOnly = !_onlineOnly),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        const _ConnectionStatus(),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 4),
                         if (state.workspaces.isEmpty)
                           _EmptyNotice(text: l10n.pairingNoWorkspaces)
                         else if (visible.isEmpty)
@@ -97,15 +148,26 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                     ),
                   ),
                 ),
-                _BottomBar(
-                  controller: _search,
-                  query: _query,
-                  onlineOnly: _onlineOnly,
-                  liveCount: liveWorkspaces,
-                  onQueryChanged: (value) => setState(() => _query = value),
-                  onToggleOnlineOnly: () =>
-                      setState(() => _onlineOnly = !_onlineOnly),
-                  onCreate: () => _openCreateMenu(context, cubit, state),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _SearchPill(
+                          controller: _search,
+                          query: _query,
+                          onChanged: (value) => setState(() => _query = value),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      AbsorbPointer(
+                        absorbing: state.reconnecting,
+                        child: _CreateButton(
+                          onTap: () => _openCreateMenu(context, cubit, state),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -145,6 +207,12 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (cubit.state.activeHostUrl case final url?)
+              ListTile(
+                leading: const Icon(Icons.lan_outlined),
+                title: Text(l10n.pairingLanLabel),
+                subtitle: SelectableText(url),
+              ),
             ListTile(
               leading: const Icon(Icons.refresh, size: 22),
               title: Text(l10n.pairingRefresh),
@@ -271,6 +339,9 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
     PairingClientCubit cubit,
   ) {
     return PairingWorkspaceGroup(
+      key: ValueKey(ws.workspaceId),
+      search: _query.trim().toLowerCase(),
+      offline: state.reconnecting,
       workspace: ws,
       activatingKey: state.activatingKey,
       // Which terminal the right pane is showing. On a phone the list is gone
@@ -278,6 +349,16 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
       // is the only cue that a row is "open" rather than just tapped.
       selectedCatalogId: state.activeCatalogId,
       onOpenNode: cubit.activateAndOpen,
+      onNewChat: () async {
+        final launch = await pickMobileLaunch(context, terminal: false);
+        if (!context.mounted || launch == null) return;
+        final ok = await cubit.launchPane(ws.workspaceId, launch);
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.mobileWorkbenchFailed)),
+          );
+        }
+      },
       // Long-press is the destructive affordance: tap keeps its meaning, so
       // nothing accidental can delete a workspace.
       onDeleteWorkspace: (workspace) =>
@@ -289,7 +370,14 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onBack, required this.onMore});
+  const _TopBar({
+    required this.onBack,
+    required this.onMore,
+    required this.state,
+    required this.livePanes,
+  });
+  final PairingClientState state;
+  final int livePanes;
 
   final VoidCallback onBack;
   final VoidCallback onMore;
@@ -306,7 +394,50 @@ class _TopBar extends StatelessWidget {
             onTap: onBack,
             iconSize: 19,
           ),
-          const Spacer(),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  state.activeHostName ?? context.l10n.pairingDesktopFallback,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 7,
+                      color: state.reconnecting
+                          ? Theme.of(context).colorScheme.tertiary
+                          : mobileOnlineColor(context),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        state.reconnecting
+                            ? context.l10n.mobileReconnecting
+                            : '${context.l10n.pairingConnectedBadge} · ${context.l10n.mobileLivePanes(livePanes)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
           MobileRoundButton(
             key: AppKeys.pairingWorkspaceMoreButton,
             icon: Icons.more_horiz,
@@ -315,69 +446,6 @@ class _TopBar extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ConnectionStatus extends StatelessWidget {
-  const _ConnectionStatus();
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: mobileOnlineColor(context),
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 7),
-            // Flexible, not bare: the sidebar is narrow on a tablet (220–336) and
-            // the badge plus the LAN label are one unbreakable line, so a long
-            // locale would otherwise overflow the row instead of ellipsising.
-            Flexible(
-              child: Text(
-                context.l10n.pairingConnectedBadge,
-                style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Flexible(
-              child: Text(
-                ' · ${context.l10n.pairingLanLabel}',
-                style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        BlocSelector<PairingClientCubit, PairingClientState, String?>(
-          selector: (state) => state.activeHostUrl,
-          builder: (context, url) => url == null
-              ? const SizedBox.shrink()
-              : Text(
-                  url,
-                  style: appMonoTextStyle(
-                    context,
-                    fontSize: 11.5,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.8),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-        ),
-      ],
     );
   }
 }
@@ -408,127 +476,59 @@ class _EmptyNotice extends StatelessWidget {
 /// The detail screen's floating control strip: online-only filter, workspace
 /// search, and the create action. Mirrors the reference bottom bar, with real
 /// behaviour behind each control instead of decorative slots.
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({
-    required this.controller,
-    required this.query,
-    required this.onlineOnly,
-    required this.liveCount,
-    required this.onQueryChanged,
-    required this.onToggleOnlineOnly,
-    required this.onCreate,
-  });
-
-  final TextEditingController controller;
-  final String query;
-  final bool onlineOnly;
-  final int liveCount;
-  final ValueChanged<String> onQueryChanged;
-  final VoidCallback onToggleOnlineOnly;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: cs.surface,
-        border: Border(top: BorderSide(color: mobileHairlineColor(context))),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-          child: Row(
-            children: [
-              _FilterButton(
-                active: onlineOnly,
-                badgeCount: liveCount,
-                onTap: onToggleOnlineOnly,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _SearchPill(
-                  controller: controller,
-                  query: query,
-                  onChanged: onQueryChanged,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _CreateButton(onTap: onCreate),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _FilterButton extends StatelessWidget {
   const _FilterButton({
     required this.active,
     required this.badgeCount,
+    required this.compact,
     required this.onTap,
   });
 
   final bool active;
   final int badgeCount;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final foreground = active ? cs.onPrimary : cs.onSurface;
-    return Tooltip(
-      message: context.l10n.pairingOnlyOnline,
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        // The badge hangs off the circle's top-right corner; it must sit
-        // *outside* the clipped Material or the circle shape cuts it in half.
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: Material(
-                color: active ? cs.primary : mobileCardColor(context),
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: AppKeys.pairingOnlineOnlyToggle,
-                  onTap: onTap,
-                  child: Center(
-                    child: Icon(Icons.filter_list, size: 21, color: foreground),
-                  ),
+    return Semantics(
+      toggled: active,
+      label: compact ? context.l10n.pairingOnlyOnline : null,
+      button: true,
+      child: InkWell(
+        key: AppKeys.pairingOnlineOnlyToggle,
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: active ? cs.primaryContainer : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                active ? Icons.check_circle_outline : Icons.filter_list,
+                size: 16,
+                color: active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                compact
+                    ? '$badgeCount'
+                    : '${context.l10n.pairingOnlyOnline}  $badgeCount',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                 ),
               ),
-            ),
-            if (badgeCount > 0)
-              Positioned(
-                top: -2,
-                right: -2,
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 17),
-                  height: 17,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    // Inverted against the chip in both states: a primary badge
-                    // would vanish into the active (primary) chip.
-                    color: cs.onSurface,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Text(
-                    '$badgeCount',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: cs.surface,
-                    ),
-                  ),
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -615,8 +615,7 @@ class _CreateButton extends StatelessWidget {
     return Tooltip(
       message: context.l10n.pairingCreate,
       child: Material(
-        // Inverted chip, matching the reference's white "+" on a dark sheet.
-        color: cs.onSurface,
+        color: cs.primary,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -625,7 +624,7 @@ class _CreateButton extends StatelessWidget {
           child: SizedBox(
             width: 44,
             height: 44,
-            child: Icon(Icons.add, size: 22, color: cs.surface),
+            child: Icon(Icons.add, size: 22, color: cs.onPrimary),
           ),
         ),
       ),

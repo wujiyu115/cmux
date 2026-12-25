@@ -41,6 +41,19 @@ void main() {
   });
 
   group('load', () {
+    test(
+      'opening the mobile mirror waits for an explicit mic tap before initialization',
+      () async {
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.load(deferSystemProbe: true);
+        expect(builtFor, isEmpty);
+        expect(cubit.state.configured, isTrue);
+        await cubit.startListening();
+        expect(builtFor, [SttProviderType.system]);
+      },
+    );
+
     test('starts idle on the system provider', () async {
       final cubit = build();
       await cubit.load();
@@ -55,34 +68,31 @@ void main() {
     test('is unavailable when nothing can run', () async {
       // No on-device recognizer and no cloud credentials: the mic button hides
       // rather than offering a tap that can only fail.
-      final cubit = build(
-        withProvider: FakeSttProvider(availableValue: false),
-      );
+      final cubit = build(withProvider: FakeSttProvider(availableValue: false));
       await cubit.load();
       expect(cubit.state.systemAvailable, isFalse);
       expect(cubit.state.available, isFalse);
       await cubit.close();
     });
 
-    test('is available but unconfigured on a cloud provider with no keys',
-        () async {
-      await repository.savePrefs(
-        const VoiceInputPrefs(
-          provider: SttProviderType.aliyun,
-          localeId: '',
-        ),
-      );
-      final cubit = build();
-      await cubit.load();
-      expect(cubit.state.provider, SttProviderType.aliyun);
-      expect(cubit.state.configured, isFalse);
-      expect(
-        cubit.state.available,
-        isTrue,
-        reason: 'the system recognizer still works, so the button stays',
-      );
-      await cubit.close();
-    });
+    test(
+      'is available but unconfigured on a cloud provider with no keys',
+      () async {
+        await repository.savePrefs(
+          const VoiceInputPrefs(provider: SttProviderType.aliyun, localeId: ''),
+        );
+        final cubit = build();
+        await cubit.load();
+        expect(cubit.state.provider, SttProviderType.aliyun);
+        expect(cubit.state.configured, isFalse);
+        expect(
+          cubit.state.available,
+          isTrue,
+          reason: 'the system recognizer still works, so the button stays',
+        );
+        await cubit.close();
+      },
+    );
   });
 
   group('listening', () {
@@ -114,39 +124,43 @@ void main() {
       await cubit.close();
     });
 
-    test('inserts the last interim result if the session ends without a final',
-        () async {
-      // A short utterance can close before the backend settles a sentence;
-      // dropping it would lose everything the user said.
-      final cubit = build();
-      await cubit.load();
-      await cubit.startListening();
+    test(
+      'inserts the last interim result if the session ends without a final',
+      () async {
+        // A short utterance can close before the backend settles a sentence;
+        // dropping it would lose everything the user said.
+        final cubit = build();
+        await cubit.load();
+        await cubit.startListening();
 
-      provider.emit('ls -la', isFinal: false);
-      await Future<void>.delayed(Duration.zero);
-      await provider.endSession();
-      await Future<void>.delayed(Duration.zero);
+        provider.emit('ls -la', isFinal: false);
+        await Future<void>.delayed(Duration.zero);
+        await provider.endSession();
+        await Future<void>.delayed(Duration.zero);
 
-      expect(transcripts, ['ls -la']);
-      expect(cubit.state.status, VoiceInputStatus.idle);
-      await cubit.close();
-    });
+        expect(transcripts, ['ls -la']);
+        expect(cubit.state.status, VoiceInputStatus.idle);
+        await cubit.close();
+      },
+    );
 
-    test('does not re-insert an interim result already superseded by a final',
-        () async {
-      final cubit = build();
-      await cubit.load();
-      await cubit.startListening();
+    test(
+      'does not re-insert an interim result already superseded by a final',
+      () async {
+        final cubit = build();
+        await cubit.load();
+        await cubit.startListening();
 
-      provider.emit('git', isFinal: false);
-      provider.emit('git commit', isFinal: true);
-      await Future<void>.delayed(Duration.zero);
-      await provider.endSession();
-      await Future<void>.delayed(Duration.zero);
+        provider.emit('git', isFinal: false);
+        provider.emit('git commit', isFinal: true);
+        await Future<void>.delayed(Duration.zero);
+        await provider.endSession();
+        await Future<void>.delayed(Duration.zero);
 
-      expect(transcripts, ['git commit']);
-      await cubit.close();
-    });
+        expect(transcripts, ['git commit']);
+        await cubit.close();
+      },
+    );
 
     test('ignores a second start while already listening', () async {
       final cubit = build();
@@ -268,10 +282,7 @@ void main() {
       expect(cubit.state.configured, isFalse);
 
       await cubit.setCredential(VoiceCredentialField.volcAppId, 'app');
-      await cubit.setCredential(
-        VoiceCredentialField.volcAccessToken,
-        'token',
-      );
+      await cubit.setCredential(VoiceCredentialField.volcAccessToken, 'token');
 
       expect(cubit.state.configured, isTrue);
       expect(cubit.state.credentials.volcAppId, 'app');
@@ -289,10 +300,7 @@ void main() {
       final cubit = build();
       await cubit.load();
       provider.testConnectionError = const SttException('bad key');
-      await expectLater(
-        cubit.testConnection(),
-        throwsA(isA<SttException>()),
-      );
+      await expectLater(cubit.testConnection(), throwsA(isA<SttException>()));
       await cubit.close();
     });
   });

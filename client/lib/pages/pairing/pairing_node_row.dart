@@ -58,17 +58,31 @@ class PairingNodeRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 50),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(30, 8, 4, 8),
+            padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
             child: Row(
               children: [
                 Container(
-                  width: 7,
-                  height: 7,
+                  width: 32,
+                  height: 32,
                   decoration: BoxDecoration(
-                    color: node.live
-                        ? mobileOnlineColor(context)
-                        : cs.onSurface.withValues(alpha: 0.25),
-                    shape: BoxShape.circle,
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    selected
+                        ? Icons.play_circle_outline
+                        : node.isChat
+                        ? Icons.forum_outlined
+                        : Icons.terminal_rounded,
+                    semanticLabel: node.isChat
+                        ? l10n.newPaneModeChat
+                        : l10n.newPaneModeTerminal,
+                    size: 18,
+                    color: !node.live
+                        ? muted
+                        : node.isChat
+                        ? cs.primary
+                        : mobileOnlineColor(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -101,26 +115,14 @@ class PairingNodeRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 if (busy)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        l10n.pairingActivating,
-                        style: appMonoTextStyle(
-                          context,
-                          fontSize: 11.5,
-                          color: muted,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ],
+                  SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: l10n.pairingActivating,
+                    ),
                   )
-                else if (node.live)
+                else if (node.live && node.cols > 0 && node.rows > 0)
                   Text(
                     '${node.cols}×${node.rows}',
                     style: appMonoTextStyle(

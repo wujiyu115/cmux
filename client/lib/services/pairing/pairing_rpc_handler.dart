@@ -38,7 +38,19 @@ class _Subscription {
   /// Per-subscription rather than per-connection so leaving a mirror drops its
   /// list with it.
   var gitFiles = const <String, bool>{};
+  int previewVersion = 0;
+  ({List<String> parts, String original, String scope})? preview;
+  bool saving = false;
 }
+
+/// The pane identity comes exclusively from this connection's subscription.
+typedef PairingWorkbenchCall =
+    Future<Map<String, Object?>> Function(
+      String paneId,
+      String action,
+      Map<String, Object?> arguments,
+      bool Function() active,
+    );
 
 /// A chat action on a subscribed pane, including an optional dialog ID.
 typedef PairingChatAction =
@@ -100,6 +112,7 @@ class PairingRpcHandler {
     PairingGitDiffProvider? gitDiff,
     PairingChatTranscriptProvider? chatTranscript,
     PairingChatAction? chatAction,
+    PairingWorkbenchCall? workbench,
     PairingPaneModeProvider? paneMode,
     PairingPaneDefaultsReader? paneDefaults,
     PairingPaneDefaultsApplier? applyPaneDefaults,
@@ -126,6 +139,7 @@ class PairingRpcHandler {
        _gitDiff = gitDiff,
        _chatTranscript = chatTranscript,
        _chatAction = chatAction,
+       _workbench = workbench,
        _paneMode = paneMode,
        _paneDefaults = paneDefaults,
        _applyPaneDefaults = applyPaneDefaults,
@@ -159,6 +173,7 @@ class PairingRpcHandler {
   final PairingGitDiffProvider? _gitDiff;
   final PairingChatTranscriptProvider? _chatTranscript;
   final PairingChatAction? _chatAction;
+  final PairingWorkbenchCall? _workbench;
   final PairingPaneModeProvider? _paneMode;
   final PairingPaneDefaultsReader? _paneDefaults;
   final PairingPaneDefaultsApplier? _applyPaneDefaults;
@@ -219,6 +234,17 @@ class PairingRpcHandler {
         unawaited(_closeTerminal(id, params));
       case 'session.activate':
         _activate(id, params);
+      case 'session.launch':
+        final launch = params['launch'];
+        if (launch is! String ||
+            !pairingLaunchOptions.contains(launch) ||
+            _workbench == null) {
+          _replyError(id, 'session.launch unsupported');
+          return;
+        }
+        unawaited(_activate(id, params, launch: launch));
+      case 'workbench.call':
+        unawaited(_workbenchCall(id, params));
       case 'terminal.subscribe':
         _subscribe(id, params);
       case 'chat.read':
@@ -334,6 +360,80 @@ class PairingRpcHandler {
     _replyResult(id, const {'ok': true});
   }
 
+  Future<void> _workbenchCall(Object? id, Map<String, Object?> params) async {
+    final call = _workbench;
+    final sub = _subs[params['sub']];
+    final entry = sub == null ? null : _catalog.resolve(sub.catalogId);
+    final action = params['action'];
+    if (call == null ||
+        sub == null ||
+        entry == null ||
+        sub.session != entry.session ||
+        action is! String) {
+      _replyError(id, 'workbench.call unavailable');
+      return;
+    }
+    bool active() =>
+        !_disposed &&
+        identical(_subs[sub.sub], sub) &&
+        identical(_catalog.resolve(sub.catalogId)?.session, sub.session);
+    final save = action == 'save';
+    if ((save || action == 'files') && sub.saving) {
+      _replyError(id, 'file busy');
+      return;
+    }
+    final version = action == 'files'
+        ? ++sub.previewVersion
+        : sub.previewVersion;
+    if (save) sub.saving = true;
+    try {
+      if (action == 'files') sub.preview = null;
+      final preview = sub.preview;
+      if (save && (preview == null || params['version'] != version)) {
+        throw StateError('stale file');
+      }
+      final result = await call(
+        entry.ref.paneId,
+        action,
+        save
+            ? {
+                'parts': preview!.parts,
+                'original': preview.original,
+                'scope': preview.scope,
+                'text': params['text'],
+              }
+            : params,
+        active,
+      );
+      if (_disposed) return;
+      if (result['catalogId'] case final String next) {
+        final opened = await _awaitCatalog(next);
+        if (opened == null || opened.ref.workspaceId != entry.ref.workspaceId) {
+          throw StateError('missing');
+        }
+      }
+      if (!active()) throw StateError('stale');
+      if (action == 'files' &&
+          result['text'] is String &&
+          result['scope'] is String) {
+        if (sub.previewVersion != version) throw StateError('stale preview');
+        sub.preview = (
+          parts: List<String>.from(params['parts'] as List),
+          original: result['text'] as String,
+          scope: result['scope'] as String,
+        );
+        _replyResult(id, {'text': result['text'], 'version': version});
+      } else {
+        if (save) sub.preview = null;
+        _replyResult(id, result);
+      }
+    } on Object {
+      if (!_disposed) _replyError(id, 'workbench.call rejected');
+    } finally {
+      if (save) sub.saving = false;
+    }
+  }
+
   void _chatRead(Object? id, Map<String, Object?> params) {
     final catalogId = params['catalogId'];
     if (catalogId is! String || catalogId.isEmpty) {
@@ -349,6 +449,7 @@ class PairingRpcHandler {
     _replyResult(id, {
       'mode': _modeFor(entry.ref.paneId).wire,
       if (_chatAction != null) 'actions': true,
+      if (_workbench != null) 'workbench': true,
       if (snapshot != null) 'transcript': snapshot.toJson(),
     });
   }
@@ -391,6 +492,7 @@ class PairingRpcHandler {
               'title': entry.ref.title,
               'subtitle': entry.ref.subtitle,
               'live': true,
+              'mode': _modeFor(entry.ref.paneId).wire,
               'catalogId': entry.ref.catalogId,
               'cols': entry.session.viewWidth,
               'rows': entry.session.viewHeight,
@@ -562,7 +664,11 @@ class PairingRpcHandler {
   /// Opens/reuses a terminal host-side, then waits (bounded) for it to appear
   /// live in the catalog before returning its catalogId so the client can
   /// immediately `terminal.subscribe`.
-  Future<void> _activate(Object? id, Map<String, Object?> params) async {
+  Future<void> _activate(
+    Object? id,
+    Map<String, Object?> params, {
+    String? launch,
+  }) async {
     final activator = _activator;
     if (activator == null) {
       _replyError(id, 'session.activate unsupported');
@@ -575,7 +681,10 @@ class PairingRpcHandler {
     }
     final request = PairingActivationRequest(
       workspaceId: workspaceId,
-      paneId: params['paneId'] is String ? params['paneId'] as String : null,
+      launch: launch,
+      paneId: launch == null && params['paneId'] is String
+          ? params['paneId'] as String
+          : null,
     );
 
     PairingActivationResult? result;

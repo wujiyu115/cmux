@@ -223,6 +223,128 @@ void main() {
     },
   );
 
+  test(
+    'workbench resolves the subscribed pane and rejects old subscriptions and arbitrary launch commands',
+    () async {
+      final gate = Completer<void>();
+      final calls = <String>[];
+      final rpc = PairingRpcHandler(
+        catalog: catalog,
+        send: sent.add,
+        uploadOpener: noopUploadOpener,
+        workbench: (id, action, args, active) async {
+          calls.add('$id/$action');
+          expect(active(), isTrue);
+          await gate.future;
+          expect(active(), isFalse);
+          return {
+            'items': ['stale'],
+          };
+        },
+        activator: (request) async {
+          calls.add('launch/${request.launch}');
+          expect(request.paneId, isNull);
+          return const PairingActivationResult(catalogId: 'ws:p1');
+        },
+      );
+      addTearDown(rpc.dispose);
+      void call(String method, Map<String, Object?> params) => rpc.handle(
+        PairingCodec.decode(
+          _json({'id': 1, 'method': method, 'params': params}),
+        ),
+      );
+      call('workbench.call', {'sub': 1, 'action': 'board'});
+      call('session.launch', {
+        'workspaceId': 'wsA',
+        'launch': 'invalid command',
+      });
+      expect(calls, isEmpty);
+      call('session.launch', {
+        'workspaceId': 'wsA',
+        'launch': 'codex',
+        'paneId': 'foreign',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect((decodeLast() as JsonFrame).data['result'], isNotNull);
+      call('terminal.subscribe', {'catalogId': 'ws:p1'});
+      call('workbench.call', {
+        'sub': 1,
+        'action': 'files',
+        'paneId': 'foreign',
+      });
+      call('terminal.unsubscribe', {'sub': 1});
+      gate.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect((decodeLast() as JsonFrame).data['error'], isNotNull);
+      expect(calls, ['launch/codex', 'p1/files']);
+      verifyNever(() => session.writeRemoteInput(any()));
+    },
+  );
+
+  test(
+    'save consumes one preview and only uses the file that was read',
+    () async {
+      final saved = <Map<String, Object?>>[];
+      final rpc = PairingRpcHandler(
+        catalog: catalog,
+        send: sent.add,
+        uploadOpener: noopUploadOpener,
+        workbench: (id, action, args, active) async {
+          if (action == 'files') return {'scope': 'private', 'text': 'source'};
+          saved.add(args);
+          return {'saved': true};
+        },
+      );
+      addTearDown(rpc.dispose);
+      rpc.handle(
+        PairingCodec.decode(
+          _json({
+            'id': 1,
+            'method': 'terminal.subscribe',
+            'params': {'catalogId': 'ws:p1'},
+          }),
+        ),
+      );
+      Future<Map> invoke(String action, {int? version}) async {
+        rpc.handle(
+          PairingCodec.decode(
+            _json({
+              'id': 2,
+              'method': 'workbench.call',
+              'params': {
+                'sub': 1,
+                'action': action,
+                'parts': [action == 'files' ? 'a.txt' : 'other.txt'],
+                'version': version,
+                'original': 'spoof',
+                'text': 'edited',
+              },
+            }),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        return (decodeLast() as JsonFrame).data;
+      }
+
+      expect((await invoke('save', version: 0))['error'], isNotNull);
+      final preview = (await invoke('files'))['result'] as Map;
+      expect(preview.containsKey('scope'), isFalse);
+      final version = preview['version'] as int;
+      expect((await invoke('save', version: version - 1))['error'], isNotNull);
+      expect((await invoke('save', version: version))['result'], {
+        'saved': true,
+      });
+      expect(saved.single, {
+        'parts': ['a.txt'],
+        'text': 'edited',
+        'original': 'source',
+        'scope': 'private',
+      });
+      expect((await invoke('save', version: version))['error'], isNotNull);
+      expect(saved, hasLength(1));
+    },
+  );
+
   test('subscribe replies sub/cols/rows/seq and sends snapshot first', () async {
     final buffer = RecentPtyBuffer()..append(Uint8List.fromList([1, 2, 3]));
     when(() => session.recentBuffer).thenReturn(buffer);

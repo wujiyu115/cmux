@@ -48,6 +48,8 @@ class _FakePairingClient extends PairingClient {
   String uploadPath = '/home/me/pics/photo.png';
   final List<int> unsubscribed = [];
   int listWorkspacesCalls = 0;
+  Completer<void>? listingGate;
+  Completer<void>? subscriptionGate;
   bool closed = false;
 
   /// (folderPath, title, groupId, targetId)
@@ -143,6 +145,7 @@ class _FakePairingClient extends PairingClient {
   @override
   Future<PairingWorkspaceListing> listWorkspaces() async {
     listWorkspacesCalls++;
+    if (listingGate case final gate?) await gate.future;
     return PairingWorkspaceListing(
       workspaces: workspaces,
       groups: const [],
@@ -231,10 +234,18 @@ class _FakePairingClient extends PairingClient {
   }
 
   final List<String> subscribed = [];
+  final pendingPanel = Completer<Map<String, Object?>>();
+  @override
+  Future<Map<String, Object?>> workbench(
+    int sub,
+    String action,
+    Map<String, Object?> arguments,
+  ) => pendingPanel.future;
 
   @override
   Future<PairingSubscription> subscribe(String catalogId) async {
     subscribed.add(catalogId);
+    if (subscriptionGate case final gate?) await gate.future;
     if (subscribeError != null) throw subscribeError!;
     final controller = StreamController<Uint8List>.broadcast();
     addTearDown(controller.close);
@@ -597,6 +608,33 @@ void main() {
       expect(fake.sentInput.single.$2, Uint8List.fromList([104, 105]));
       expect(fake.sentResize.single, (42, 120, 40));
     });
+
+    test(
+      'switching panels releases the previous mirror and ignores its late response',
+      () async {
+        final fake = _FakePairingClient();
+        final cubit = PairingClientCubit(
+          settings: InMemoryPairingSettingsRepository(),
+          clientFactory: () => fake,
+        );
+        addTearDown(cubit.close);
+        cubit.beginPairing(_makeOffer());
+        await cubit.confirmPairing();
+        await cubit.openSession('ws:one');
+        final pending = cubit.workbench('ws:one', 'files');
+        await cubit.openSession('ws:two');
+        expect(fake.unsubscribed, [42]);
+        expect(cubit.state.activeCatalogId, 'ws:two');
+        fake.pendingPanel.complete({'text': 'old'});
+        await expectLater(pending, throwsStateError);
+        await expectLater(
+          cubit.workbench('ws:one', 'rename'),
+          throwsStateError,
+        );
+        await cubit.openSession('ws:two');
+        expect(fake.subscribed, ['ws:one', 'ws:two']);
+      },
+    );
 
     test('chatView reports the mode and rows the host answers with', () async {
       final fake = _FakePairingClient()
@@ -1295,6 +1333,7 @@ void main() {
     /// previous instance has already closed its controllers.
     PairingClientCubit build({
       List<PairingWorkspaceNode> Function(int spawn)? tree,
+      void Function(_FakePairingClient client)? onRetry,
     }) {
       clients = [];
       final cubit = PairingClientCubit(
@@ -1305,6 +1344,7 @@ void main() {
                 tree?.call(clients.length) ??
                 [_wsNode(panes: const [livePane])],
           );
+          if (clients.isNotEmpty) onRetry?.call(fake);
           clients.add(fake);
           return fake;
         },
@@ -1368,6 +1408,7 @@ void main() {
       final cubit = build(
         tree: (spawn) =>
             spawn == 0 ? [_wsNode(panes: const [livePane])] : const [],
+        onRetry: (client) => client.subscribeError = Exception('no such session'),
       );
       cubit.beginPairing(_makeOffer());
       await cubit.confirmPairing();
@@ -1381,7 +1422,45 @@ void main() {
       expect(cubit.state.phase, PairingClientPhase.connected);
       expect(cubit.state.activeCatalogId, isNull);
       expect(cubit.state.reconnecting, isFalse);
-      expect(clients.last.subscribed, isEmpty);
+      expect(clients.last.subscribed, ['ws:p1']);
+    });
+
+    test('mirror rebind does not wait on a slow workspace tree', () async {
+      final gate = Completer<void>();
+      final cubit = build(onRetry: (client) => client.listingGate = gate);
+      cubit.beginPairing(_makeOffer());
+      await cubit.confirmPairing();
+      await cubit.openSession('ws:p1');
+      clients.first.pushDisconnected();
+      await Future<void>.delayed(Duration.zero);
+      cubit.retryNow();
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.reconnecting, isFalse);
+      expect(cubit.activeSubscription, isNotNull);
+      expect(clients.last.listWorkspacesCalls, 1);
+      gate.complete();
+    });
+
+    test('resume and retry coalesce, leaving during a rebind stays out', () async {
+      final gate = Completer<void>();
+      final cubit = build(onRetry: (client) => client.subscriptionGate = gate);
+      cubit.beginPairing(_makeOffer());
+      await cubit.confirmPairing();
+      await cubit.openSession('ws:p1');
+      clients.first.pushDisconnected();
+      await Future<void>.delayed(Duration.zero);
+      cubit.retryNow();
+      cubit.onAppResumed();
+      cubit.retryNow();
+      await Future<void>.delayed(Duration.zero);
+      expect(clients, hasLength(2));
+      expect(cubit.state.reconnecting, isTrue);
+      cubit.leaveMirror();
+      gate.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.activeSubscription, isNull);
+      expect(clients.last.unsubscribed, hasLength(1));
+      expect(cubit.state.phase, PairingClientPhase.connected);
     });
 
     test('a reconnect while merely connected refreshes without a mirror',
@@ -1465,24 +1544,20 @@ void main() {
       clients.last.pingGate = gate;
 
       cubit.onAppResumed();
-      // The frozen socket's onDone finally flushes while the probe is still
-      // waiting. The probe owns the recovery, so this must not log, clear the
-      // mirror, or schedule anything on its own.
+      cubit.onAppResumed();
+      expect(clients.first.pingCalls, 1);
+      expect(cubit.state.reconnecting, isFalse);
+      // A genuine close supersedes the quiet health check.
       clients.last.pushDisconnected();
       await Future<void>.delayed(Duration.zero);
       expect(cubit.state.reconnecting, isTrue);
       expect(cubit.state.phase, PairingClientPhase.mirroring);
-      expect(cubit.activeSubscription, isNotNull);
-      expect(
-        cubit.state.logs.where((l) => l.contains('Connection lost')),
-        isEmpty,
-      );
-
+      expect(cubit.activeSubscription, isNull);
+      cubit.retryNow();
       gate.complete(false);
       await Future<void>.delayed(Duration.zero);
 
-      // Exactly one loss was ever logged — the probe's — and exactly one
-      // recovery ran.
+      // The late probe cannot start another recovery.
       expect(
         cubit.state.logs.where((l) => l.contains('Connection lost')).length,
         1,

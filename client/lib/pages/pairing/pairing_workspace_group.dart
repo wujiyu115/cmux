@@ -21,11 +21,16 @@ class PairingWorkspaceGroup extends StatefulWidget {
     required this.activatingKey,
     required this.onOpenNode,
     required this.onDeleteWorkspace,
+    this.onNewChat,
     required this.onDeleteNode,
     this.selectedCatalogId,
+    this.search = '',
+    this.offline = false,
   });
 
   final PairingWorkspaceNode workspace;
+  final String search;
+  final bool offline;
   final String? activatingKey;
 
   /// Catalog id of the terminal the tablet sidebar's right pane is mirroring, if
@@ -35,6 +40,7 @@ class PairingWorkspaceGroup extends StatefulWidget {
 
   /// Long-press on the workspace header — opens the delete-workspace sheet.
   final ValueChanged<PairingWorkspaceNode> onDeleteWorkspace;
+  final VoidCallback? onNewChat;
 
   /// Long-press on a terminal row — opens the close-pane sheet.
   final ValueChanged<PairingSessionNode> onDeleteNode;
@@ -71,25 +77,47 @@ class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup> {
     final workspace = widget.workspace;
     final liveCount = workspace.panes.where((n) => n.live).length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Summary(
-          workspace: workspace,
-          expanded: _expanded,
-          liveCount: liveCount,
-          onTap: () => setState(() => _expanded = !_expanded),
-          onLongPress: () => widget.onDeleteWorkspace(workspace),
+    final matched =
+        widget.search.isNotEmpty &&
+        !workspace.title.toLowerCase().contains(widget.search);
+    final open = _expanded || matched;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: mobileCardColor(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: mobileHairlineColor(context)),
         ),
-        if (_expanded)
-          _Body(
-            workspace: workspace,
-            activatingKey: widget.activatingKey,
-            selectedCatalogId: widget.selectedCatalogId,
-            onOpenNode: widget.onOpenNode,
-            onDeleteNode: widget.onDeleteNode,
-          ),
-      ],
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Summary(
+              workspace: workspace,
+              expanded: open,
+              liveCount: liveCount,
+              onTap: () => setState(() => _expanded = !_expanded),
+              onLongPress: () {
+                if (!widget.offline) widget.onDeleteWorkspace(workspace);
+              },
+            ),
+            if (open)
+              AbsorbPointer(
+                absorbing: widget.offline,
+                child: _Body(
+                  search: matched ? widget.search : '',
+                  workspace: workspace,
+                  activatingKey: widget.activatingKey,
+                  selectedCatalogId: widget.selectedCatalogId,
+                  onOpenNode: widget.onOpenNode,
+                  onDeleteNode: widget.onDeleteNode,
+                  onNewChat: widget.onNewChat,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -124,7 +152,7 @@ class _Summary extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
           child: Row(
             children: [
               AnimatedRotation(
@@ -137,7 +165,11 @@ class _Summary extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Icon(Icons.folder_outlined, size: 18, color: cs.onSurfaceVariant),
+              Icon(
+                expanded ? Icons.folder_open_rounded : Icons.folder_outlined,
+                size: 21,
+                color: expanded ? cs.primary : cs.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -188,11 +220,15 @@ class _Body extends StatelessWidget {
     required this.onOpenNode,
     required this.onDeleteNode,
     required this.selectedCatalogId,
+    required this.onNewChat,
+    required this.search,
   });
+  final String search;
 
   final PairingWorkspaceNode workspace;
   final String? activatingKey;
   final String? selectedCatalogId;
+  final VoidCallback? onNewChat;
   final ValueChanged<PairingSessionNode> onOpenNode;
   final ValueChanged<PairingSessionNode> onDeleteNode;
 
@@ -203,7 +239,10 @@ class _Body extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final pane in workspace.panes)
+        Divider(height: 1, color: mobileHairlineColor(context)),
+        for (final pane in workspace.panes.where(
+          (p) => search.isEmpty || p.title.toLowerCase().contains(search),
+        ))
           PairingNodeRow(
             node: pane,
             busy: activatingKey == pane.nodeKey,
@@ -213,42 +252,66 @@ class _Body extends StatelessWidget {
             onTap: () => onOpenNode(pane),
             onLongPress: () => onDeleteNode(pane),
           ),
-        // Shown whether or not something is already running: with no panes it
-        // is the only way to get a mirrorable terminal in a dormant workspace
-        // from the phone, and with panes it is the only way to add a tab —
-        // host-side `session.activate` with a null paneId opens a fresh
-        // terminal rather than reusing one, the same call the desktop's "new
-        // terminal tab" command makes.
-        InkWell(
-          key: AppKeys.pairingOpenTerminalButton(workspace.workspaceId),
-          onTap: () => onOpenNode(
-            PairingSessionNode(
-              workspaceId: workspace.workspaceId,
-              title: workspace.title,
-              subtitle: '',
-              live: false,
-            ),
-          ),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(30, 10, 4, 14),
-            child: Row(
-              children: [
-                Icon(Icons.add, size: 16, color: cs.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Text(
+        if (workspace.panes.isNotEmpty)
+          Divider(height: 1, color: mobileHairlineColor(context)),
+        LayoutBuilder(
+          builder: (context, box) {
+            final stacked =
+                box.maxWidth < 282 ||
+                MediaQuery.textScalerOf(context).scale(13) > 16;
+            final actions = <Widget>[
+              if (onNewChat != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    maximumSize: Size.infinite,
+                    foregroundColor: cs.primary,
+                  ),
+                  onPressed: activatingKey == null ? onNewChat : null,
+                  icon: activatingKey == 'launch:${workspace.workspaceId}'
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.add_comment_outlined, size: 17),
+                  label: Text(l10n.mobileNewChat),
+                ),
+              TextButton.icon(
+                key: AppKeys.pairingOpenTerminalButton(workspace.workspaceId),
+                style: TextButton.styleFrom(
+                  foregroundColor: cs.onSurface,
+                  minimumSize: const Size(0, 48),
+                  maximumSize: Size.infinite,
+                ),
+                onPressed: activatingKey == null
+                    ? () => onOpenNode(
+                        PairingSessionNode(
+                          workspaceId: workspace.workspaceId,
+                          title: workspace.title,
+                          subtitle: '',
+                          live: false,
+                        ),
+                      )
+                    : null,
+                icon: const Icon(Icons.terminal_rounded, size: 18),
+                label: Text(
                   workspace.panes.isEmpty
                       ? l10n.pairingOpenTerminalHere
                       : l10n.pairingNewTerminalHere,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: cs.onSurfaceVariant,
-                  ),
                 ),
-              ],
-            ),
-          ),
+              ),
+            ];
+            return stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: actions,
+                  )
+                : Row(
+                    children: [
+                      for (final action in actions) Expanded(child: action),
+                    ],
+                  );
+          },
         ),
       ],
     );

@@ -95,11 +95,25 @@ typedef ListDrives = Future<List<String>> Function();
 /// a specific pane the phone saw; when it is null or no longer alive the host
 /// opens the workspace's default terminal instead.
 class PairingActivationRequest {
-  const PairingActivationRequest({required this.workspaceId, this.paneId});
+  const PairingActivationRequest({
+    required this.workspaceId,
+    this.paneId,
+    this.launch,
+  });
+  final String? launch;
 
   final String workspaceId;
   final String? paneId;
 }
+
+const pairingLaunchOptions = {
+  'terminal',
+  'claude',
+  'codex',
+  'pi',
+  'opencode',
+  'omp',
+};
 
 /// Outcome of a host-side activation: the [catalogId] the client should then
 /// `terminal.subscribe` to. [fallback] is true when the requested pane was gone

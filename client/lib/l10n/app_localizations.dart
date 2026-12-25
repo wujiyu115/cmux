@@ -6319,6 +6319,48 @@ abstract class AppLocalizations {
   /// **'Connection lost — reconnecting…'**
   String get pairingConnectionLost;
 
+  /// No description provided for @mobileReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get mobileReconnecting;
+
+  /// No description provided for @mobileRetryNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry now'**
+  String get mobileRetryNow;
+
+  /// No description provided for @mobileLivePanes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} live panes'**
+  String mobileLivePanes(int count);
+
+  /// No description provided for @mobilePaneActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Pane actions'**
+  String get mobilePaneActions;
+
+  /// No description provided for @mobileSwitchPane.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch pane'**
+  String get mobileSwitchPane;
+
+  /// No description provided for @mobileResumePane.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume last pane'**
+  String get mobileResumePane;
+
+  /// No description provided for @mobileOfflineReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Read only'**
+  String get mobileOfflineReadOnly;
+
   /// No description provided for @pairingReconnected.
   ///
   /// In en, this message translates to:
@@ -6594,6 +6636,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New terminal'**
   String get pairingNewTerminalHere;
+
+  /// No description provided for @mobileWorkbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace tools'**
+  String get mobileWorkbench;
+
+  /// No description provided for @mobileSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Panes'**
+  String get mobileSessions;
+
+  /// No description provided for @mobileAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get mobileAgents;
+
+  /// No description provided for @mobileFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get mobileFiles;
+
+  /// No description provided for @mobileGit.
+  ///
+  /// In en, this message translates to:
+  /// **'Git'**
+  String get mobileGit;
+
+  /// No description provided for @mobileHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get mobileHistory;
+
+  /// No description provided for @mobileNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get mobileNewChat;
+
+  /// No description provided for @mobileLaunchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens a new pane on the desktop with the selected CLI. Window defaults stay unchanged.'**
+  String get mobileLaunchHint;
+
+  /// No description provided for @mobileRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename pane'**
+  String get mobileRename;
+
+  /// No description provided for @mobileToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Show chat'**
+  String get mobileToChat;
+
+  /// No description provided for @mobileToTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Show terminal'**
+  String get mobileToTerminal;
+
+  /// No description provided for @mobileReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get mobileReload;
+
+  /// No description provided for @mobileWorkbenchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop action unavailable. Refresh the pane or update TeamPilot on the desktop.'**
+  String get mobileWorkbenchFailed;
+
+  /// No description provided for @mobileFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot open this item. Preview supports accessible UTF-8 text files up to 128 KiB in this folder.'**
+  String get mobileFileFailed;
+
+  /// No description provided for @mobileLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing a limited list. Narrow the scope on the desktop to see more.'**
+  String get mobileLimited;
+
+  /// No description provided for @mobileNoFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No files to display'**
+  String get mobileNoFiles;
+
+  /// No description provided for @mobileFindFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter this folder'**
+  String get mobileFindFile;
+
+  /// No description provided for @mobileEditFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit file'**
+  String get mobileEditFile;
+
+  /// No description provided for @mobileDiscardEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard your unsaved edits?'**
+  String get mobileDiscardEdit;
+
+  /// No description provided for @mobileSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. The file may have changed on the desktop. Copy your edits before reopening it.'**
+  String get mobileSaveError;
+
+  /// No description provided for @mobileParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent folder'**
+  String get mobileParent;
+
+  /// No description provided for @mobileTasksSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Started {sent} of {total} tasks'**
+  String mobileTasksSent(Object sent, Object total);
+
+  /// No description provided for @mobileGitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} on the desktop for this file?'**
+  String mobileGitConfirm(Object action);
+
+  /// No description provided for @mobileHistorySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search recent messages in this directory'**
+  String get mobileHistorySearch;
+
+  /// No description provided for @mobileTaskHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent runs'**
+  String get mobileTaskHistory;
+
+  /// No description provided for @mobileJobRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this schedule from the desktop?'**
+  String get mobileJobRemove;
+
+  /// No description provided for @mobileRefreshNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'This pane is no longer active.'**
+  String get mobileRefreshNeeded;
 
   /// No description provided for @pairingCreate.
   ///

@@ -1,0 +1,215 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:teampilot/models/pane_mode.dart';
+import 'package:teampilot/models/runtime_target.dart';
+import 'package:teampilot/models/workspace_terminal_session_spec.dart';
+import 'package:teampilot/services/chat/chat_transcript_row.dart';
+import 'package:teampilot/services/chat/chat_transcript_session.dart';
+import 'package:teampilot/services/chat/rpc_chat.dart';
+import 'package:teampilot/services/cli/sessions/agent_cli_session_service.dart';
+import 'package:teampilot/services/io/local_filesystem.dart';
+import 'package:teampilot/services/pairing/pairing_workbench.dart';
+import 'package:teampilot/services/storage/app_storage.dart';
+import 'package:teampilot/services/storage/runtime_context.dart';
+import 'package:teampilot/services/terminal/terminal_session.dart';
+import 'package:teampilot/services/terminal/workspace_shell_connector.dart';
+import 'package:teampilot/services/terminal/workspace_terminal_registry.dart';
+import 'package:teampilot/services/workbench/workbench_shell_launcher.dart';
+
+class _Connector extends Mock implements WorkspaceShellConnector {}
+
+class _Launcher extends Mock implements WorkbenchShellLauncher {}
+
+class _Agent extends Mock implements RpcChat {}
+
+void main() {
+  late WorkspaceTerminalRegistry registry;
+  late PairingWorkbench workbench;
+  final target = RuntimeTarget.local();
+  const spec = WorkspaceTerminalLocalSpec('shell');
+  late Directory temp;
+  late _Launcher launcher;
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('tp-panel');
+    registry = WorkspaceTerminalRegistry();
+    final connector = _Connector();
+    launcher = _Launcher();
+    when(() => connector.runtimeTargetFor(spec)).thenReturn(target);
+    workbench = PairingWorkbench(
+      registry: registry,
+      connector: connector,
+      launcher: launcher,
+      sessions: AgentCliSessionService(
+        resolveContext: (_) async => RuntimeContext(
+          target: target,
+          filesystem: LocalFilesystem(),
+          home: temp.path,
+          cwd: temp.path,
+          appDataRoot: temp.path,
+          paths: AppPaths(temp.path),
+        ),
+      ),
+    );
+  });
+  tearDown(() async {
+    registry.disposeAll();
+    await temp.delete(recursive: true);
+  });
+  WorkspaceTerminalEntry pane(String workspace) => registry
+      .groupFor(workspace)
+      .addEntry(
+        cwd: temp.path,
+        spec: spec,
+        session: TerminalSession(
+          executable: 'shell',
+          validateLaunch: false,
+          parseExecutable: false,
+        ),
+        select: true,
+        mode: PaneMode.chat,
+        chatAgentCommand: NativeChatCommand.codex.setting,
+      );
+  test(
+    'only subscribed workspace agents receive jobs and stale job controls are rejected',
+    () async {
+      final a = pane('one');
+      final b = pane('two');
+      final agent = _Agent();
+      when(() => agent.transcript).thenReturn(
+        ValueNotifier(
+          const ChatTranscriptSnapshot(
+            family: 'codex',
+            controls: ChatControls(ready: true),
+          ),
+        ),
+      );
+      when(() => agent.act('send', 'go')).thenReturn(true);
+      registry.chatTranscripts.register(
+        a.id,
+        ChatTranscriptSession(
+          paneId: a.id,
+          resolveContext: workbench.sessions.resolveContextFor,
+          target: () => target,
+          directory: () => temp.path,
+          startedAt: DateTime.now(),
+          rpc: agent,
+        ),
+      );
+      Future<Map<String, Object?>> call(
+        String action,
+        Map<String, Object?> args,
+      ) => workbench.call(a.id, action, args, () => true);
+      await expectLater(
+        call('dispatch', {
+          'ids': [a.id, b.id],
+          'prompt': 'go',
+        }),
+        throwsFormatException,
+      );
+      verifyNever(() => agent.act('send', 'go'));
+      expect(
+        (await call('dispatch', {
+          'ids': [a.id],
+          'prompt': 'go',
+        }))['sent'],
+        [a.id],
+      );
+      expect(
+        (await call('schedule', {
+          'ids': [a.id],
+          'prompt': 'go',
+          'minutes': 2,
+        }))['sent'],
+        [a.id],
+      );
+      final row = ((await call('board', {}))['items'] as List).single as Map;
+      final anchor = row['job']['anchor'];
+      await expectLater(
+        call('job', {'id': a.id, 'anchor': -1, 'remove': true}),
+        throwsFormatException,
+      );
+      await call('job', {'id': a.id, 'anchor': anchor, 'paused': true});
+      expect(registry.chatTranscripts.tasks.scheduleFor(a.id)!.paused, isTrue);
+      await call('job', {'id': a.id, 'anchor': anchor, 'remove': true});
+      expect(registry.chatTranscripts.tasks.scheduleFor(a.id), isNull);
+      await call('view', {'mode': 'terminal'});
+      await call('view', {'mode': 'terminal'});
+      expect(a.view, PaneMode.terminal);
+      expect(a.mode, PaneMode.chat);
+      expect(registry.chatTranscripts[a.id]!.rpc, same(agent));
+      await call('rename', {'name': 'Build'});
+      expect(registry.groupFor('one').paneAttribution(a.id), contains('Build'));
+      await expectLater(
+        workbench.call(a.id, 'rename', {'name': 'stale'}, () => false),
+        throwsStateError,
+      );
+      await expectLater(
+        call('launch', {'launch': 'unknown cli'}),
+        throwsFormatException,
+      );
+      final next = pane('one');
+      when(
+        () => launcher.openAndSelect(
+          workspaceId: 'one',
+          tabScopeId: 'one',
+          cwd: temp.path,
+          spec: spec,
+          followWorkspace: false,
+          launch: 'codex',
+        ),
+      ).thenAnswer((_) async => next);
+      expect(
+        (await call('launch', {'launch': 'codex'}))['catalogId'],
+        'ws:${next.id}',
+      );
+    },
+  );
+
+  test(
+    'stage, unstage and validate one literal file in a temporary Git repository',
+    () async {
+      Future<String> git(List<String> args) async {
+        final result = await Process.run(
+          'git',
+          args,
+          workingDirectory: temp.path,
+        );
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        return result.stdout as String;
+      }
+
+      await git(['init', '-q']);
+      await git([
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.invalid',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '--allow-empty',
+        '-m',
+        'initial',
+      ]);
+      for (final path in ['file[1].txt', 'file1.txt']) {
+        await File('${temp.path}/$path').writeAsString('sample');
+      }
+      final a = pane('one');
+      Future<Map<String, Object?>> call(String action, String path) =>
+          workbench.call(a.id, action, {'path': path}, () => true);
+      expect((await call('git', ''))['items'], hasLength(2));
+      await expectLater(call('stage', 'other.txt'), throwsFormatException);
+      await call('stage', 'file[1].txt');
+      expect(
+        (await git(['diff', '--cached', '--name-only'])).trim(),
+        'file[1].txt',
+      );
+      await call('unstage', 'file[1].txt');
+      expect(await git(['diff', '--cached', '--name-only']), isEmpty);
+    },
+    tags: ['integration'],
+  );
+}

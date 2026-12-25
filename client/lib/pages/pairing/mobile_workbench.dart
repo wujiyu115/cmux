@@ -1,0 +1,436 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_ui/shared_ui.dart';
+
+import '../../cubits/pairing_client_cubit.dart';
+import '../../l10n/l10n_extensions.dart';
+import '../../services/pairing/pairing_workspace_index.dart';
+import 'mirror_diff_page.dart';
+import 'pairing_sheet_parts.dart';
+
+import 'pairing_reconnect_strip.dart';
+
+part 'mobile_agent_board.dart';
+part 'mobile_file_editor.dart';
+part 'mobile_workbench_browser.dart';
+
+typedef _Data = Map<String, Object?>;
+
+Future<String?> pickMobileLaunch(
+  BuildContext context, {
+  bool terminal = true,
+}) => showPairingSheet<String>(
+  context: context,
+  builder: (context) {
+    final l = context.l10n;
+    return SafeArea(
+      top: false,
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          const PairingSheetGrab(),
+          PairingSheetHead(
+            title: l.chatLaunchAgent,
+            onClose: () => Navigator.pop(context),
+          ),
+          PairingSheetSubtitle(l.mobileLaunchHint),
+          for (final key in pairingLaunchOptions)
+            if (terminal || key != 'terminal')
+              ListTile(
+                leading: Icon(
+                  key == 'terminal' ? Icons.terminal : Icons.forum_outlined,
+                ),
+                title: Text(
+                  key == 'terminal'
+                      ? l.pairingNewTerminalHere
+                      : {
+                          'claude': l.agentCliFamilyClaude,
+                          'pi': l.agentCliFamilyPi,
+                          'omp': l.agentCliFamilyOhMyPi,
+                          'opencode': l.agentCliFamilyOpencode,
+                          'codex': l.agentCliFamilyCodex,
+                        }[key]!,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(context, key),
+              ),
+        ],
+      ),
+    );
+  },
+);
+
+/// All operations from this route are pinned to the subscription it opened on.
+class MobileWorkbench extends StatefulWidget {
+  const MobileWorkbench({
+    super.key,
+    required this.cubit,
+    required this.catalogId,
+    required this.chat,
+    required this.supported,
+  });
+  final PairingClientCubit cubit;
+  final String catalogId;
+  final bool chat, supported;
+  @override
+  State<MobileWorkbench> createState() => _MobileWorkbenchState();
+}
+
+class _MobileWorkbenchState extends State<MobileWorkbench> {
+  PairingClientCubit get client => widget.cubit;
+  bool _acting = false;
+  late int _generation = client.state.connectGeneration;
+  bool get current =>
+      mounted &&
+      !client.isClosed &&
+      !client.state.reconnecting &&
+      client.state.activeCatalogId == widget.catalogId &&
+      client.state.connectGeneration == _generation;
+  int _tab = 0;
+  int _refresh = 0;
+  final _prompt = TextEditingController();
+  final _selected = <String>{};
+  final _history = TextEditingController();
+  final _name = TextEditingController();
+  final _minutes = TextEditingController(text: '30');
+  bool _repeat = false, _persist = false;
+  @override
+  void initState() {
+    super.initState();
+    _name.text = client.state.mirroredPaneTitle ?? '';
+    unawaited(client.refreshWorkspaces());
+  }
+
+  @override
+  void dispose() {
+    for (final field in [_prompt, _history, _name, _minutes]) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<_Data> call(String action, [_Data args = const {}]) {
+    if (!current) throw StateError('Inactive workbench');
+    return client.workbench(widget.catalogId, action, args);
+  }
+
+  void notify(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> perform(Future<void> Function() run) async {
+    if (_acting || !current) return;
+    setState(() => _acting = true);
+    try {
+      await run();
+    } on Object {
+      if (mounted) notify(context.l10n.mobileWorkbenchFailed);
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> openPane(String id) async {
+    if (!current) return;
+    if (id != widget.catalogId) await client.openSession(id);
+    if (mounted && client.state.activeCatalogId == id) Navigator.pop(context);
+  }
+
+  Future<bool> confirm(String title, String detail) async {
+    final l = context.l10n;
+    return await showTpDialog<bool>(
+          context: context,
+          builder: (context) => TpDialog(
+            maxWidth: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TpDialogHeader(title: title),
+                Flexible(child: SingleChildScrollView(child: Text(detail))),
+                const SizedBox(height: 16),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  children: [
+                    TpButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: Text(l.cancel),
+                    ),
+                    TpButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: Text(l.confirm),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ) ??
+        false;
+  }
+
+  void reload() => setState(() => _refresh++);
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final tabs = [
+      (Icons.view_carousel_outlined, l.mobileSessions),
+      (Icons.smart_toy_outlined, l.mobileAgents),
+      (Icons.folder_outlined, l.mobileFiles),
+      (Icons.difference_outlined, l.mobileGit),
+      (Icons.history, l.mobileHistory),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.mobileWorkbench),
+            if (client.state.mirroredPaneTitle case final title?)
+              Text(
+                title,
+                style: Theme.of(context).textTheme.labelMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: l.mobileReload,
+            icon: const Icon(Icons.refresh),
+            onPressed: _acting
+                ? null
+                : () {
+                    unawaited(client.refreshWorkspaces());
+                    reload();
+                  },
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: Row(
+            children: [
+              for (final (i, tab) in tabs.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: i == _tab,
+                    button: true,
+                    child: InkWell(
+                      onTap: _acting ? null : () => setState(() => _tab = i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              tab.$1,
+                              color: i == _tab
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              tab.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: i == _tab
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: BlocConsumer<PairingClientCubit, PairingClientState>(
+              bloc: client,
+              listenWhen: (a, b) => a.connectGeneration != b.connectGeneration,
+              listener: (_, state) {
+                if (state.activeCatalogId == widget.catalogId) {
+                  setState(() {
+                    _generation = state.connectGeneration;
+                    _refresh++;
+                  });
+                }
+              },
+              builder: (context, state) {
+                if (state.reconnecting) {
+                  return Column(
+                    children: [
+                      PairingReconnectStrip(cubit: client),
+                      Expanded(
+                        child: Center(child: Text(l.mobileOfflineReadOnly)),
+                      ),
+                    ],
+                  );
+                }
+                if (!current) return Center(child: Text(l.mobileRefreshNeeded));
+                return Column(
+                  children: [
+                    if (_acting) const LinearProgressIndicator(),
+                    Expanded(
+                      child: AbsorbPointer(
+                        absorbing: _acting,
+                        child: _tab == 0
+                            ? _panes(state)
+                            : !widget.supported
+                            ? Center(child: Text(l.mobileWorkbenchFailed))
+                            : _WorkbenchBrowser(
+                                key: ValueKey((_tab, _refresh)),
+                                host: this,
+                                tab: _tab,
+                              ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _panes(PairingClientState state) {
+    final l = context.l10n;
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      children: [
+        if (widget.supported) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 10),
+            child: Text(
+              l.mobilePaneActions,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.add),
+                label: Text(l.chatLaunchAgent),
+                onPressed: () async {
+                  final launch = await pickMobileLaunch(context);
+                  if (!current || launch == null) return;
+                  await perform(
+                    () async => openPane(
+                      (await call('launch', {'launch': launch}))['catalogId']
+                          as String,
+                    ),
+                  );
+                },
+              ),
+              ActionChip(
+                avatar: Icon(
+                  widget.chat ? Icons.terminal : Icons.chat_outlined,
+                ),
+                label: Text(widget.chat ? l.mobileToTerminal : l.mobileToChat),
+                onPressed: () => perform(() async {
+                  await call('view', {
+                    'mode': widget.chat ? 'terminal' : 'chat',
+                  });
+                  if (mounted && current) Navigator.pop(context);
+                }),
+              ),
+            ],
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(l.mobileRename),
+            leading: const Icon(Icons.edit_outlined),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TpInput(
+                      controller: _name,
+                      decoration: InputDecoration(hintText: l.mobileRename),
+                    ),
+                  ),
+                  TpButton(
+                    onPressed: () => perform(() async {
+                      await call('rename', {'name': _name.text});
+                      await client.refreshWorkspaces();
+                    }),
+                    child: Text(l.save),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+        Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: Text(
+            l.mobileSwitchPane,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+        for (final workspace in state.workspaces)
+          if (workspace.panes.any((p) => p.live)) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 18, bottom: 4),
+              child: Text(
+                workspace.title,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            for (final pane in workspace.panes)
+              if (pane.live && pane.catalogId != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  selected: pane.catalogId == widget.catalogId,
+                  leading: Icon(
+                    pane.catalogId == widget.catalogId
+                        ? Icons.radio_button_checked
+                        : pane.isChat
+                        ? Icons.forum_outlined
+                        : Icons.terminal,
+                    semanticLabel: pane.isChat
+                        ? l.newPaneModeChat
+                        : l.newPaneModeTerminal,
+                  ),
+                  title: Text(
+                    pane.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    pane.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => perform(() => openPane(pane.catalogId!)),
+                ),
+          ],
+      ],
+    );
+  }
+}

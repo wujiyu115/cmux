@@ -3430,6 +3430,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairingConnectionLost => 'Connection lost — reconnecting…';
 
   @override
+  String get mobileReconnecting => 'Reconnecting…';
+
+  @override
+  String get mobileRetryNow => 'Retry now';
+
+  @override
+  String mobileLivePanes(int count) {
+    return '$count live panes';
+  }
+
+  @override
+  String get mobilePaneActions => 'Pane actions';
+
+  @override
+  String get mobileSwitchPane => 'Switch pane';
+
+  @override
+  String get mobileResumePane => 'Resume last pane';
+
+  @override
+  String get mobileOfflineReadOnly => 'Offline · Read only';
+
+  @override
   String get pairingReconnected => 'Reconnected to the desktop.';
 
   @override
@@ -3584,6 +3607,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairingNewTerminalHere => 'New terminal';
+
+  @override
+  String get mobileWorkbench => 'Workspace tools';
+
+  @override
+  String get mobileSessions => 'Panes';
+
+  @override
+  String get mobileAgents => 'Agents';
+
+  @override
+  String get mobileFiles => 'Files';
+
+  @override
+  String get mobileGit => 'Git';
+
+  @override
+  String get mobileHistory => 'History';
+
+  @override
+  String get mobileNewChat => 'New chat';
+
+  @override
+  String get mobileLaunchHint =>
+      'Opens a new pane on the desktop with the selected CLI. Window defaults stay unchanged.';
+
+  @override
+  String get mobileRename => 'Rename pane';
+
+  @override
+  String get mobileToChat => 'Show chat';
+
+  @override
+  String get mobileToTerminal => 'Show terminal';
+
+  @override
+  String get mobileReload => 'Refresh';
+
+  @override
+  String get mobileWorkbenchFailed =>
+      'Desktop action unavailable. Refresh the pane or update TeamPilot on the desktop.';
+
+  @override
+  String get mobileFileFailed =>
+      'Cannot open this item. Preview supports accessible UTF-8 text files up to 128 KiB in this folder.';
+
+  @override
+  String get mobileLimited =>
+      'Showing a limited list. Narrow the scope on the desktop to see more.';
+
+  @override
+  String get mobileNoFiles => 'No files to display';
+
+  @override
+  String get mobileFindFile => 'Filter this folder';
+
+  @override
+  String get mobileEditFile => 'Edit file';
+
+  @override
+  String get mobileDiscardEdit => 'Discard your unsaved edits?';
+
+  @override
+  String get mobileSaveError =>
+      'Save failed. The file may have changed on the desktop. Copy your edits before reopening it.';
+
+  @override
+  String get mobileParent => 'Parent folder';
+
+  @override
+  String mobileTasksSent(Object sent, Object total) {
+    return 'Started $sent of $total tasks';
+  }
+
+  @override
+  String mobileGitConfirm(Object action) {
+    return '$action on the desktop for this file?';
+  }
+
+  @override
+  String get mobileHistorySearch => 'Search recent messages in this directory';
+
+  @override
+  String get mobileTaskHistory => 'Recent runs';
+
+  @override
+  String get mobileJobRemove => 'Remove this schedule from the desktop?';
+
+  @override
+  String get mobileRefreshNeeded => 'This pane is no longer active.';
 
   @override
   String get pairingCreate => 'Create';

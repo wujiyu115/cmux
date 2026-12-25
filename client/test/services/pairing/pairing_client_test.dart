@@ -1,14 +1,97 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teampilot/services/pairing/agent_notice_message.dart';
 import 'package:teampilot/services/pairing/pairing_client.dart';
 import 'package:teampilot/services/pairing/pairing_ports.dart';
+import 'package:teampilot/services/pairing/pairing_frames.dart';
 import 'package:teampilot/services/pairing/ws_transport.dart';
 
+class _Socket implements WsTransport {
+  final data = StreamController<Uint8List>();
+  int sends = 0;
+  bool closed = false;
+  @override
+  Stream<Uint8List> get inbound => data.stream;
+  @override
+  void send(Uint8List bytes) => sends++;
+  @override
+  Future<void> close([int? code, String? reason]) async {
+    closed = true;
+    unawaited(data.close());
+  }
+
+  @override
+  int? get closeCode => null;
+}
+
 void main() {
+  test(
+    'snapshot and first live bytes survive a delayed mirror mount',
+    () async {
+      final client = PairingClient();
+      addTearDown(client.close);
+      final pending = client.subscribe('ws:pane');
+      client.debugHandleJson({
+        'id': 1,
+        'result': {'sub': 13},
+      });
+      client.debugReceiveFrame(SnapshotFrame(13, 1, Uint8List.fromList([65])));
+      client.debugReceiveFrame(OutputFrame(13, 2, Uint8List.fromList([66])));
+      final mirror = await pending;
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        await mirror.output
+            .take(2)
+            .map((bytes) => bytes.single)
+            .toList()
+            .timeout(const Duration(seconds: 1)),
+        [65, 66],
+      );
+      client.unsubscribe(13);
+    },
+  );
+
   group('PairingClient.connect candidate fallback', () {
+    test('only the first open socket sends hello and a late loser closes', () {
+      fakeAsync((async) {
+        final first = Completer<WsTransport>();
+        final late = _Socket(), winner = _Socket();
+        final client = PairingClient(
+          connector: (url) =>
+              url.host == 'slow' ? first.future : Future.value(winner),
+          portProbe: (_, _) async => false,
+        );
+        Object? failure;
+        unawaited(
+          client
+              .connect(
+                wsUrls: const ['ws://slow:123', 'ws://fast:123'],
+                token: 'code',
+                hostPublicKeyB64: 'test',
+              )
+              .then<void>(
+                (_) {},
+                onError: (Object e) {
+                  failure = e;
+                },
+              ),
+        );
+        async.elapse(PairingClient.dialStagger);
+        expect(winner.sends, 1);
+        first.complete(late);
+        async.flushMicrotasks();
+        expect(late.closed, isTrue);
+        expect(late.sends, 0);
+        unawaited(client.close());
+        async.flushMicrotasks();
+        expect(winner.closed, isTrue);
+        expect(failure, isNotNull);
+      });
+    });
+
     test('a blackholed candidate times out so the next one is still tried', () {
       fakeAsync((async) {
         final dialed = <String>[];
@@ -43,13 +126,17 @@ void main() {
               ),
         );
 
-        // Still inside the dial budget: the loop has not moved on yet.
-        async.elapse(const Duration(seconds: 3));
+        // The preferred address gets a short head start, not the full timeout.
+        async.elapse(
+          PairingClient.dialStagger - const Duration(milliseconds: 1),
+        );
         expect(dialed, const ['ws://10.0.0.2:5555/pair/ws']);
         expect(thrown, isNull);
 
-        // Crossing PairingClient.dialTimeout abandons the dead candidate.
-        async.elapse(const Duration(seconds: 2));
+        async.elapse(const Duration(milliseconds: 1));
+        expect(dialed, hasLength(2));
+        expect(thrown, isNull);
+        async.elapse(PairingClient.dialTimeout);
         async.flushMicrotasks();
 
         expect(dialed, const [
@@ -87,13 +174,12 @@ void main() {
               .then((_) {}, onError: (Object _) {}),
         );
 
-        // Three blackholed candidates cost 4s each rather than stalling on the
-        // first one forever, and stay inside the cubit's 25s connect budget.
         for (var expected = 1; expected <= 3; expected++) {
           async.flushMicrotasks();
           expect(dialed, hasLength(expected));
-          async.elapse(PairingClient.dialTimeout);
+          async.elapse(PairingClient.dialStagger);
         }
+        async.elapse(PairingClient.dialTimeout);
         async.flushMicrotasks();
         expect(dialed, hasLength(3));
       });

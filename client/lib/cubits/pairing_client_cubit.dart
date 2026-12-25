@@ -246,10 +246,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   static const connectTimeout = Duration(seconds: 25);
 
-  /// Retry delays after a dropped connection, then [reconnectMaxBackoff] forever.
-  /// Doubling rather than a fixed interval so a desktop that is genuinely off
-  /// (asleep, moved network) is not probed once a second all afternoon.
-  static const reconnectFirstBackoff = Duration(seconds: 1);
+  /// Allow a short network handoff, then back off while the host is away.
+  static const reconnectFirstBackoff = Duration(milliseconds: 160);
   static const reconnectMaxBackoff = Duration(seconds: 30);
 
   PairingClient? _client;
@@ -264,6 +262,13 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// survive the client being thrown away and rebuilt.
   PairedDesktop? _lastDesktop;
   String? _resumeCatalogId;
+  String? _recentCatalogId;
+  PairingSessionNode? get recentPane => state.workspaces
+      .expand((w) => w.panes)
+      .where(
+        (p) => p.live && p.catalogId != null && p.catalogId == _recentCatalogId,
+      )
+      .firstOrNull;
 
   /// The user wants to be connected. False after [cancel], which is what stops
   /// the retry loop — a dropped socket alone never ends it.
@@ -276,7 +281,11 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// quick background-foreground flip) starting a second probe — or worse,
   /// falling through to the immediate-reconnect branch on the connection the
   /// first probe is still validating.
-  bool _resumeProbeInFlight = false;
+  PairingClient? _probing;
+  PairingClient? _recovering;
+  bool get retryInFlight => _recovering != null;
+  bool _current(PairingClient client) =>
+      !isClosed && identical(_client, client);
 
   /// Stage the client last reported as in-flight; a thrown connect fails *this*
   /// one, which is what makes the rail's failure attribution correct.
@@ -299,11 +308,16 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   /// A QR / deep link produced a valid offer — show the confirm screen.
   void beginPairing(PairingOffer offer) {
+    _stopReconnecting();
+    _disposeClientSync();
+    _activeSubscription = null;
     _activeStageIndex = null;
     emit(
       state.copyWith(
         phase: PairingClientPhase.confirmAwaiting,
         pendingOffer: offer,
+        clearActiveCatalogId: true,
+        reconnecting: false,
         logs: const [],
         stageStatuses: PairingClientState.idleStages,
         clearError: true,
@@ -341,6 +355,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
             hostPublicKeyB64: offer.hostPublicKeyB64,
           )
           .timeout(connectTimeout);
+      if (!_current(client)) return;
       final desktop = PairedDesktop(
         id: result.deviceId,
         name: result.hostName,
@@ -351,10 +366,11 @@ class PairingClientCubit extends Cubit<PairingClientState> {
         lastConnectedUrl: client.connectedUrl,
       );
       await _persistDesktop(desktop);
+      if (!_current(client)) return;
       _lastDesktop = desktop;
-      _wantsConnection = true;
-      await _enterConnected(result.hostName);
+      await _enterConnected(client, result.hostName);
     } on Object catch (e) {
+      if (!_current(client)) return;
       _appendLog('Error: $e');
       _failActiveStage();
       // Reaching the error screen means the user has to act, so no silent retry
@@ -378,6 +394,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     // screen's retry has something to redial. Safe because background
     // reconnect (_reconnectNow) is gated on _wantsConnection, which only a
     // successful connect sets.
+    _stopReconnecting();
+    _activeSubscription = null;
     _lastDesktop = desktop;
     _activeStageIndex = null;
     emit(
@@ -388,6 +406,9 @@ class PairingClientCubit extends Cubit<PairingClientState> {
         // Reconnects carry no offer, so the confirm card would otherwise have
         // no host to name.
         activeHostName: desktop.name,
+        clearPendingOffer: true,
+        clearActiveCatalogId: true,
+        reconnecting: false,
         clearError: true,
       ),
     );
@@ -401,15 +422,11 @@ class PairingClientCubit extends Cubit<PairingClientState> {
             deviceId: desktop.id,
           )
           .timeout(connectTimeout);
-      _wantsConnection = true;
-      await _enterConnected(result.hostName);
-      await _persistDesktop(
-        desktop.copyWith(
-          lastConnectedAt: DateTime.now(),
-          lastConnectedUrl: client.connectedUrl,
-        ),
-      );
+      if (!_current(client)) return;
+      await _enterConnected(client, result.hostName);
+      if (_current(client)) await _rememberRoute(desktop, client);
     } on Object catch (e) {
+      if (!_current(client)) return;
       _appendLog('Error: $e');
       _failActiveStage();
       // Reaching the error screen means the user has to act, so no silent retry
@@ -426,11 +443,31 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     }
   }
 
-  Future<void> _enterConnected(String hostName) async {
+  Future<void> _rememberRoute(
+    PairedDesktop desktop,
+    PairingClient client,
+  ) async {
+    final updated = desktop.copyWith(
+      lastConnectedAt: DateTime.now(),
+      lastConnectedUrl: client.connectedUrl,
+    );
+    _lastDesktop = updated;
+    try {
+      await _persistDesktop(updated);
+    } on Object catch (e) {
+      if (_current(client)) {
+        _appendLog('Could not save connection preference: $e');
+      }
+    }
+  }
+
+  Future<void> _enterConnected(PairingClient client, String hostName) async {
     // The workspace fetch is the rail's last step, and it lives here rather than
     // in the client — so this stage is emitted by the cubit.
     _setStage(PairingStage.loadWorkspaces, PairingStageStatus.active);
-    final listing = await _client!.listWorkspaces();
+    final listing = await client.listWorkspaces();
+    if (!_current(client)) return;
+    _wantsConnection = true;
     _setStage(PairingStage.loadWorkspaces, PairingStageStatus.done);
     emit(
       state.copyWith(
@@ -450,27 +487,45 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// An established connection died on its own. Keeps the current screen (the
   /// mirror stays on its last frame) and starts retrying.
   void _onDisconnected() {
-    if (isClosed || !_wantsConnection || state.reconnecting) return;
+    if (isClosed || !_wantsConnection) return;
+    if (state.reconnecting) {
+      if (_recovering != null) {
+        _recovering = null;
+        _disposeClientSync();
+        _appendLog('Disconnected during recovery');
+        _scheduleReconnect();
+      }
+      return;
+    }
+    _probing = null;
+    _openTicket++;
     // The old subscription is dead; drop it so input/upload stop pretending.
     _resumeCatalogId = state.activeCatalogId;
     _activeSubscription = null;
     _appendLog('Connection lost — reconnecting…');
     emit(
-      state.copyWith(reconnecting: true, notice: PairingNotice.connectionLost),
+      state.copyWith(
+        reconnecting: true,
+        clearActivatingKey: true,
+        notice: PairingNotice.connectionLost,
+      ),
     );
     _scheduleReconnect();
   }
 
   void _scheduleReconnect() {
     _reconnectTimer?.cancel();
-    final seconds =
-        reconnectFirstBackoff.inSeconds * (1 << _reconnectAttempt.clamp(0, 5));
-    final delay = Duration(
-      seconds: seconds.clamp(
-        reconnectFirstBackoff.inSeconds,
-        reconnectMaxBackoff.inSeconds,
-      ),
-    );
+    const delays = [
+      reconnectFirstBackoff,
+      Duration(milliseconds: 800),
+      Duration(milliseconds: 1800),
+      Duration(seconds: 4),
+      Duration(seconds: 8),
+      Duration(seconds: 15),
+    ];
+    final delay = _reconnectAttempt < delays.length
+        ? delays[_reconnectAttempt]
+        : reconnectMaxBackoff;
     _reconnectTimer = Timer(delay, () => unawaited(_reconnectNow()));
   }
 
@@ -479,7 +534,12 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// but not always — so when a connection is still held, one application-layer
   /// probe ([_probeOnResume]) decides between keeping it and rebuilding it.
   void onAppResumed() {
-    if (isClosed || !_wantsConnection) return;
+    if (isClosed ||
+        !_wantsConnection ||
+        _recovering != null ||
+        _probing != null) {
+      return;
+    }
     final client = _client;
     if (!state.reconnecting && client != null) {
       final established =
@@ -489,7 +549,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
       // — a probe now would be dropped by the half-open channel and read as
       // death, aborting a connect that was about to succeed.
       if (!established) return;
-      if (!_resumeProbeInFlight) unawaited(_probeOnResume(client));
+      unawaited(_probeOnResume(client));
       return;
     }
     _reconnectAttempt = 0;
@@ -506,41 +566,39 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// so recovery starts here and now instead of on a backoff timer the user
   /// cannot see.
   Future<void> _probeOnResume(PairingClient client) async {
-    _resumeProbeInFlight = true;
-    // Flagged for the probe's duration: it makes _onDisconnected's guard
-    // swallow a death event that flushes mid-probe, so that event cannot stack
-    // a second recovery on the one this probe starts itself.
-    emit(state.copyWith(reconnecting: true));
-    bool alive;
+    _probing = client;
+    var alive = false;
     try {
       alive = await client.ping();
-    } finally {
-      _resumeProbeInFlight = false;
+    } on Object {
+      // A transport failure has the same recovery path as a missed pong.
     }
-    if (isClosed || !_wantsConnection) return;
-    if (alive) {
-      _appendLog('Connection alive after resume');
-      emit(state.copyWith(reconnecting: false));
-      return;
-    }
-    _appendLog('Connection lost after resume — reconnecting…');
-    // The socket's late onDone is suppressed (see above), so the mirror state
-    // must be staged here exactly as _onDisconnected would have.
-    _resumeCatalogId = state.activeCatalogId;
-    _activeSubscription = null;
-    emit(
-      state.copyWith(reconnecting: true, notice: PairingNotice.connectionLost),
-    );
-    _reconnectAttempt = 0;
+    if (!_current(client) || !_wantsConnection || _probing != client) return;
+    _probing = null;
+    if (alive) return;
+    _onDisconnected();
+    retryNow();
+  }
+
+  void retryNow() {
+    if (!state.reconnecting || _recovering != null) return;
     _reconnectTimer?.cancel();
     unawaited(_reconnectNow());
   }
 
   Future<void> _reconnectNow() async {
     final desktop = _lastDesktop;
-    if (isClosed || !_wantsConnection || desktop == null) return;
+    if (isClosed ||
+        !_wantsConnection ||
+        desktop == null ||
+        _recovering != null ||
+        !state.reconnecting) {
+      return;
+    }
     _reconnectAttempt++;
     final client = _spawnClient();
+    _recovering = client;
+    _appendLog('Reconnecting (attempt $_reconnectAttempt)');
     try {
       final result = await client
           .connect(
@@ -550,83 +608,67 @@ class PairingClientCubit extends Cubit<PairingClientState> {
             deviceId: desktop.id,
           )
           .timeout(connectTimeout);
-      if (isClosed || !_wantsConnection) return;
-      final listing = await client.listWorkspaces();
-      if (isClosed || !_wantsConnection) return;
+      if (!_current(client) || !_wantsConnection) return;
+      // The host validates the exact catalog id. Neither disk persistence nor a
+      // full workspace scan should delay the first frame of the active pane.
+      final resume = _resumeCatalogId;
+      if (resume != null) {
+        try {
+          final next = await client.subscribe(resume);
+          if (!_current(client) || !_wantsConnection) return;
+          if (_resumeCatalogId != resume || state.activeCatalogId != resume) {
+            client.unsubscribe(next.sub);
+          } else {
+            _activeSubscription = next;
+          }
+        } on Object catch (e) {
+          if (!_current(client)) return;
+          if (e is TimeoutException || e is StateError) rethrow;
+          _appendLog('Resume mirror failed: $e');
+        }
+      }
+      if (!_current(client) || !_wantsConnection) return;
+      _recovering = null;
+      _resumeCatalogId = null;
       _reconnectAttempt = 0;
       _generation++;
       _appendLog('Reconnected to ${result.hostName}');
+      final watching = _activeSubscription != null;
       emit(
         state.copyWith(
+          phase: watching
+              ? PairingClientPhase.mirroring
+              : PairingClientPhase.connected,
+          clearActiveCatalogId: !watching,
+          connectGeneration: _generation,
           activeHostName: result.hostName,
           activeHostUrl: client.connectedUrl,
-          workspaces: listing.workspaces,
-          groups: listing.groups,
-          targets: listing.targets,
           reconnecting: false,
           notice: PairingNotice.reconnected,
           clearError: true,
         ),
       );
-      await _persistDesktop(
-        desktop.copyWith(
-          lastConnectedAt: DateTime.now(),
-          lastConnectedUrl: client.connectedUrl,
-        ),
-      );
-      final resume = _resumeCatalogId;
-      _resumeCatalogId = null;
-      if (resume != null) await _resumeMirror(resume);
+      unawaited(refreshWorkspaces());
+      unawaited(_rememberRoute(desktop, client));
     } on Object catch (e) {
+      if (!_current(client) || !_wantsConnection) return;
+      _recovering = null;
+      _disposeClientSync();
       _appendLog('Reconnect failed: $e');
-      if (isClosed || !_wantsConnection) return;
       _scheduleReconnect();
-    }
-  }
-
-  /// Re-subscribes the mirror the user was watching before the drop. Falls back
-  /// to the session list when that pane did not survive.
-  Future<void> _resumeMirror(String catalogId) async {
-    final client = _client;
-    if (client == null || isClosed) return;
-    if (!_knowsLiveCatalogId(catalogId)) {
-      _appendLog('Mirrored pane is gone; returning to the session list');
-      emit(
-        state.copyWith(
-          phase: PairingClientPhase.connected,
-          clearActiveCatalogId: true,
-        ),
-      );
-      return;
-    }
-    try {
-      _activeSubscription = await client.subscribe(catalogId);
-      if (isClosed) return;
-      emit(
-        state.copyWith(
-          phase: PairingClientPhase.mirroring,
-          activeCatalogId: catalogId,
-          connectGeneration: _generation,
-        ),
-      );
-    } on Object catch (e) {
-      _appendLog('Resume mirror failed: $e');
-      if (isClosed) return;
-      emit(
-        state.copyWith(
-          phase: PairingClientPhase.connected,
-          clearActiveCatalogId: true,
-        ),
-      );
     }
   }
 
   void _stopReconnecting() {
     _wantsConnection = false;
+    _probing = null;
+    _recovering = null;
+    _openTicket++;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _reconnectAttempt = 0;
     _resumeCatalogId = null;
+    _recentCatalogId = null;
   }
 
   void _onStageEvent(PairingStageEvent event) =>
@@ -658,9 +700,10 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// Re-fetches the full workspace tree (pull-to-refresh / `session.changed`).
   Future<void> refreshWorkspaces() async {
     final client = _client;
-    if (client == null) return;
+    if (client == null || state.reconnecting) return;
     try {
       final listing = await client.listWorkspaces();
+      if (!_current(client) || state.reconnecting) return;
       emit(
         state.copyWith(
           workspaces: listing.workspaces,
@@ -669,7 +712,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
         ),
       );
     } on Object catch (e) {
-      _appendLog('Refresh failed: $e');
+      if (_current(client)) _appendLog('Refresh failed: $e');
     }
   }
 
@@ -780,18 +823,22 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// error without leaving the connected screen.
   Future<void> activateAndOpen(PairingSessionNode node) async {
     final client = _client;
-    if (client == null) return;
-    final live = node.catalogId;
-    if (node.live && live != null && live.isNotEmpty) {
-      await openSession(live);
+    if (client == null || state.reconnecting || state.activatingKey != null) {
       return;
     }
+    final live = node.catalogId;
+    final ticket = _openTicket;
     emit(state.copyWith(activatingKey: node.nodeKey, clearError: true));
     try {
+      if (node.live && live != null && live.isNotEmpty) {
+        await openSession(live);
+        return;
+      }
       final result = await client.activateSession(
         workspaceId: node.workspaceId,
         paneId: node.paneId,
       );
+      if (!_current(client) || ticket != _openTicket) return;
       emit(
         state.copyWith(
           clearActivatingKey: true,
@@ -800,6 +847,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
       );
       await openSession(result.catalogId);
     } on Object catch (e) {
+      if (!_current(client) || state.reconnecting) return;
       _appendLog('Activate failed: $e');
       emit(
         state.copyWith(
@@ -807,6 +855,10 @@ class PairingClientCubit extends Cubit<PairingClientState> {
           notice: PairingNotice.activateFailed,
         ),
       );
+    } finally {
+      if (_current(client) && state.activatingKey == node.nodeKey) {
+        emit(state.copyWith(clearActivatingKey: true));
+      }
     }
   }
 
@@ -815,11 +867,26 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     if (state.notice != null) emit(state.copyWith(clearNotice: true));
   }
 
-  /// Opens a live mirror of [catalogId].
+  int _openTicket = 0;
+
+  /// Subscribe before dropping the old pane, so a failed switch is reversible.
   Future<void> openSession(String catalogId) async {
     final client = _client;
-    if (client == null) return;
-    _activeSubscription = await client.subscribe(catalogId);
+    if (client == null ||
+        state.reconnecting ||
+        (_activeSubscription != null && state.activeCatalogId == catalogId)) {
+      return;
+    }
+    final ticket = ++_openTicket;
+    final next = await client.subscribe(catalogId);
+    if (isClosed || ticket != _openTicket || client != _client) {
+      client.unsubscribe(next.sub);
+      return;
+    }
+    final previous = _activeSubscription;
+    _activeSubscription = next;
+    _recentCatalogId = catalogId;
+    if (previous != null) client.unsubscribe(previous.sub);
     emit(
       state.copyWith(
         phase: PairingClientPhase.mirroring,
@@ -831,11 +898,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   /// Opens the mirror named by a tapped host notification.
   ///
-  /// Not routed through [openSession] alone: that one overwrites
-  /// [_activeSubscription] without releasing the old mirror and lets the host's
-  /// `no such session` bubble out. The list-tap path cannot reach either (the
-  /// list only renders while connected and only offers live panes); a stale
-  /// notification can reach both.
+  /// Notifications can outlive their pane. Refresh the catalog before opening
+  /// an unfamiliar id and tolerate a pane closing during the subscription.
   Future<void> openMirrorFromNotification(String catalogId) async {
     if (_client == null) return;
     if (state.phase != PairingClientPhase.connected &&
@@ -861,6 +925,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   );
 
   void leaveMirror() {
+    _resumeCatalogId = null;
+    _openTicket++;
     final sub = _activeSubscription;
     if (sub != null) _client?.unsubscribe(sub.sub);
     _activeSubscription = null;
@@ -895,6 +961,44 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// Mode and rows of the pane being mirrored. Null when nothing is mirrored, the
   /// host predates `chat.read`, or the call could not complete — the caller keeps
   /// its current view and the next poll tries again.
+  Future<Map<String, Object?>> workbench(
+    String catalogId,
+    String action, [
+    Map<String, Object?> args = const {},
+  ]) async {
+    final sub = _activeSubscription;
+    final client = _client;
+    if (sub == null || client == null || state.activeCatalogId != catalogId) {
+      throw StateError('No active mirror');
+    }
+    final result = await client.workbench(sub.sub, action, args);
+    if (isClosed || _client != client || !identical(sub, _activeSubscription)) {
+      throw StateError('Stale mirror');
+    }
+    return result;
+  }
+
+  Future<bool> launchPane(String workspaceId, String launch) async {
+    final client = _client;
+    if (client == null || state.reconnecting || state.activatingKey != null) {
+      return false;
+    }
+    final ticket = _openTicket;
+    emit(state.copyWith(activatingKey: 'launch:$workspaceId'));
+    try {
+      final pane = await client.launchPane(workspaceId, launch);
+      if (isClosed || client != _client || ticket != _openTicket) return false;
+      await openSession(pane);
+      return state.activeCatalogId == pane;
+    } on Object {
+      return false;
+    } finally {
+      if (!isClosed && client == _client) {
+        emit(state.copyWith(clearActivatingKey: true));
+      }
+    }
+  }
+
   Future<bool> chatAction(
     String action,
     String value,
@@ -914,11 +1018,13 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   Future<PairingChatView?> chatView() async {
     final client = _client;
     final catalogId = state.activeCatalogId;
-    if (_chatUnsupported) return null;
+    if (_chatUnsupported || state.reconnecting) return null;
     if (client == null || catalogId == null || catalogId.isEmpty) return null;
     try {
-      return await client.chatView(catalogId);
+      final view = await client.chatView(catalogId);
+      return _current(client) && !state.reconnecting ? view : null;
     } on Object catch (e) {
+      if (!_current(client) || state.reconnecting) return null;
       // Only an *answer* that the method is unknown means this host will never
       // serve chat. A timeout or a socket that died mid-reconnect looks the
       // same from here, and latching on those would leave the pane stuck on a
@@ -998,11 +1104,12 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   /// pending retry — this is the only thing that does.
   Future<void> cancel() async {
     _stopReconnecting();
-    await _disposeClient();
+    _disposeClientSync();
     _activeSubscription = null;
     emit(
       state.copyWith(
         phase: PairingClientPhase.idle,
+        clearActivatingKey: true,
         clearPendingOffer: true,
         clearActiveCatalogId: true,
         clearError: true,
@@ -1013,6 +1120,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   PairingClient _spawnClient() {
     _disposeClientSync();
+    _chatUnsupported = false;
+    _chatFailureLogged = false;
     final client = _clientFactory();
     _client = client;
     _logSub = client.log.listen(_appendLog);
@@ -1040,7 +1149,16 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   }
 
   void _appendLog(String message) {
-    emit(state.copyWith(logs: [...state.logs, message]));
+    if (isClosed) return;
+    final logs = state.logs;
+    emit(
+      state.copyWith(
+        logs: [
+          ...logs.skip(logs.length >= 100 ? logs.length - 99 : 0),
+          message,
+        ],
+      ),
+    );
   }
 
   Future<void> _persistDesktop(PairedDesktop desktop) async {
@@ -1049,7 +1167,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
         .toList();
     final updated = [...others, desktop];
     await _settings.savePairedDesktops(updated);
-    emit(state.copyWith(pairedDesktops: updated));
+    if (!isClosed) emit(state.copyWith(pairedDesktops: updated));
   }
 
   Future<void> removeDesktop(String id) async {

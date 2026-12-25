@@ -44,6 +44,7 @@ class PairingConnection {
     PairingGitDiffProvider? gitDiff,
     PairingChatTranscriptProvider? chatTranscript,
     PairingChatAction? chatAction,
+    PairingWorkbenchCall? workbench,
     PairingPaneModeProvider? paneMode,
     PairingPaneDefaultsReader? paneDefaults,
     PairingPaneDefaultsApplier? applyPaneDefaults,
@@ -69,6 +70,7 @@ class PairingConnection {
        _gitDiff = gitDiff,
        _chatTranscript = chatTranscript,
        _chatAction = chatAction,
+       _workbench = workbench,
        _paneMode = paneMode,
        _paneDefaults = paneDefaults,
        _applyPaneDefaults = applyPaneDefaults,
@@ -95,6 +97,7 @@ class PairingConnection {
   final PairingGitDiffProvider? _gitDiff;
   final PairingChatTranscriptProvider? _chatTranscript;
   final PairingChatAction? _chatAction;
+  final PairingWorkbenchCall? _workbench;
   final PairingPaneModeProvider? _paneMode;
   final PairingPaneDefaultsReader? _paneDefaults;
   final PairingPaneDefaultsApplier? _applyPaneDefaults;
@@ -233,6 +236,7 @@ class PairingConnection {
       gitDiff: _gitDiff,
       chatTranscript: _chatTranscript,
       chatAction: _chatAction,
+      workbench: _workbench,
       paneMode: _paneMode,
       paneDefaults: _paneDefaults,
       applyPaneDefaults: _applyPaneDefaults,

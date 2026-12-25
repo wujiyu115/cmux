@@ -3311,6 +3311,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairingConnectionLost => '连接已断开，正在重连…';
 
   @override
+  String get mobileReconnecting => '正在重连…';
+
+  @override
+  String get mobileRetryNow => '立即重试';
+
+  @override
+  String mobileLivePanes(int count) {
+    return '$count 个在线窗格';
+  }
+
+  @override
+  String get mobilePaneActions => '窗格操作';
+
+  @override
+  String get mobileSwitchPane => '切换窗格';
+
+  @override
+  String get mobileResumePane => '继续上次的窗格';
+
+  @override
+  String get mobileOfflineReadOnly => '连接中断，当前只读';
+
+  @override
   String get pairingReconnected => '已重新连接到桌面。';
 
   @override
@@ -3454,6 +3477,92 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pairingNewTerminalHere => '新建终端';
+
+  @override
+  String get mobileWorkbench => '工作台';
+
+  @override
+  String get mobileSessions => '窗格';
+
+  @override
+  String get mobileAgents => '智能体';
+
+  @override
+  String get mobileFiles => '文件';
+
+  @override
+  String get mobileGit => 'Git';
+
+  @override
+  String get mobileHistory => '历史';
+
+  @override
+  String get mobileNewChat => '新建聊天';
+
+  @override
+  String get mobileLaunchHint => '在电脑上用所选 CLI 新建窗格，保留桌面默认设置。';
+
+  @override
+  String get mobileRename => '重命名窗格';
+
+  @override
+  String get mobileToChat => '查看聊天';
+
+  @override
+  String get mobileToTerminal => '查看终端';
+
+  @override
+  String get mobileReload => '刷新';
+
+  @override
+  String get mobileWorkbenchFailed => '桌面操作不可用，请刷新窗格或更新电脑上的 TeamPilot。';
+
+  @override
+  String get mobileFileFailed =>
+      '无法打开此项。仅可预览当前目录内有权限访问、大小不超过 128 KiB 的 UTF-8 文本文件。';
+
+  @override
+  String get mobileLimited => '列表仅显示部分项目，请在桌面缩小范围后查看。';
+
+  @override
+  String get mobileNoFiles => '暂无可显示的文件';
+
+  @override
+  String get mobileFindFile => '筛选当前目录';
+
+  @override
+  String get mobileEditFile => '编辑文件';
+
+  @override
+  String get mobileDiscardEdit => '放弃尚未保存的修改？';
+
+  @override
+  String get mobileSaveError => '保存失败，电脑上的文件可能已变化。请先复制修改内容，再重新打开文件。';
+
+  @override
+  String get mobileParent => '上一级目录';
+
+  @override
+  String mobileTasksSent(Object sent, Object total) {
+    return '已启动 $sent / $total 个任务';
+  }
+
+  @override
+  String mobileGitConfirm(Object action) {
+    return '在电脑上对这个文件执行「$action」？';
+  }
+
+  @override
+  String get mobileHistorySearch => '搜索当前目录的近期消息';
+
+  @override
+  String get mobileTaskHistory => '最近执行记录';
+
+  @override
+  String get mobileJobRemove => '从电脑移除这个定时任务？';
+
+  @override
+  String get mobileRefreshNeeded => '当前窗格已失效。';
 
   @override
   String get pairingCreate => '创建';

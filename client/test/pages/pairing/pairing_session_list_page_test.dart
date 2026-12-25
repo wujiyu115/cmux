@@ -12,6 +12,10 @@ class _TestCubit extends PairingClientCubit {
   _TestCubit() : super(settings: InMemoryPairingSettingsRepository());
   void set(PairingClientState s) => emit(s);
 
+  int retries = 0;
+  @override
+  void retryNow() => retries++;
+
   final List<PairingSessionNode> activated = [];
   @override
   Future<void> activateAndOpen(PairingSessionNode node) async {
@@ -71,6 +75,15 @@ void main() {
   Future<void> pump(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        // Production sets a compact desktop maximum, which mobile touch
+        // targets must override together with their minimum height.
+        theme: ThemeData(
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              maximumSize: const Size(double.infinity, 26),
+            ),
+          ),
+        ),
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -195,9 +208,45 @@ void main() {
     );
     await pump(tester);
 
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.textContaining('Connected'), findsOneWidget);
+    expect(find.text('ws://192.168.1.9:47821/pair/ws'), findsNothing);
+    await tester.tap(find.byKey(AppKeys.pairingWorkspaceMoreButton));
+    await tester.pumpAndSettle();
     expect(find.text('ws://192.168.1.9:47821/pair/ws'), findsOneWidget);
   });
+
+  testWidgets(
+    'brief handoffs stay quiet and extended drops offer one-tap retry',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 520);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      const state = PairingClientState(
+        phase: PairingClientPhase.connected,
+        activeHostName: 'Laptop',
+        workspaces: [_wsA],
+      );
+      cubit.set(state.copyWith(reconnecting: true));
+      await pump(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Retry now'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Retry now'));
+      expect(cubit.retries, 1);
+      cubit.set(state);
+      await tester.pumpAndSettle();
+      expect(find.text('Retry now'), findsNothing);
+      await tester.enterText(
+        find.byKey(AppKeys.pairingWorkspaceSearchField),
+        'bui',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('build'), findsOneWidget);
+      expect(find.text('zsh'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('tapping a node calls activateAndOpen', (tester) async {
     cubit.set(

@@ -31,6 +31,7 @@ class VoiceInputState {
     required this.status,
     required this.credentials,
     required this.systemAvailable,
+    this.deferSystemProbe = false,
   });
 
   final SttProviderType provider;
@@ -43,14 +44,15 @@ class VoiceInputState {
   /// The cloud credentials, so [configured] derives without a reload.
   final VoiceCredentials credentials;
 
-  /// Whether the on-device recognizer initialized. Probed once in [load].
+  /// Whether the on-device recognizer initialized.
   final bool systemAvailable;
+  final bool deferSystemProbe;
 
   /// Whether the chosen backend has everything it needs to run right now.
   ///
   /// Derived, never stored, so it cannot drift from its source data.
   bool get configured => provider == SttProviderType.system
-      ? systemAvailable
+      ? systemAvailable || deferSystemProbe
       : credentials.hasFor(provider);
 
   /// Whether any backend could run at all. The mic button always shows (see
@@ -65,12 +67,14 @@ class VoiceInputState {
     VoiceInputStatus? status,
     VoiceCredentials? credentials,
     bool? systemAvailable,
+    bool? deferSystemProbe,
   }) => VoiceInputState(
     provider: provider ?? this.provider,
     localeId: localeId ?? this.localeId,
     status: status ?? this.status,
     credentials: credentials ?? this.credentials,
     systemAvailable: systemAvailable ?? this.systemAvailable,
+    deferSystemProbe: deferSystemProbe ?? this.deferSystemProbe,
   );
 }
 
@@ -88,24 +92,24 @@ class VoiceInputCubit extends Cubit<VoiceInputState> {
   VoiceInputCubit({
     required VoiceInputRepository repository,
     required SttProvider Function(SttProviderType type, VoiceCredentials creds)
-        providerFactory,
+    providerFactory,
     Duration maxDuration = const Duration(seconds: 60),
-  })  : _repository = repository,
-        _providerFactory = providerFactory,
-        _maxDuration = maxDuration,
-        super(
-          const VoiceInputState(
-            provider: SttProviderType.system,
-            localeId: '',
-            status: VoiceInputStatus.idle,
-            credentials: VoiceCredentials.empty,
-            systemAvailable: false,
-          ),
-        );
+  }) : _repository = repository,
+       _providerFactory = providerFactory,
+       _maxDuration = maxDuration,
+       super(
+         const VoiceInputState(
+           provider: SttProviderType.system,
+           localeId: '',
+           status: VoiceInputStatus.idle,
+           credentials: VoiceCredentials.empty,
+           systemAvailable: false,
+         ),
+       );
 
   final VoiceInputRepository _repository;
   final SttProvider Function(SttProviderType type, VoiceCredentials creds)
-      _providerFactory;
+  _providerFactory;
 
   /// A microphone left open is metered cloud spend and an open privacy hole,
   /// and nothing dictated into a terminal runs a minute. A constructor
@@ -135,19 +139,24 @@ class VoiceInputCubit extends Cubit<VoiceInputState> {
   /// fallback so a stale interim is never re-inserted after a final.
   bool _insertedFinal = false;
 
-  /// Loads persisted settings and probes on-device availability.
-  Future<void> load() async {
+  /// On mobile, initializing the recognizer can trigger a system permission
+  /// dialog. The mirror defers it until the first explicit dictation request.
+  Future<void> load({bool deferSystemProbe = false}) async {
     final prefs = await _repository.loadPrefs();
     if (isClosed) return;
     final credentials = await _repository.loadCredentials();
     if (isClosed) return;
 
-    // Probe the system recognizer with a throwaway provider, then dispose it so
-    // nothing lingers holding the mic.
-    final probe = _providerFactory(SttProviderType.system, credentials);
-    final systemAvailable = await probe.isAvailable();
-    probe.dispose();
-    if (isClosed) return;
+    var systemAvailable = false;
+    if (!deferSystemProbe) {
+      final probe = _providerFactory(SttProviderType.system, credentials);
+      try {
+        systemAvailable = await probe.isAvailable();
+      } finally {
+        probe.dispose();
+      }
+      if (isClosed) return;
+    }
 
     emit(
       state.copyWith(
@@ -156,6 +165,7 @@ class VoiceInputCubit extends Cubit<VoiceInputState> {
         status: VoiceInputStatus.idle,
         credentials: credentials,
         systemAvailable: systemAvailable,
+        deferSystemProbe: deferSystemProbe,
       ),
     );
   }
@@ -177,11 +187,13 @@ class VoiceInputCubit extends Cubit<VoiceInputState> {
     _insertedFinal = false;
 
     final localeId = state.localeId.isEmpty ? null : state.localeId;
-    _subscription = provider.start(localeId: localeId).listen(
-      _onResult,
-      onError: _finishWithFailure,
-      onDone: _finishNaturally,
-    );
+    _subscription = provider
+        .start(localeId: localeId)
+        .listen(
+          _onResult,
+          onError: _finishWithFailure,
+          onDone: _finishNaturally,
+        );
 
     // `ready` resolves false rather than throwing, so this never needs a catch;
     // real errors arrive on the stream instead.
@@ -203,7 +215,9 @@ class VoiceInputCubit extends Cubit<VoiceInputState> {
     if (!identical(_provider, provider)) return;
     emit(state.copyWith(status: VoiceInputStatus.listening));
     _capTimer = Timer(_maxDuration, () {
-      AppLogger.instance.i('Voice input hit the ${_maxDuration.inSeconds}s cap');
+      AppLogger.instance.i(
+        'Voice input hit the ${_maxDuration.inSeconds}s cap',
+      );
       unawaited(stopListening());
     });
   }

@@ -13,6 +13,7 @@ import '../../services/pairing/upload_source.dart';
 import '../../cubits/layout_cubit.dart';
 import '../../cubits/mobile_toolbar_cubit.dart';
 import '../../cubits/pairing_client_cubit.dart';
+import '../../l10n/l10n_extensions.dart';
 import '../../services/chat/chat_transcript_row.dart';
 import '../home_workspace/workspace/chat/chat_transcript_pane.dart';
 import '../../cubits/voice_input_cubit.dart';
@@ -27,6 +28,8 @@ import '../../utils/shell_quote.dart';
 import '../../utils/ui/app_keys.dart';
 import 'mobile_toolbar/mobile_bottom_slot.dart';
 import 'mirror_actions_sheet.dart';
+import 'mobile_workbench.dart';
+import 'pairing_reconnect_strip.dart';
 import 'mirror_changes_sheet.dart';
 import 'mirror_selection_bar.dart';
 import 'mirror_terminal_stack.dart';
@@ -39,7 +42,8 @@ import 'pairing_nav_bar.dart';
 /// frames and viewport changes (rotation / soft keyboard) send resize frames.
 /// Mirror-only: this phone never spawns a local PTY.
 class PairingMirrorPage extends StatefulWidget {
-  const PairingMirrorPage({super.key});
+  const PairingMirrorPage({super.key, this.generation = 0});
+  final int generation;
 
   @override
   State<PairingMirrorPage> createState() => _PairingMirrorPageState();
@@ -47,13 +51,13 @@ class PairingMirrorPage extends StatefulWidget {
 
 class _PairingMirrorPageState extends State<PairingMirrorPage>
     with WidgetsBindingObserver {
-  late final TerminalEngine _engine;
-  late final TerminalController _controller;
+  late TerminalEngine _engine;
+  late TerminalController _controller;
   late final MobileToolbarCubit _toolbar;
 
   /// Reaches [TerminalViewState.beginPtyHold] — the only way to bracket the
   /// soft-keyboard animation from out here.
-  final _terminalViewKey = GlobalKey<TerminalViewState>();
+  var _terminalViewKey = GlobalKey<TerminalViewState>();
 
   /// Last theme handed to the engine, so a rebuild that changed nothing about the
   /// colours does not re-enter the Rust side.
@@ -71,6 +75,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   /// Polled: the desktop can flip the pane at any moment, and one call answers
   /// both "which mode" and "what is in it".
   bool _chatActions = false;
+  bool _workbench = false;
   bool _readingChat = false;
   final _chatMode = ValueNotifier<bool>(false);
   final _chatRows = ValueNotifier<ChatTranscriptSnapshot>(
@@ -168,6 +173,34 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     unawaited(_refreshChatView());
   }
 
+  @override
+  void didUpdateWidget(PairingMirrorPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.generation == oldWidget.generation) return;
+    final cubit = context.read<PairingClientCubit>();
+    final previousEngine = _engine;
+    final previousController = _controller;
+    unawaited(_hostOutput?.cancel());
+    unawaited(_localInput?.cancel());
+    // The new snapshot replays raw terminal bytes and needs a clean engine.
+    // Keep chat, drafts and toolbar owned by this page across the handoff.
+    _terminalViewKey = GlobalKey<TerminalViewState>();
+    _engine = TerminalEngine(
+      config: terminalConfigFromTheme(_resolveTerminalTheme()),
+    );
+    _controller = TerminalController();
+    _hostOutput = cubit.activeSubscription?.output.listen(_engine.feed);
+    _localInput = _engine.output.listen(
+      (bytes) => cubit.sendInput(_toolbar.consumeModifiers(bytes)),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      previousController.dispose();
+      previousEngine.dispose();
+    });
+    unawaited(_refreshChatView());
+    unawaited(_refreshChangeCount());
+  }
+
   Future<void> _refreshChatView() async {
     if (_readingChat) return;
     _readingChat = true;
@@ -178,8 +211,11 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
       if (!mounted || view == null || client.state.activeCatalogId != id) {
         return;
       }
-      if (_chatActions != view.actions) {
-        setState(() => _chatActions = view.actions);
+      if (_chatActions != view.actions || _workbench != view.workbench) {
+        setState(() {
+          _chatActions = view.actions;
+          _workbench = view.workbench;
+        });
       }
       _chatMode.value = view.isChat;
       _chatRows.value =
@@ -374,6 +410,9 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     // The same theme the desktop pane passes, so the mirror renders the app's
     // terminal colours instead of the engine's built-in defaults.
     final terminalTheme = _resolveTerminalTheme();
+    final offline = context.select<PairingClientCubit, bool>(
+      (c) => c.state.reconnecting,
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -401,6 +440,34 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      IconButton(
+                        tooltip: context.l10n.mobileWorkbench,
+                        icon: const Icon(
+                          Icons.dashboard_customize_outlined,
+                          size: 22,
+                        ),
+                        onPressed: offline
+                            ? null
+                            : () async {
+                                final id = cubit.state.activeCatalogId;
+                                if (id == null) return;
+                                FocusScope.of(context).unfocus();
+                                await Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) => MobileWorkbench(
+                                      cubit: cubit,
+                                      catalogId: id,
+                                      chat: _chatMode.value,
+                                      supported: _workbench,
+                                    ),
+                                  ),
+                                );
+                                if (mounted) {
+                                  unawaited(_refreshChatView());
+                                  unawaited(_refreshChangeCount());
+                                }
+                              },
+                      ),
                       ValueListenableBuilder<int?>(
                         valueListenable: _changeCount,
                         builder: (context, count, _) => MirrorChangesAction(
@@ -412,6 +479,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                   ),
                 ),
               ),
+              PairingReconnectStrip(cubit: cubit),
               Expanded(
                 // The desktop decides whether this pane is a terminal or a
                 // conversation; the phone follows. Both drive the same PTY, so
@@ -422,7 +490,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                     if (isChat) {
                       return ChatTranscriptPane(
                         transcript: _chatRows,
-                        canSend: true,
+                        canSend: !offline,
                         // The host built this pane as a conversation, so its
                         // agent is running even while the store still has no
                         // file for it (`pi` writes one at the first prompt).
@@ -436,7 +504,9 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                         foreground: Color(
                           0xFF000000 | terminalTheme.foreground,
                         ),
-                        onAction: _chatActions ? cubit.chatAction : null,
+                        onAction: _chatActions && !offline
+                            ? cubit.chatAction
+                            : null,
                         onSend: (text) =>
                             cubit.sendInput(utf8.encode('$text\r')),
                       );
@@ -494,8 +564,9 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
               // keys and media shortcuts only make sense over the grid.
               ValueListenableBuilder<bool>(
                 valueListenable: _chatMode,
-                builder: (context, isChat, child) =>
-                    isChat ? const SizedBox.shrink() : child!,
+                builder: (context, isChat, child) => isChat
+                    ? const SizedBox.shrink()
+                    : AbsorbPointer(absorbing: offline, child: child!),
                 child: MultiBlocProvider(
                   providers: [
                     BlocProvider.value(value: _toolbar),

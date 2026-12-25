@@ -57,14 +57,17 @@ class PairingChatView {
     required this.isChat,
     this.transcript,
     this.actions = false,
+    this.workbench = false,
   });
 
   const PairingChatView.terminal()
     : isChat = false,
       transcript = null,
-      actions = false;
+      actions = false,
+      workbench = false;
 
   final bool actions;
+  final bool workbench;
   final bool isChat;
   final ChatTranscriptSnapshot? transcript;
 }
@@ -115,6 +118,7 @@ class PairingSessionNode {
     required this.title,
     required this.subtitle,
     required this.live,
+    this.mode = PaneMode.terminal,
     this.paneId,
     this.catalogId,
     this.cols = 0,
@@ -125,6 +129,8 @@ class PairingSessionNode {
   final String title;
   final String subtitle;
   final bool live;
+  final PaneMode mode;
+  bool get isChat => mode == PaneMode.chat;
   final String? paneId;
   final String? catalogId;
   final int cols;
@@ -307,7 +313,8 @@ class PairingClient {
   /// connection dead. A healthy LAN round trip is milliseconds; the cost of a
   /// false negative is tearing down a live connection and remounting the
   /// mirror, so the budget stays generous over snappy.
-  static const pingTimeout = Duration(seconds: 3);
+  static const pingTimeout = Duration(milliseconds: 1200);
+  static const dialStagger = Duration(milliseconds: 180);
 
   final _log = StreamController<String>.broadcast();
   Stream<String> get log => _log.stream;
@@ -328,6 +335,7 @@ class PairingClient {
   var _nextId = 1;
   final _pending = <int, Completer<Map<String, Object?>>>{};
   final _subs = <int, StreamController<Uint8List>>{};
+  final _subscribing = <int, StreamController<Uint8List>>{};
 
   Completer<void>? _handshake; // completes when hello.ack processed
   Completer<PairingAuthResult>? _auth;
@@ -341,7 +349,7 @@ class PairingClient {
     if (!_stages.isClosed) _stages.add(PairingStageEvent(stage, status));
   }
 
-  /// Tries each URL in turn until one connects and authenticates. [token] is the
+  /// Stagger socket attempts but authenticate only one at a time. [token] is the
   /// one-time pairing code (first pairing) or a stored device token (reconnect,
   /// with [deviceId] set). Throws if every URL fails or auth is rejected.
   Future<PairingAuthResult> connect({
@@ -352,48 +360,91 @@ class PairingClient {
     String deviceName = 'Mobile device',
   }) async {
     Object? lastError;
-    for (final url in wsUrls) {
-      try {
-        // Re-armed per URL: a failed candidate is retried on the next one, so
-        // the rail shows "still dialing" rather than a premature failure.
+    for (final fallback in [false, true]) {
+      if (_closing) break;
+      final remaining = (fallback ? await _ladderCandidates(wsUrls) : wsUrls)
+          .toSet();
+      while (remaining.isNotEmpty && !_closing) {
         _stage(PairingStage.connect, PairingStageStatus.active);
-        _emit('Connecting to $url…');
-        return await _connectOne(
-          url: url,
-          token: token,
-          hostPublicKeyB64: hostPublicKeyB64,
-          deviceId: deviceId,
-          deviceName: deviceName,
-        );
-      } on Object catch (e) {
-        lastError = e;
-        _emit('Failed on $url: $e', error: true);
-        await _teardown();
-      }
-    }
-
-    // Every saved URL is dead. Before declaring failure, re-probe the agreed
-    // ladder on the same hosts: the desktop may have had to move ports (a second
-    // instance held one, or it sits in a Windows excluded range), and a stored
-    // URL pins the port it happened to bind at pairing time.
-    for (final url in await _ladderCandidates(wsUrls)) {
-      try {
-        _stage(PairingStage.connect, PairingStageStatus.active);
-        _emit('Retrying moved port: $url…');
-        return await _connectOne(
-          url: url,
-          token: token,
-          hostPublicKeyB64: hostPublicKeyB64,
-          deviceId: deviceId,
-          deviceName: deviceName,
-        );
-      } on Object catch (e) {
-        lastError = e;
-        _emit('Failed on $url: $e', error: true);
-        await _teardown();
+        try {
+          final (url, socket) = await _firstSocket(remaining);
+          if (_closing) {
+            unawaited(_discard(socket));
+            break;
+          }
+          return await _connectOne(
+            transport: socket,
+            url: url,
+            token: token,
+            hostPublicKeyB64: hostPublicKeyB64,
+            deviceId: deviceId,
+            deviceName: deviceName,
+          );
+        } on Object catch (e) {
+          lastError = e;
+          _emit('Connection attempt failed: $e', error: true);
+          await _teardown();
+        }
       }
     }
     throw Exception('All pairing URLs failed: $lastError');
+  }
+
+  Future<void> _discard(WsTransport socket) async {
+    try {
+      await socket.close();
+    } on Object {
+      // A losing dial may already have been closed by the peer.
+    }
+  }
+
+  /// Give the remembered endpoint a head start. A refused connection frees
+  /// its slot immediately. Late sockets never receive a hello or a credential.
+  Future<(String, WsTransport)> _firstSocket(Set<String> remaining) {
+    final result = Completer<(String, WsTransport)>();
+    final queue = remaining.toList();
+    var next = 0, pending = 0;
+    Timer? stagger;
+    void start() {
+      stagger?.cancel();
+      if (result.isCompleted) return;
+      if (_closing) {
+        result.completeError(StateError('Closed'));
+        return;
+      }
+      if (next == queue.length || pending >= 3) return;
+      final url = queue[next++];
+      pending++;
+      _emit('Connecting to $url…');
+      if (next < queue.length && pending < 3) {
+        stagger = Timer(dialStagger, start);
+      }
+      Future.sync(() => _dial(Uri.parse(url))).then(
+        (socket) {
+          if (result.isCompleted || _closing) {
+            unawaited(_discard(socket));
+            if (!result.isCompleted) start();
+            return;
+          }
+          stagger?.cancel();
+          remaining.remove(url);
+          result.complete((url, socket));
+        },
+        onError: (Object error) {
+          if (result.isCompleted) return;
+          pending--;
+          remaining.remove(url);
+          if (next == queue.length && pending == 0) {
+            result.completeError(error);
+          } else {
+            start();
+          }
+        },
+      );
+    }
+
+    start();
+    return result.future;
   }
 
   /// Ladder ports on the hosts from [wsUrls] that answer a TCP probe, minus the
@@ -410,30 +461,33 @@ class PairingClient {
       if (!hosts.contains(host)) hosts.add(host);
     }
 
-    final candidates = <String>[];
-    for (final host in hosts) {
-      final ports = [
-        for (final port in kPairingPortLadder)
-          if (!tried.contains('$host:$port')) port,
-      ];
-      final live = await Future.wait(
-        ports.map((port) => _portProbe(host, port)),
-      );
-      for (var i = 0; i < ports.length; i++) {
-        if (live[i]) candidates.add('ws://$host:${ports[i]}/pair/ws');
-      }
-    }
-    return candidates;
+    final batches = await Future.wait(
+      hosts.map((host) async {
+        final candidates = <String>[];
+        final ports = [
+          for (final port in kPairingPortLadder)
+            if (!tried.contains('$host:$port')) port,
+        ];
+        final live = await Future.wait(
+          ports.map((port) => _portProbe(host, port)),
+        );
+        for (var i = 0; i < ports.length; i++) {
+          if (live[i]) candidates.add('ws://$host:${ports[i]}/pair/ws');
+        }
+        return candidates;
+      }),
+    );
+    return batches.expand((urls) => urls).toList();
   }
 
   Future<PairingAuthResult> _connectOne({
+    required WsTransport transport,
     required String url,
     required String token,
     required String hostPublicKeyB64,
     required String? deviceId,
     required String deviceName,
   }) async {
-    final transport = await _dial(Uri.parse(url));
     connectedUrl = url;
     _stage(PairingStage.connect, PairingStageStatus.done);
     _stage(PairingStage.secureChannel, PairingStageStatus.active);
@@ -504,7 +558,9 @@ class PairingClient {
   Stream<void> get disconnected => _disconnected.stream;
 
   void _signalDisconnected() {
-    if (!_authenticated || _closing) return;
+    if (_closing) return;
+    _failPending();
+    if (!_authenticated) return;
     // Once is enough: onError is commonly followed by onDone for the same death.
     _authenticated = false;
     if (!_disconnected.isClosed) _disconnected.add(null);
@@ -520,12 +576,7 @@ class PairingClient {
     return pending.timeout(
       dialTimeout,
       onTimeout: () {
-        unawaited(
-          pending.then(
-            (transport) => transport.close(),
-            onError: (Object _) {},
-          ),
-        );
+        unawaited(pending.then(_discard, onError: (Object _) {}));
         throw TimeoutException('No response from $url', dialTimeout);
       },
     );
@@ -534,7 +585,7 @@ class PairingClient {
   Future<Map<String, Object?>> _awaitHelloAck() async {
     final completer = _handshake!;
     _helloAck = null;
-    await completer.future.timeout(const Duration(seconds: 10));
+    await completer.future.timeout(const Duration(seconds: 3));
     return _helloAck!;
   }
 
@@ -551,21 +602,27 @@ class PairingClient {
         }
         return;
       }
-      final frame = PairingCodec.decode(_channel!.decrypt(bytes));
-      switch (frame) {
-        case JsonFrame(:final data):
-          _onJson(data);
-        case OutputFrame(:final sub, :final bytes):
-          _subs[sub]?.add(bytes);
-        case SnapshotFrame(:final sub, :final bytes):
-          _subs[sub]?.add(bytes);
-        case InputFrame():
-          break; // client never receives input frames
-        case UploadFrame():
-          break; // phone sends upload frames and never receives them
-      }
+      _receiveFrame(PairingCodec.decode(_channel!.decrypt(bytes)));
     } on Object catch (e) {
       _emit('frame error: $e', error: true);
+    }
+  }
+
+  @visibleForTesting
+  void debugReceiveFrame(PairingFrame frame) => _receiveFrame(frame);
+
+  void _receiveFrame(PairingFrame frame) {
+    switch (frame) {
+      case JsonFrame(:final data):
+        _onJson(data);
+      case OutputFrame(:final sub, :final bytes):
+        _subs[sub]?.add(bytes);
+      case SnapshotFrame(:final sub, :final bytes):
+        _subs[sub]?.add(bytes);
+      case InputFrame():
+        break; // client never receives input frames
+      case UploadFrame():
+        break; // phone sends upload frames and never receives them
     }
   }
 
@@ -623,7 +680,13 @@ class PairingClient {
       if (data.containsKey('error')) {
         pending.completeError(Exception(data['error'].toString()));
       } else {
-        pending.complete(_result(data));
+        final reply = _result(data);
+        final stream = _subscribing.remove(id);
+        final sub = reply['sub'];
+        // The host sends the snapshot immediately after this reply, sometimes
+        // in the very same socket read, before the awaiter has resumed.
+        if (stream != null && sub is int) _subs[sub] = stream;
+        pending.complete(reply);
       }
     }
   }
@@ -664,6 +727,8 @@ class PairingClient {
       await _rpc('ping', const {}, pingTimeout);
       return true;
     } on TimeoutException {
+      return false;
+    } on StateError {
       return false;
     } on Object {
       // The host answered with an error — the channel is alive.
@@ -758,6 +823,7 @@ class PairingClient {
       title: n['title'] as String? ?? '',
       subtitle: n['subtitle'] as String? ?? '',
       live: n['live'] == true,
+      mode: PaneMode.parse(n['mode']),
       paneId: n['paneId'] as String?,
       catalogId: n['catalogId'] as String?,
       cols: n['cols'] is int ? n['cols'] as int : 0,
@@ -857,6 +923,24 @@ class PairingClient {
     }, const Duration(seconds: 10));
   }
 
+  Future<Map<String, Object?>> workbench(
+    int sub,
+    String action,
+    Map<String, Object?> arguments,
+  ) => _rpc('workbench.call', {
+    ...arguments,
+    'sub': sub,
+    'action': action,
+  }, const Duration(seconds: 45));
+
+  Future<String> launchPane(String workspaceId, String launch) async {
+    final result = await _rpc('session.launch', {
+      'workspaceId': workspaceId,
+      'launch': launch,
+    }, const Duration(seconds: 45));
+    return result['catalogId'] as String;
+  }
+
   Future<PairingChatView> chatView(String catalogId) async {
     final result = await _rpc('chat.read', {
       'catalogId': catalogId,
@@ -864,6 +948,7 @@ class PairingClient {
     final raw = result['transcript'];
     return PairingChatView(
       actions: result['actions'] == true,
+      workbench: result['workbench'] == true,
       isChat: result['mode'] == 'chat',
       transcript: raw is Map
           ? _chatSnapshotFromJson(raw.cast<String, Object?>())
@@ -1001,11 +1086,17 @@ class PairingClient {
   }
 
   Future<PairingSubscription> subscribe(String catalogId) async {
-    final result = await _rpc('terminal.subscribe', {'catalogId': catalogId});
-    final sub = result['sub'] as int;
-    final controller = StreamController<Uint8List>.broadcast();
-    _subs[sub] = controller;
-    return PairingSubscription(sub, controller);
+    // A single consumer owns each mirror. Buffer the first frame until the
+    // page mounts or rebinds its engine, including when Flutter skips a frame.
+    final controller = StreamController<Uint8List>();
+    final id = _nextId;
+    _subscribing[id] = controller;
+    try {
+      final result = await _rpc('terminal.subscribe', {'catalogId': catalogId});
+      return PairingSubscription(result['sub'] as int, controller);
+    } finally {
+      _subscribing.remove(id);
+    }
   }
 
   void unsubscribe(int sub) {
@@ -1114,18 +1205,39 @@ class PairingClient {
   void _sendEncryptedJson(Map<String, Object?> data) =>
       _sendEncrypted(PairingCodec.encodeJson(data));
 
+  void _failPending() {
+    final error = StateError('Connection closed');
+    final handshake = _handshake;
+    final auth = _auth;
+    if (handshake != null && !handshake.isCompleted) {
+      handshake.completeError(error);
+    }
+    if (auth != null && !auth.isCompleted) auth.completeError(error);
+    for (final rpc in _pending.values) {
+      rpc.completeError(error);
+    }
+    _pending.clear();
+  }
+
   Future<void> _teardown() async {
-    await _inbound?.cancel();
+    final inbound = _inbound;
+    final transport = _transport;
     _inbound = null;
-    await _transport?.close();
     _transport = null;
     _channel = null;
+    _handshake = null;
+    _auth = null;
+    final cancelled = inbound?.cancel();
+    if (transport != null) unawaited(_discard(transport));
+    await cancelled;
   }
 
   Future<void> close() async {
     _closing = true;
+    _failPending();
     for (final controller in _subs.values) {
-      await controller.close();
+      // A subscription can be superseded before its first listener attaches.
+      unawaited(controller.close());
     }
     _subs.clear();
     await _teardown();

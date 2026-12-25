@@ -25,8 +25,11 @@ class WsTransport {
 
   final WebSocket _socket;
 
-  static Future<WsTransport> connect(Uri url) async =>
-      WsTransport(await WebSocket.connect(url.toString()));
+  static Future<WsTransport> connect(Uri url) async => WsTransport(
+    await WebSocket.connect(url.toString()),
+    // Detect silent Wi-Fi loss from the phone even when no pane is open.
+    pingInterval: const Duration(seconds: 6),
+  );
 
   Stream<Uint8List> get inbound => _socket
       .where((event) => event is List<int>)

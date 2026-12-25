@@ -63,6 +63,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('saved desktop stays visible and cancellable while dialing', (
+    tester,
+  ) async {
+    cubit.set(
+      const PairingClientState(
+        phase: PairingClientPhase.confirmConnecting,
+        pairedDesktops: [_desktop],
+        activeHostName: 'Studio Desktop',
+      ),
+    );
+    await pump(tester, onScan: () => fail('blocked while dialing'));
+    expect(find.byKey(AppKeys.pairedHostRow('d1')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(cubit.state.phase, PairingClientPhase.idle);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(AppKeys.pairedHostRow('d1')), findsOneWidget);
+  });
+
   testWidgets('the pair row and the floating add both open the scanner', (
     tester,
   ) async {
