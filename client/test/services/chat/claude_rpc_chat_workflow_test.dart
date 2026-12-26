@@ -17,6 +17,7 @@ void main() {
   late StreamController<List<int>> events;
   late List<Map<String, dynamic>> calls;
   late _Input input;
+  late DateTime now;
 
   ChatTranscriptSnapshot state() => chat.transcript.value;
   ChatWorkflowState? workflow() => state().controls?.workflow;
@@ -70,6 +71,7 @@ void main() {
     events = StreamController(sync: true);
     calls = [];
     input = _Input();
+    now = DateTime.utc(2026, 11, 9, 10);
     final child = _Child();
     when(() => child.stdout).thenAnswer((_) => events.stream);
     when(() => child.stderr).thenAnswer((_) => const Stream.empty());
@@ -87,6 +89,7 @@ void main() {
       target: RuntimeTarget.local(),
       directory: '/app',
       spawn: (_, _) async => child,
+      clock: () => now,
     );
     await chat.start();
     handshake();
@@ -426,5 +429,98 @@ void main() {
     expect(chat.failed, isTrue);
     expect(state().controls!.workflow, isNull);
     expect(state().controls!.failed, isTrue);
+  });
+
+  test('a failing tool_result is marked failed with its local duration', () {
+    ChatTranscriptRow tool() =>
+        state().rows.singleWhere((r) => r.kind == ChatTranscriptRowKind.tool);
+    Map<String, Object?> call() => {
+      'type': 'assistant',
+      'session_id': 's1',
+      'parent_tool_use_id': null,
+      'message': {
+        'role': 'assistant',
+        'content': [
+          {
+            'type': 'tool_use',
+            'id': 'toolu_1',
+            'name': 'Bash',
+            'input': {'command': 'false'},
+          },
+        ],
+      },
+    };
+    chat.act('send', 'run it');
+    emit(call());
+    expect(tool().running, isTrue);
+    expect(tool().durationMs, isNull);
+    now = now.add(const Duration(milliseconds: 1500));
+    emit({
+      'type': 'user',
+      'session_id': 's1',
+      'parent_tool_use_id': null,
+      'message': {
+        'role': 'user',
+        'content': [
+          {
+            'type': 'tool_result',
+            'tool_use_id': 'toolu_1',
+            'is_error': true,
+            'content': 'exit 1',
+          },
+        ],
+      },
+    });
+    expect(tool().failed, isTrue);
+    expect(tool().running, isFalse);
+    expect(tool().durationMs, 1500);
+    expect(tool().text, 'exit 1');
+    // The same call re-emitted while streaming cannot clear the failure.
+    emit(call());
+    expect(tool().failed, isTrue);
+    expect(tool().durationMs, 1500);
+  });
+
+  test('a subsecond tool run reports no duration at all', () {
+    chat.act('send', 'run it');
+    emit({
+      'type': 'assistant',
+      'session_id': 's1',
+      'parent_tool_use_id': null,
+      'message': {
+        'role': 'assistant',
+        'content': [
+          {
+            'type': 'tool_use',
+            'id': 'toolu_2',
+            'name': 'Read',
+            'input': {'file_path': 'a.txt'},
+          },
+        ],
+      },
+    });
+    now = now.add(const Duration(milliseconds: 400));
+    emit({
+      'type': 'user',
+      'session_id': 's1',
+      'parent_tool_use_id': null,
+      'message': {
+        'role': 'user',
+        'content': [
+          {
+            'type': 'tool_result',
+            'tool_use_id': 'toolu_2',
+            'is_error': false,
+            'content': 'fine',
+          },
+        ],
+      },
+    });
+    final row = state().rows.singleWhere(
+      (r) => r.kind == ChatTranscriptRowKind.tool,
+    );
+    expect(row.failed, isFalse);
+    expect(row.durationMs, isNull);
+    expect(row.toJson().containsKey('durationMs'), isFalse);
   });
 }

@@ -66,6 +66,61 @@ void main() {
     expect(back.workflow!.completed, 1);
   });
 
+  test('timestamps round trip and stay absent when unknown', () {
+    const workflow = ChatWorkflowState(
+      agents: [
+        ChatWorkflowAgent(
+          id: 'live',
+          phase: ChatWorkflowPhase.running,
+          startedAtMs: 1700000000000,
+        ),
+        ChatWorkflowAgent(
+          id: 'settled',
+          phase: ChatWorkflowPhase.completed,
+          startedAtMs: 1700000000000,
+          settledAtMs: 1700000004500,
+        ),
+      ],
+    );
+    final agents = workflow.toJson()['agents']! as List;
+    expect((agents.first as Map).containsKey('settledAtMs'), isFalse);
+    expect((agents.first as Map)['startedAtMs'], 1700000000000);
+    expect((agents.last as Map)['settledAtMs'], 1700000004500);
+
+    final back = ChatWorkflowState.fromJson(workflow.toJson())!;
+    expect(back, workflow);
+    expect(back.agents.first.startedAtMs, 1700000000000);
+    expect(back.agents.first.settledAtMs, isNull);
+    expect(back.agents.last.settledAtMs, 1700000004500);
+
+    // A payload from before these fields existed parses to null, not 0.
+    final legacy = ChatWorkflowState.fromJson({
+      'agents': [
+        {'id': 'legacy', 'phase': 'completed'},
+      ],
+    })!;
+    expect(legacy.agents.single.startedAtMs, isNull);
+    expect(legacy.agents.single.settledAtMs, isNull);
+    expect(
+      legacy.agents.single,
+      const ChatWorkflowAgent(id: 'legacy', phase: ChatWorkflowPhase.completed),
+    );
+
+    // The millis take part in equality and hashCode.
+    expect(
+      const ChatWorkflowAgent(id: 'a', startedAtMs: 1),
+      isNot(const ChatWorkflowAgent(id: 'a', startedAtMs: 2)),
+    );
+    expect(
+      const ChatWorkflowAgent(id: 'a', settledAtMs: 1),
+      isNot(const ChatWorkflowAgent(id: 'a', settledAtMs: 2)),
+    );
+    expect(
+      const ChatWorkflowAgent(id: 'a', startedAtMs: 1, settledAtMs: 2).hashCode,
+      const ChatWorkflowAgent(id: 'a', startedAtMs: 1, settledAtMs: 2).hashCode,
+    );
+  });
+
   test('controls without a workflow keep the payload unchanged', () {
     final json = const ChatControls(files: true).toJson();
     expect(json.containsKey('workflow'), isFalse);

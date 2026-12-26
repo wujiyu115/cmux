@@ -141,6 +141,7 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
           rows[rowIndex] = rows[rowIndex].copyWith(
             text: _clip(output, maxToolText),
             running: false,
+            failed: block['is_error'] == true,
           );
       }
       index++;
@@ -227,8 +228,17 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
       );
       final existing = rows.indexWhere((r) => r.id == row.id);
       if (existing >= 0) {
-        rows[existing] = row;
-        openTools[toolId] = existing;
+        // Streaming rewrites the same tool call: keep whatever state was
+        // already recorded, so a known failure never looks alive again.
+        final previous = rows[existing];
+        rows[existing] = row.copyWith(
+          text: previous.text,
+          detail: previous.detail,
+          running: previous.running,
+          failed: previous.failed,
+          durationMs: previous.durationMs,
+        );
+        if (previous.running) openTools[toolId] = existing;
       } else {
         openTools[toolId] = rows.length;
         rows.add(row);
@@ -310,7 +320,11 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
 
   List<ChatTranscriptRow> parseMessage(Map message, String id) {
     final rows = <ChatTranscriptRow>[];
-    _appendMessage({'id': id, 'message': message}, rows, {});
+    _appendMessage(
+      {'id': id, 'message': message, 'timestamp': message['timestamp']},
+      rows,
+      {},
+    );
     return rows;
   }
 
@@ -350,9 +364,10 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
     Map<String, int> openTools,
   ) {
     final message = line['message'];
-    if (message is! Map<String, Object?>) return;
+    if (message is! Map) return;
     final baseId = _asString(line['id']);
-    final at = _timestamp(line['timestamp']);
+    final at =
+        _timestamp(line['timestamp']) ?? _timestamp(message['timestamp']);
     final content = message['content'];
 
     switch (_asString(message['role'])) {
@@ -372,7 +387,7 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
         if (content is! List) return;
         var index = 0;
         for (final block in content) {
-          if (block is! Map<String, Object?>) continue;
+          if (block is! Map) continue;
           if (block['type'] != 'text') continue;
           final text = _asString(block['text']);
           if (text.trim().isEmpty) continue;
@@ -425,7 +440,7 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
         }
 
         for (final block in content) {
-          if (block is! Map<String, Object?>) continue;
+          if (block is! Map) continue;
           final type = _asString(block['type']);
           if (type == 'text' || type == 'thinking') {
             if (runKind != type) {
@@ -460,13 +475,18 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
         final rowIndex = openTools.remove(toolId);
         if (rowIndex == null) return;
         final output = _toolResultText(content);
+        final failed = message['isError'] == true;
         if (output.isEmpty) {
-          rows[rowIndex] = rows[rowIndex].copyWith(running: false);
+          rows[rowIndex] = rows[rowIndex].copyWith(
+            running: false,
+            failed: failed,
+          );
           return;
         }
         rows[rowIndex] = rows[rowIndex].copyWith(
           text: _clip(output, maxToolText),
           running: false,
+          failed: failed,
         );
     }
   }
@@ -477,7 +497,12 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
 // ---------------------------------------------------------------------------
 String _asString(Object? raw) => raw is String ? raw : '';
 
+/// pi stores epoch numbers (seconds or milliseconds), Claude an ISO string.
 DateTime? _timestamp(Object? raw) {
+  if (raw is num) {
+    final ms = raw.abs() < 100000000000 ? (raw * 1000).round() : raw.round();
+    return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
   if (raw is! String || raw.isEmpty) return null;
   return DateTime.tryParse(raw)?.toUtc();
 }
@@ -497,7 +522,7 @@ String _toolResultText(Object? raw) {
   if (raw is! List) return '';
   final parts = <String>[];
   for (final block in raw) {
-    if (block is Map<String, Object?> && block['type'] == 'text') {
+    if (block is Map && block['type'] == 'text') {
       parts.add(_asString(block['text']));
     }
   }

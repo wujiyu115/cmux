@@ -29,6 +29,8 @@ ChatTranscriptRow _row(
   String toolName = '',
   String detail = '',
   bool running = false,
+  bool failed = false,
+  int? durationMs,
 }) => ChatTranscriptRow(
   id: id,
   kind: kind,
@@ -36,6 +38,8 @@ ChatTranscriptRow _row(
   toolName: toolName,
   detail: detail,
   running: running,
+  failed: failed,
+  durationMs: durationMs,
 );
 
 Widget _rowHost(
@@ -301,6 +305,30 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.expand_less), findsOneWidget);
     expect(find.text('line one\nline two'), findsOneWidget);
+  });
+
+  testWidgets('failed tool row keeps the error marker and shows duration', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _rowHost(
+        _row(
+          ChatTranscriptRowKind.tool,
+          toolName: 'Bash',
+          detail: 'npm test',
+          failed: true,
+          durationMs: 65000,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.text('1m 5s'), findsOneWidget);
+    final rich = find.byWidgetPredicate(
+      (w) =>
+          w is Text && (w.textSpan?.toPlainText().contains('Failed') ?? false),
+    );
+    expect(rich, findsOneWidget);
   });
 
   testWidgets('running tool row shows a spinner instead of the chevron', (

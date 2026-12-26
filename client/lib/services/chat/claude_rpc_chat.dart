@@ -11,11 +11,26 @@ class ClaudeRpcChat extends StreamingAgentChat {
     required super.target,
     required super.directory,
     ChatSpawn? spawn,
-  }) : super('claude', spawn: spawn ?? NativeChatCommand.claude.spawn);
+    DateTime Function()? clock,
+  }) : _now = clock ?? DateTime.now,
+       super('claude', spawn: spawn ?? NativeChatCommand.claude.spawn);
   final _requests = <String, Map<String, Object?>>{};
   final _partials = <String>[];
   final _workflow = ChatWorkflowTracker();
+
+  /// Stream-json carries no timings, so a tool's duration is the local wall
+  /// clock between its `tool_use` and its `tool_result`.
+  final DateTime Function() _now;
+  final _toolStarted = <String, DateTime>{};
   int _block = 0;
+
+  int? _takeElapsed(String key) {
+    final started = _toolStarted.remove(key);
+    if (started == null) return null;
+    return ChatTranscriptRow.normalizeDurationMs(
+      _now().difference(started).inMilliseconds,
+    );
+  }
 
   @override
   ChatWorkflowState? get workflowState =>
@@ -35,6 +50,7 @@ class ClaudeRpcChat extends StreamingAgentChat {
   void onDisconnect() {
     _requests.clear();
     _partials.clear();
+    _toolStarted.clear();
     // A dead process can never finish its tasks; never carry them across a
     // reconnect.
     _workflow.clear();
@@ -151,12 +167,18 @@ class ClaudeRpcChat extends StreamingAgentChat {
           }
         case 'tool_use':
           final key = 'tool-${b['id']}';
+          _toolStarted.putIfAbsent(key, _now);
+          final previous = rows[key];
           rows[key] = ChatTranscriptRow(
             id: key,
             kind: ChatTranscriptRowKind.tool,
             toolName: b['name'] as String,
             detail: jsonEncode(b['input']),
             running: true,
+            // The same call can be re-emitted while the turn streams; a known
+            // failure or duration stays.
+            failed: previous?.failed ?? false,
+            durationMs: previous?.durationMs,
           );
           if (b['id'] case final String id) {
             _workflow.onDelegationToolUse(
@@ -187,6 +209,8 @@ class ClaudeRpcChat extends StreamingAgentChat {
           rows[key] = row.copyWith(
             text: text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
             running: false,
+            failed: b['is_error'] == true,
+            durationMs: _takeElapsed(key),
           );
       }
     }

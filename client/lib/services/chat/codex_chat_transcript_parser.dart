@@ -105,6 +105,12 @@ class CodexChatTranscriptParser implements ChatTranscriptParser {
           if (row == null) continue;
           rows[row] = rows[row].copyWith(
             running: false,
+            failed: _toolFailed(payload),
+            durationMs: ChatTranscriptRow.normalizeDurationMs(
+              payload['durationMs'] ??
+                  payload['duration_ms'] ??
+                  payload['elapsedMs'],
+            ),
             text: _clip(
               _content(payload['output']),
               ClaudeStyleChatTranscriptParser.maxToolText,
@@ -113,6 +119,17 @@ class CodexChatTranscriptParser implements ChatTranscriptParser {
       }
     }
     return rows;
+  }
+
+  /// Codex rollouts do not always carry a result status. Only an explicit
+  /// failure marker from the payload counts; anything else stays optimistic.
+  bool _toolFailed(Map<String, Object?> payload) {
+    if (payload['is_error'] == true || payload['failed'] == true) return true;
+    if (payload['status'] == 'failed' || payload['status'] == 'declined') {
+      return true;
+    }
+    final error = payload['error'];
+    return error != null && error != '' && error != false;
   }
 
   String _content(Object? value) {

@@ -4,6 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:teampilot/services/chat/chat_workflow.dart';
 import 'package:teampilot/services/chat/pi_tool_progress.dart';
 
+class _Clock {
+  _Clock(this.ms);
+  int ms;
+  DateTime now() => DateTime.fromMillisecondsSinceEpoch(ms);
+}
+
 List<ChatWorkflowAgent> _agents(PiToolProgress progress) =>
     progress.workflow?.agents ?? const [];
 
@@ -520,6 +526,153 @@ void main() {
     final agent = _one(progress);
     expect(agent.phase, ChatWorkflowPhase.running);
     expect(agent.usage, isNull);
+  });
+
+  test('a tool row stamps start while live and settle once', () {
+    final clock = _Clock(1000);
+    final progress = PiToolProgress(clock: clock.now);
+    progress.onRecord(_start('call_1', 'bash'));
+    var agent = _one(progress);
+    expect(agent.startedAtMs, 1000);
+    expect(agent.settledAtMs, isNull);
+
+    clock.ms = 2000;
+    expect(progress.onRecord(_update('call_1', 'bash')), isFalse);
+    agent = _one(progress);
+    expect(agent.phase, ChatWorkflowPhase.running);
+    expect(agent.startedAtMs, 1000);
+    expect(agent.settledAtMs, isNull);
+
+    clock.ms = 4000;
+    expect(progress.onRecord(_end('call_1', 'bash', durationMs: 3000)), isTrue);
+    agent = _one(progress);
+    expect(agent.startedAtMs, 1000);
+    expect(agent.settledAtMs, 4000);
+
+    // The toolResult message is the second channel for the same call: inert,
+    // and it must not move the settle time.
+    clock.ms = 9000;
+    expect(progress.onRecord(_resultMessage('call_1', 'bash')), isFalse);
+    agent = _one(progress);
+    expect(agent.settledAtMs, 4000);
+  });
+
+  test('parallel batch children are stamped individually', () {
+    final clock = _Clock(100);
+    final progress = PiToolProgress(clock: clock.now);
+    progress.onRecord(
+      _start(
+        'call_p',
+        'multi_tool_use.parallel',
+        args: {
+          'tool_uses': [
+            {
+              'recipient_name': 'bash',
+              'parameters': {'command': 'ls'},
+            },
+            {
+              'recipient_name': 'read',
+              'parameters': {'path': 'a'},
+            },
+          ],
+        },
+      ),
+    );
+    var agents = _agents(progress);
+    expect(agents.map((a) => a.startedAtMs), [100, 100]);
+    expect(agents.every((a) => a.settledAtMs == null), isTrue);
+
+    clock.ms = 250;
+    progress.onRecord(_end('call_p', 'multi_tool_use.parallel', isError: true));
+    agents = _agents(progress);
+    expect(agents.map((a) => a.phase), [
+      ChatWorkflowPhase.failed,
+      ChatWorkflowPhase.failed,
+    ]);
+    expect(agents.map((a) => a.startedAtMs), [100, 100]);
+    expect(agents.map((a) => a.settledAtMs), [250, 250]);
+  });
+
+  test('a results child stamps the moment its row was opened', () {
+    final clock = _Clock(10);
+    final progress = PiToolProgress(clock: clock.now);
+    progress.onRecord(
+      _start('call_s', 'subagent', args: {'prompt': 'audit the diff'}),
+    );
+    clock.ms = 60;
+    progress.onRecord(
+      _update(
+        'call_s',
+        'subagent',
+        details: {
+          'results': [
+            {'id': 'a1', 'description': 'review', 'status': 'running'},
+            {'id': 'a2', 'description': 'test', 'status': 'pending'},
+          ],
+        },
+      ),
+    );
+    var agents = _agents(progress);
+    expect(agents.map((a) => a.id), ['call_s#a1', 'call_s#a2']);
+    expect(agents.map((a) => a.startedAtMs), [60, 60]);
+    expect(agents.every((a) => a.settledAtMs == null), isTrue);
+
+    clock.ms = 90;
+    progress.onRecord(
+      _update(
+        'call_s',
+        'subagent',
+        details: {
+          'results': [
+            {'id': 'a1', 'description': 'review', 'status': 'completed'},
+            {'id': 'a2', 'description': 'test', 'status': 'pending'},
+          ],
+        },
+      ),
+    );
+    agents = _agents(progress);
+    expect(agents.first.phase, ChatWorkflowPhase.completed);
+    expect(agents.first.settledAtMs, 90);
+    expect(agents.last.phase, ChatWorkflowPhase.starting);
+    expect(agents.last.settledAtMs, isNull);
+  });
+
+  test('finish stamps only the rows still working', () {
+    final clock = _Clock(500);
+    final progress = PiToolProgress(clock: clock.now);
+    progress.onRecord(_start('call_done', 'bash'));
+    clock.ms = 600;
+    progress.onRecord(_end('call_done', 'bash'));
+    progress.onRecord(_start('call_live', 'read'));
+
+    clock.ms = 900;
+    progress.finish();
+    final agents = _agents(progress);
+    expect(agents.map((a) => a.id), ['call_done', 'call_live']);
+    expect(agents.map((a) => a.phase), [
+      ChatWorkflowPhase.completed,
+      ChatWorkflowPhase.stopped,
+    ]);
+    expect(agents.map((a) => a.startedAtMs), [500, 600]);
+    expect(agents.map((a) => a.settledAtMs), [600, 900]);
+
+    // A second finish at a later time cannot move a settle time.
+    clock.ms = 1500;
+    progress.finish();
+    expect(_agents(progress).map((a) => a.settledAtMs), [600, 900]);
+  });
+
+  test('timestamps survive serialization', () {
+    final clock = _Clock(70);
+    final progress = PiToolProgress(clock: clock.now);
+    progress.onRecord(_start('call_1', 'bash'));
+    clock.ms = 130;
+    progress.onRecord(_end('call_1', 'bash', durationMs: 60));
+    final state = progress.workflow!;
+    final restored = ChatWorkflowState.fromJson(state.toJson())!;
+    expect(restored, state);
+    expect(restored.agents.single.startedAtMs, 70);
+    expect(restored.agents.single.settledAtMs, 130);
   });
 
   test('unrelated and malformed frames are ignored', () {

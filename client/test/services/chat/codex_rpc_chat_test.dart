@@ -324,6 +324,45 @@ void main() {
       expect(state().rows.single.text.length, 4001);
     },
   );
+  test('a failed tool item is flagged, a clean one is left alone', () {
+    begin();
+    const command = {'type': 'commandExecution', 'command': 'false', 'id': 'x'};
+    notify('item/started', {'item': command});
+    expect(state().rows.single.failed, isFalse);
+    notify('item/completed', {
+      'item': {
+        ...command,
+        'aggregatedOutput': 'exit 1',
+        'exitCode': 1,
+        'status': 'failed',
+      },
+    });
+    expect(state().rows.single.failed, isTrue);
+    expect(state().rows.single.running, isFalse);
+    // No timing in the item metadata: no invented duration.
+    expect(state().rows.single.durationMs, isNull);
+
+    notify('item/completed', {
+      'item': {
+        'type': 'commandExecution',
+        'command': 'echo ok',
+        'id': 'y',
+        'aggregatedOutput': 'ok',
+        'exitCode': 0,
+        'status': 'completed',
+        'durationMs': 2200,
+      },
+    });
+    final ok = state().rows.last;
+    expect(ok.failed, isFalse);
+    expect(ok.durationMs, 2200);
+    // A later clean frame for the same item cannot clear the failure.
+    notify('item/completed', {
+      'item': {...command, 'id': 'x', 'status': 'completed', 'exitCode': 0},
+    });
+    final first = state().rows.firstWhere((r) => r.detail == 'false');
+    expect(first.failed, isTrue);
+  });
   test(
     'turn rejection leaves the next turn available, process exit blocks input',
     () async {

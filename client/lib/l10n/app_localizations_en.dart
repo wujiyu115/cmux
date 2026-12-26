@@ -4216,6 +4216,66 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String mobileChatMinutesSeconds(int minutes, int seconds) {
+    return '${minutes}m ${seconds}s';
+  }
+
+  @override
+  String mobileToolRunCommands(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ran $count commands',
+      one: 'Ran 1 command',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mobileToolRunTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ran $count tools',
+      one: 'Ran 1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mobileToolRunRunning(Object tool) {
+    return 'Running $tool';
+  }
+
+  @override
+  String get mobileToolRunRunningGeneric => 'Running tool';
+
+  @override
+  String mobileToolRunFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count failed',
+      one: '1 failed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mobileSubagentRanCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ran $count subagents',
+      one: 'Ran 1 subagent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mobileSubagentWorking => 'Subagent running';
+
+  @override
   String get mobileChatSessions => 'Switch session';
 
   @override

@@ -7,6 +7,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_transcript_row.dart';
 import 'chat_markdown.dart';
+import 'mobile_chat_duration.dart';
 
 /// One transcript row drawn for the phone/tablet chat surface.
 ///
@@ -216,14 +217,20 @@ class MobileChatRow extends StatelessWidget {
     );
   }
 
-  /// One-line muted wrench row: name plus preview, trailing chevron, detail on
-  /// expand.
+  /// One-line tool row: name plus target preview, optional duration/error, and
+  /// a detail body on expand. A running call keeps its spinner; a failed call
+  /// keeps the error tone even while collapsed.
   Widget _buildTool(BuildContext context) {
+    final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     final dim = foreground.withValues(alpha: 0.62);
+    final failed = row.failed;
+    final tone = failed ? scheme.error : dim;
     final name = row.toolName.trim();
     final preview = row.detail.trim();
     final hasBody = row.text.trim().isNotEmpty;
     final base = _metaStyle(context, dim);
+    final duration = row.durationMs;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -237,9 +244,9 @@ class MobileChatRow extends StatelessWidget {
               children: [
                 ExcludeSemantics(
                   child: Icon(
-                    Icons.build_outlined,
+                    failed ? Icons.error_outline : Icons.build_outlined,
                     size: _toolIconSize,
-                    color: dim,
+                    color: tone,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -249,7 +256,10 @@ class MobileChatRow extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: name.isEmpty ? row.toolName : name,
-                          style: base.copyWith(fontWeight: FontWeight.w600),
+                          style: base.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: failed ? scheme.error : null,
+                          ),
                         ),
                         if (preview.isNotEmpty)
                           TextSpan(
@@ -258,12 +268,25 @@ class MobileChatRow extends StatelessWidget {
                               color: foreground.withValues(alpha: 0.45),
                             ),
                           ),
+                        if (failed)
+                          TextSpan(
+                            text: ' · ${l.chatWorkflowFailed}',
+                            style: base.copyWith(color: scheme.error),
+                          ),
                       ],
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (!row.running && duration != null && duration >= 1000)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      formatMobileChatDuration(l, duration ~/ 1000),
+                      style: base.copyWith(fontSize: 11),
+                    ),
+                  ),
                 if (row.running)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
@@ -272,7 +295,7 @@ class MobileChatRow extends StatelessWidget {
                       height: 12,
                       child: CircularProgressIndicator(
                         strokeWidth: 1.6,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: scheme.primary,
                       ),
                     ),
                   )
@@ -283,7 +306,7 @@ class MobileChatRow extends StatelessWidget {
                       child: Icon(
                         expanded ? Icons.expand_less : Icons.expand_more,
                         size: 18,
-                        color: dim,
+                        color: tone,
                       ),
                     ),
                   ),

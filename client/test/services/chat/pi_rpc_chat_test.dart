@@ -716,4 +716,118 @@ void main() {
     expect(chat.transcript.value.controls!.failed, isTrue);
     expect(chat.act('send', 'hello'), isFalse);
   });
+
+  ChatTranscriptRow toolRow() => chat.transcript.value.rows.singleWhere(
+    (r) => r.kind == ChatTranscriptRowKind.tool,
+  );
+
+  test('a failing tool_execution_end flags the row and its duration', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'assistant',
+        'timestamp': 1763000000000,
+        'content': [
+          {
+            'type': 'toolCall',
+            'id': 'x',
+            'name': 'bash',
+            'arguments': {'command': 'false'},
+          },
+        ],
+      },
+    });
+    emit({
+      'type': 'tool_execution_start',
+      'toolCallId': 'x',
+      'timestamp': 1763000000000,
+    });
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'x',
+      'isError': true,
+      'timestamp': 1763000002500,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'exit 1'},
+        ],
+      },
+    });
+    expect(toolRow().failed, isTrue);
+    expect(toolRow().running, isFalse);
+    expect(toolRow().durationMs, 2500);
+    expect(toolRow().text, 'exit 1');
+    // A later toolResult cannot clear the failure nor the timing.
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'toolResult',
+        'toolCallId': 'x',
+        'isError': false,
+        'timestamp': 1763000005000,
+        'content': [
+          {'type': 'text', 'text': 'late'},
+        ],
+      },
+    });
+    expect(toolRow().failed, isTrue);
+    expect(toolRow().durationMs, 2500);
+    expect(toolRow().text, 'exit 1');
+  });
+
+  test('a toolResult message reports its failure and elapsed time', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'assistant',
+        'timestamp': 1763000001000,
+        'content': [
+          {'type': 'toolCall', 'id': 'y', 'name': 'read', 'arguments': {}},
+        ],
+      },
+    });
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'toolResult',
+        'toolCallId': 'y',
+        'isError': true,
+        'timestamp': 1763000004000,
+        'content': [
+          {'type': 'text', 'text': 'denied'},
+        ],
+      },
+    });
+    expect(toolRow().failed, isTrue);
+    expect(toolRow().durationMs, 3000);
+    expect(toolRow().text, 'denied');
+  });
+
+  test('a successful, instant tool stays unflagged with no duration', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'assistant',
+        'content': [
+          {'type': 'toolCall', 'id': 'z', 'name': 'read', 'arguments': {}},
+        ],
+      },
+    });
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'z',
+      'isError': false,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'ok'},
+        ],
+      },
+    });
+    expect(toolRow().failed, isFalse);
+    expect(toolRow().durationMs, isNull);
+    expect(toolRow().toJson().containsKey('durationMs'), isFalse);
+  });
 }

@@ -135,6 +135,75 @@ void main() {
     expect(rows.single.text, 'Hello\n\nworld');
   });
 
+  test('a failing tool_result marks the row failed and it stays failed', () {
+    Map<String, Object?> assistant() => {
+      'type': 'assistant',
+      'message': {
+        'id': 'msg_1',
+        'role': 'assistant',
+        'content': [
+          _toolUse('t1', 'Bash', {'command': 'false'}),
+        ],
+      },
+    };
+    final rows = parser.parse(
+      _jsonl([
+        assistant(),
+        {
+          'type': 'user',
+          'uuid': 'u1',
+          'message': {
+            'role': 'user',
+            'content': [
+              {
+                'type': 'tool_result',
+                'tool_use_id': 't1',
+                'is_error': true,
+                'content': 'exit 1',
+              },
+            ],
+          },
+        },
+        // The same assistant message is rewritten while the turn streams.
+        assistant(),
+      ]),
+    );
+
+    final tool = rows.single;
+    expect(tool.kind, ChatTranscriptRowKind.tool);
+    expect(tool.failed, isTrue);
+    expect(tool.running, isFalse);
+    expect(tool.text, 'exit 1');
+  });
+
+  test('a successful tool_result leaves failed off', () {
+    final rows = parser.parse(
+      _jsonl([
+        {
+          'type': 'assistant',
+          'message': {
+            'id': 'msg_1',
+            'content': [
+              _toolUse('t1', 'Bash', {'command': 'true'}),
+            ],
+          },
+        },
+        {
+          'type': 'user',
+          'message': {
+            'role': 'user',
+            'content': [
+              {'type': 'tool_result', 'tool_use_id': 't1', 'content': 'ok'},
+            ],
+          },
+        },
+      ]),
+    );
+
+    expect(rows.single.failed, isFalse);
+    expect(rows.single.durationMs, isNull);
+  });
+
   test(
     'consecutive text blocks read as one paragraph run, tools split them',
     () {
@@ -314,6 +383,59 @@ void main() {
         expect(rows.last.running, isTrue);
       },
     );
+
+    test(
+      'a tool result record flags failures and durations only when given',
+      () {
+        final rows = parser!.parse(
+          _jsonl([
+            {
+              'type': 'response_item',
+              'timestamp': '2026-11-09T10:00:00.000Z',
+              'payload': {
+                'type': 'function_call',
+                'name': 'shell_command',
+                'call_id': 'c1',
+                'arguments': '{"command":"false"}',
+              },
+            },
+            {
+              'type': 'response_item',
+              'payload': {
+                'type': 'function_call_output',
+                'call_id': 'c1',
+                'status': 'failed',
+                'durationMs': 1800,
+                'output': 'exit 1',
+              },
+            },
+            {
+              'type': 'response_item',
+              'payload': {
+                'type': 'custom_tool_call',
+                'name': 'apply_patch',
+                'call_id': 'c2',
+              },
+            },
+            {
+              'type': 'response_item',
+              'payload': {
+                'type': 'custom_tool_call_output',
+                'call_id': 'c2',
+                'output': 'done',
+              },
+            },
+          ]),
+        );
+
+        expect(rows[0].failed, isTrue);
+        expect(rows[0].durationMs, 1800);
+        expect(rows[0].running, isFalse);
+        // No failure marker in the payload: stay optimistic, no invented timing.
+        expect(rows[1].failed, isFalse);
+        expect(rows[1].durationMs, isNull);
+      },
+    );
   });
 
   test('every supported store has a reader', () {
@@ -489,6 +611,120 @@ void main() {
 
       expect(rows.single.text.length, lessThanOrEqualTo(4001));
     });
+
+    test('a failing toolResult marks the row failed', () {
+      final rows = pi.parse(
+        _jsonl([
+          {
+            'type': 'message',
+            'id': 'c1',
+            // epoch seconds, as pi writes them
+            'timestamp': 1763000001,
+            'message': {
+              'role': 'assistant',
+              'content': [
+                {
+                  'type': 'toolCall',
+                  'id': 'call_1',
+                  'name': 'bash',
+                  'arguments': {'command': 'false'},
+                },
+              ],
+            },
+          },
+          {
+            'type': 'message',
+            'id': 'c2',
+            // epoch milliseconds
+            'timestamp': 1763000002000,
+            'message': {
+              'role': 'toolResult',
+              'toolCallId': 'call_1',
+              'isError': true,
+              'content': [
+                {'type': 'text', 'text': 'exit 1'},
+              ],
+            },
+          },
+        ]),
+      );
+
+      final tool = rows.single;
+      expect(tool.failed, isTrue);
+      expect(tool.running, isFalse);
+      expect(tool.text, 'exit 1');
+      expect(
+        tool.at,
+        DateTime.fromMillisecondsSinceEpoch(1763000001000, isUtc: true),
+      );
+    });
+
+    test('an empty failing toolResult still marks the row failed', () {
+      final rows = pi.parse(
+        _jsonl([
+          {
+            'type': 'message',
+            'id': 'c1',
+            'message': {
+              'role': 'assistant',
+              'content': [
+                {'type': 'toolCall', 'id': 'call_1', 'name': 'bash'},
+              ],
+            },
+          },
+          {
+            'type': 'message',
+            'id': 'c2',
+            'message': {
+              'role': 'toolResult',
+              'toolCallId': 'call_1',
+              'isError': true,
+              'content': <Object?>[],
+            },
+          },
+        ]),
+      );
+
+      expect(rows.single.failed, isTrue);
+      expect(rows.single.running, isFalse);
+    });
+
+    test('parseMessage takes its timestamp from the message itself', () {
+      final rows = pi.parseMessage({
+        'role': 'assistant',
+        'timestamp': 1763000001500,
+        'content': [
+          {'type': 'text', 'text': 'hi'},
+        ],
+      }, 'rpc-1');
+
+      expect(
+        rows.single.at,
+        DateTime.fromMillisecondsSinceEpoch(1763000001500, isUtc: true),
+      );
+    });
+
+    test('parseHistory keeps a failing toolResult failed', () {
+      final rows = pi.parseHistory([
+        {
+          'role': 'assistant',
+          'timestamp': 1763000001000,
+          'content': [
+            {'type': 'toolCall', 'id': 't', 'name': 'bash', 'arguments': {}},
+          ],
+        },
+        {
+          'role': 'toolResult',
+          'toolCallId': 't',
+          'isError': true,
+          'content': 'boom',
+        },
+      ]);
+
+      expect(rows.single.failed, isTrue);
+      expect(rows.single.running, isFalse);
+      expect(rows.single.text, 'boom');
+    });
   });
 
   test('rows round-trip through the wire form', () {
@@ -503,5 +739,57 @@ void main() {
     );
 
     expect(ChatTranscriptRow.fromJson(row.toJson()), row);
+  });
+
+  test('tool failure and duration round-trip and stick', () {
+    final row = ChatTranscriptRow(
+      id: 'msg_1#tool:t1',
+      kind: ChatTranscriptRowKind.tool,
+      toolName: 'Bash',
+      detail: 'flutter test',
+      text: 'exit 1',
+      failed: true,
+      durationMs: 2500,
+      at: DateTime.fromMillisecondsSinceEpoch(1763000000000, isUtc: true),
+    );
+
+    final restored = ChatTranscriptRow.fromJson(row.toJson());
+    expect(restored, row);
+    expect(restored.hashCode, row.hashCode);
+    expect(restored.failed, isTrue);
+    expect(restored.durationMs, 2500);
+
+    // A later update cannot un-fail the row nor lose a known duration.
+    final later = restored.copyWith(
+      text: 'late output',
+      running: false,
+      failed: false,
+      durationMs: 20,
+    );
+    expect(later.failed, isTrue);
+    expect(later.durationMs, 2500);
+    expect(later.text, 'late output');
+    expect(later == restored, isFalse);
+  });
+
+  test('subsecond durations are unknown, not measurements', () {
+    const row = ChatTranscriptRow(
+      id: 'r',
+      kind: ChatTranscriptRowKind.tool,
+      durationMs: 999,
+    );
+
+    expect(row.toJson().containsKey('durationMs'), isFalse);
+    expect(
+      ChatTranscriptRow.fromJson({
+        'id': 'r',
+        'kind': 'tool',
+        'durationMs': 999,
+      }).durationMs,
+      isNull,
+    );
+    expect(ChatTranscriptRow.normalizeDurationMs(1000), 1000);
+    expect(ChatTranscriptRow.normalizeDurationMs(null), isNull);
+    expect(ChatTranscriptRow.normalizeDurationMs('1000'), isNull);
   });
 }

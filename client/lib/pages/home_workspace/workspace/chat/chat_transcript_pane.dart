@@ -40,6 +40,8 @@ import 'mobile_chat_menu.dart';
 import 'mobile_agent_settings.dart';
 import 'mobile_chat_progress.dart';
 import 'mobile_chat_row.dart';
+import 'mobile_chat_tool_run.dart';
+import 'mobile_chat_workflow.dart';
 
 part 'mobile_chat_composer.dart';
 
@@ -241,6 +243,10 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   }
 
   final _expanded = <String>{};
+  // Mobile tool runs are identified by their first row id, stable while the
+  // run grows. A failed run opens automatically until the reader closes it.
+  final _openToolRuns = <String>{};
+  final _collapsedToolRuns = <String>{};
 
   // In-transcript find. The query field and the find state outlive the bar so
   // closing it keeps both the user's query and the composer draft.
@@ -496,6 +502,8 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
       _files = const [];
       _sendingFiles = _picking = _badFile = false;
       _expanded.clear();
+      _openToolRuns.clear();
+      _collapsedToolRuns.clear();
       _sentImages.clear();
       _resetFind();
       widget.transcript.addListener(_onTranscriptChanged);
@@ -796,7 +804,8 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
               ),
               if (snapshot.controls?.dialog == null &&
                   !_findOpen &&
-                  (snapshot.controls?.workflow?.isNotEmpty == true ||
+                  ((!widget.mobile &&
+                          snapshot.controls?.workflow?.isNotEmpty == true) ||
                       widget.changes != null))
                 ConstrainedBox(
                   constraints: BoxConstraints(
@@ -812,16 +821,17 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (snapshot.controls?.workflow case final workflow?)
-                          ChatWorkflowStrip(
-                            workflow: workflow,
-                            includesTools:
-                                snapshot.family == 'pi' &&
-                                workflow.agents.any(
-                                  (item) => item.type.isEmpty,
-                                ),
-                            foreground: foreground,
-                          ),
+                        if (!widget.mobile)
+                          if (snapshot.controls?.workflow case final workflow?)
+                            ChatWorkflowStrip(
+                              workflow: workflow,
+                              includesTools:
+                                  snapshot.family == 'pi' &&
+                                  workflow.agents.any(
+                                    (item) => item.type.isEmpty,
+                                  ),
+                              foreground: foreground,
+                            ),
                         if (widget.changes case final summary?) summary,
                       ],
                     ),
@@ -985,7 +995,15 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
         snapshot.busy &&
         snapshot.controls?.dialog == null &&
         !_findOpen;
-    if (snapshot.rows.isEmpty) {
+    final workflow = snapshot.controls?.workflow;
+    final hasSubagents =
+        workflow != null &&
+        workflow.isNotEmpty &&
+        (snapshot.family != 'pi' ||
+            workflow.agents.any((agent) => agent.type.isNotEmpty));
+    final showWorkflow = widget.mobile && !_findOpen && hasSubagents;
+
+    if (snapshot.rows.isEmpty && !showWorkflow) {
       if (progress) {
         return Center(
           child: Text(
@@ -1019,12 +1037,50 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
         ),
       );
     }
+
+    // On mobile, adjacent tool calls become one foldable run like Orca. Find
+    // keeps rows flat so its reveal keys and index estimates stay exact.
+    final entries = <Object>[];
+    if (widget.mobile && !_findOpen) {
+      var i = 0;
+      while (i < snapshot.rows.length) {
+        final row = snapshot.rows[i];
+        if (row.kind != ChatTranscriptRowKind.tool) {
+          entries.add(row);
+          i++;
+          continue;
+        }
+        final run = <ChatTranscriptRow>[];
+        while (i < snapshot.rows.length &&
+            snapshot.rows[i].kind == ChatTranscriptRowKind.tool) {
+          run.add(snapshot.rows[i++]);
+        }
+        entries.add(_MobileToolRows(run));
+      }
+    } else {
+      entries.addAll(snapshot.rows);
+    }
+    final extra = (showWorkflow ? 1 : 0) + (progress ? 1 : 0);
+
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      itemCount: snapshot.rows.length + (progress ? 1 : 0),
+      itemCount: entries.length + extra,
       itemBuilder: (context, index) {
-        if (index == snapshot.rows.length) {
+        if (showWorkflow && index == entries.length) {
+          return Padding(
+            key: ValueKey('mobileWorkflow.${snapshot.sessionId}'),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: MobileChatWorkflow(
+              workflow: workflow,
+              foreground: foreground,
+              includesTools:
+                  snapshot.family == 'pi' &&
+                  workflow.agents.any((item) => item.type.isEmpty),
+            ),
+          );
+        }
+        if (index == entries.length + (showWorkflow ? 1 : 0)) {
           final started = snapshot.rows.reversed
               .where((r) => r.kind == ChatTranscriptRowKind.user)
               .firstOrNull
@@ -1033,9 +1089,34 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
             key: ValueKey((snapshot.sessionId, started)),
             started: started,
             foreground: foreground,
+            activity: _mobileActivity(context, snapshot),
           );
         }
-        final row = snapshot.rows[index];
+        final entry = entries[index];
+        if (entry is _MobileToolRows) {
+          final key = 'run:${entry.rows.first.id}';
+          final failed = entry.rows.any((row) => row.failed);
+          final expanded =
+              _openToolRuns.contains(key) ||
+              (failed && !_collapsedToolRuns.contains(key));
+          return Padding(
+            key: ValueKey(key),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: MobileChatToolRun(
+              rows: entry.rows,
+              expanded: expanded,
+              onToggle: () => _toggleToolRun(key, expanded),
+              foreground: foreground,
+              active:
+                  progress &&
+                  index == entries.length - 1 &&
+                  !(showWorkflow &&
+                      workflow.agents.any((agent) => agent.phase.working)),
+              rowBuilder: (context, row) => _buildRow(context, row, foreground),
+            ),
+          );
+        }
+        final row = entry as ChatTranscriptRow;
         // Which rows this frame built, so a jump that lands short of its target
         // can bracket the next estimate instead of guessing again.
         if (index < _builtFirst) _builtFirst = index;
@@ -1069,6 +1150,58 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
         );
       },
     );
+  }
+
+  void _toggleToolRun(String key, bool expanded) {
+    setState(() {
+      if (expanded) {
+        _openToolRuns.remove(key);
+        _collapsedToolRuns.add(key);
+      } else {
+        _openToolRuns.add(key);
+        _collapsedToolRuns.remove(key);
+      }
+    });
+  }
+
+  String? _mobileActivity(
+    BuildContext context,
+    ChatTranscriptSnapshot snapshot,
+  ) {
+    final l = context.l10n;
+    final tool = snapshot.rows
+        .where((row) => row.kind == ChatTranscriptRowKind.tool && row.running)
+        .lastOrNull;
+    if (tool != null) {
+      final name = tool.toolName.trim().isNotEmpty
+          ? tool.toolName.trim()
+          : tool.detail.trim();
+      return name.isEmpty
+          ? l.mobileToolRunRunningGeneric
+          : l.mobileToolRunRunning(name);
+    }
+    final workflow = snapshot.controls?.workflow;
+    if (workflow == null) return null;
+    final workingAgent = workflow.agents
+        .where(
+          (agent) =>
+              agent.phase.working &&
+              (snapshot.family != 'pi' || agent.type.isNotEmpty),
+        )
+        .lastOrNull;
+    if (workingAgent != null) return l.mobileSubagentWorking;
+    final workingTool = workflow.agents
+        .where((agent) => agent.phase.working)
+        .lastOrNull;
+    if (workingTool != null) {
+      final label = workingTool.title.trim().isNotEmpty
+          ? workingTool.title.trim()
+          : workingTool.lastTool.trim();
+      return label.isEmpty
+          ? l.mobileToolRunRunningGeneric
+          : l.mobileToolRunRunning(label);
+    }
+    return null;
   }
 
   Widget _buildRow(BuildContext context, ChatTranscriptRow row, Color fg) {
@@ -1897,4 +2030,10 @@ class _EditLastIntent extends Intent {
 /// Ctrl+F / Cmd+F inside the pane.
 class _ChatFindIntent extends Intent {
   const _ChatFindIntent();
+}
+
+/// Adjacent tool rows rendered as one foldable mobile run.
+class _MobileToolRows {
+  const _MobileToolRows(this.rows);
+  final List<ChatTranscriptRow> rows;
 }

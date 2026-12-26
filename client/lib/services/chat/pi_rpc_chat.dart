@@ -102,6 +102,7 @@ class PiRpcChat extends RpcChat {
   @override
   String? get resumeSessionId => resumeId;
   final _toolProgress = PiToolProgress();
+  final _toolStarted = <String, DateTime>{};
   bool _actorBusy = false, _messagesPending = false;
   bool _compacting = false, _autoRetry = false;
   int _pendingSteers = 0, _pendingFollowUps = 0;
@@ -673,10 +674,17 @@ class PiRpcChat extends RpcChat {
           if (_lastStop == 'error') {
             _error = message['errorMessage'] as String?;
           }
+          _rememberToolStarts(message);
         }
         _toolProgress.onRecord(event);
         if (message['role'] == 'toolResult') {
-          _result(message['toolCallId'], message['content']);
+          _result(
+            message['toolCallId'],
+            message['content'],
+            isError: message['isError'] == true,
+            durationMs: message['durationMs'],
+            finishedAt: message['timestamp'],
+          );
         } else {
           _appendMessage(message);
         }
@@ -684,8 +692,17 @@ class PiRpcChat extends RpcChat {
           'tool_execution_update' ||
           'tool_execution_end':
         _toolProgress.onRecord(event);
+        if (event['type'] == 'tool_execution_start') {
+          _toolStart(event['toolCallId'], event['timestamp']);
+        }
         if (event['type'] == 'tool_execution_end') {
-          _result(event['toolCallId'], (event['result'] as Map?)?['content']);
+          _result(
+            event['toolCallId'],
+            (event['result'] as Map?)?['content'],
+            isError: event['isError'] == true,
+            durationMs: event['durationMs'],
+            finishedAt: event['timestamp'],
+          );
         }
       case 'agent_end':
         // A low-level run can be followed by auto-retry, compaction or queue.
@@ -815,10 +832,21 @@ class PiRpcChat extends RpcChat {
     );
   }
 
-  void _result(Object? id, Object? content) {
+  void _result(
+    Object? id,
+    Object? content, {
+    bool isError = false,
+    Object? durationMs,
+    Object? finishedAt,
+  }) {
     if (id is! String) return;
     final i = _rows.lastIndexWhere((r) => r.id.endsWith('#tool:$id'));
     if (i < 0) return;
+    final row = _rows[i];
+    // The first terminal result wins: a later `message_end` or
+    // `tool_execution_end` for the same call must not clear a recorded failure
+    // nor stretch an already measured duration.
+    if (!row.running) return;
     final text = content is List
         ? content
               .whereType<Map>()
@@ -826,10 +854,59 @@ class PiRpcChat extends RpcChat {
               .whereType<String>()
               .join('\n')
         : '';
-    _rows[i] = _rows[i].copyWith(
+    _rows[i] = row.copyWith(
       running: false,
       text: text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
+      failed: isError,
+      durationMs:
+          ChatTranscriptRow.normalizeDurationMs(durationMs) ??
+          _toolElapsed(id, finishedAt) ??
+          _storedElapsed(row.at, finishedAt),
     );
+  }
+
+  /// pi timestamps are epoch numbers (seconds or milliseconds).
+  DateTime? _eventTime(Object? raw) {
+    if (raw is num) {
+      final ms = raw.abs() < 100000000000 ? (raw * 1000).round() : raw.round();
+      return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    }
+    if (raw is! String || raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
+  void _toolStart(Object? id, Object? timestamp) {
+    if (id is! String || id.isEmpty) return;
+    _toolStarted.putIfAbsent(id, () => _eventTime(timestamp) ?? DateTime.now());
+  }
+
+  int? _toolElapsed(Object? id, Object? finishedAt) {
+    if (id is! String) return null;
+    final start = _toolStarted.remove(id);
+    if (start == null) return null;
+    final end = _eventTime(finishedAt) ?? DateTime.now();
+    return ChatTranscriptRow.normalizeDurationMs(
+      end.difference(start).inMilliseconds,
+    );
+  }
+
+  int? _storedElapsed(DateTime? start, Object? finishedAt) {
+    final end = _eventTime(finishedAt);
+    if (start == null || end == null) return null;
+    return ChatTranscriptRow.normalizeDurationMs(
+      end.difference(start).inMilliseconds,
+    );
+  }
+
+  /// A tool call's assistant message already knows when the call was issued.
+  void _rememberToolStarts(Map message) {
+    final content = message['content'];
+    if (content is! List) return;
+    for (final block in content.whereType<Map>()) {
+      if (block['type'] == 'toolCall') {
+        _toolStart(block['id'], message['timestamp']);
+      }
+    }
   }
 
   @override
@@ -901,6 +978,7 @@ class PiRpcChat extends RpcChat {
     _optimistic.clear();
     _requests.clear();
     _partial.clear();
+    _toolStarted.clear();
     _dialogs.clear();
     for (final t in _timeouts.values) {
       t.cancel();

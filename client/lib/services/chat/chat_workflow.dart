@@ -149,13 +149,20 @@ class ChatWorkflowAgent {
     this.usage,
     this.steps = const [],
     this.summary = '',
+    this.startedAtMs,
+    this.settledAtMs,
   });
 
   /// Stable key: the delegation tool-use id, or the CLI's `task_id`.
   final String id;
 
   /// `tool_use_id` of the delegation call, when the CLI gave one.
+  ///
+  /// An empty value and a value equal to [id] denote the same link; the JSON
+  /// form omits the redundant copy, and equality compares the resolved id.
   final String toolUseId;
+
+  String get _resolvedToolUseId => toolUseId.isEmpty ? id : toolUseId;
 
   /// Human label (`description` of the delegation call, else `prompt`).
   final String title;
@@ -176,6 +183,14 @@ class ChatWorkflowAgent {
   /// Bounded result summary kept after the task finishes.
   final String summary;
 
+  /// Wall-clock millis when the task was first seen (`null` when unknown, e.g.
+  /// a payload produced before these fields existed).
+  final int? startedAtMs;
+
+  /// Wall-clock millis when the task entered a finished phase. `null` while the
+  /// task is still working, and never overwritten by a replayed frame.
+  final int? settledAtMs;
+
   bool get hasDetail => steps.isNotEmpty || summary.isNotEmpty;
 
   static ChatWorkflowAgent? fromJson(Object? raw) {
@@ -189,7 +204,9 @@ class ChatWorkflowAgent {
     ];
     return ChatWorkflowAgent(
       id: id,
-      toolUseId: _asString(raw['toolUseId']),
+      toolUseId: _asString(raw['toolUseId']).isEmpty
+          ? id
+          : _asString(raw['toolUseId']),
       title: clipWorkflowText(
         _asString(raw['title']),
         ChatWorkflowBounds.title,
@@ -208,6 +225,8 @@ class ChatWorkflowAgent {
         _asString(raw['summary']),
         ChatWorkflowBounds.summary,
       ),
+      startedAtMs: _count(raw['startedAtMs']),
+      settledAtMs: _count(raw['settledAtMs']),
     );
   }
 
@@ -221,6 +240,8 @@ class ChatWorkflowAgent {
     if (usage case final counters?) 'usage': counters.toJson(),
     if (steps.isNotEmpty) 'steps': steps,
     if (summary.isNotEmpty) 'summary': summary,
+    if (startedAtMs != null) 'startedAtMs': startedAtMs,
+    if (settledAtMs != null) 'settledAtMs': settledAtMs,
   };
 
   @override
@@ -228,25 +249,29 @@ class ChatWorkflowAgent {
       identical(this, other) ||
       other is ChatWorkflowAgent &&
           other.id == id &&
-          other.toolUseId == toolUseId &&
+          other._resolvedToolUseId == _resolvedToolUseId &&
           other.title == title &&
           other.type == type &&
           other.phase == phase &&
           other.lastTool == lastTool &&
           other.usage == usage &&
           other.summary == summary &&
+          other.startedAtMs == startedAtMs &&
+          other.settledAtMs == settledAtMs &&
           listEquals(other.steps, steps);
 
   @override
   int get hashCode => Object.hash(
     id,
-    toolUseId,
+    _resolvedToolUseId,
     title,
     type,
     phase,
     lastTool,
     usage,
     summary,
+    startedAtMs,
+    settledAtMs,
     Object.hashAll(steps),
   );
 

@@ -7723,6 +7723,54 @@ abstract class AppLocalizations {
   /// **'Working for {seconds}s'**
   String mobileChatElapsed(int seconds);
 
+  /// No description provided for @mobileChatMinutesSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m {seconds}s'**
+  String mobileChatMinutesSeconds(int minutes, int seconds);
+
+  /// No description provided for @mobileToolRunCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Ran 1 command} other{Ran {count} commands}}'**
+  String mobileToolRunCommands(int count);
+
+  /// No description provided for @mobileToolRunTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Ran 1 tool} other{Ran {count} tools}}'**
+  String mobileToolRunTools(int count);
+
+  /// No description provided for @mobileToolRunRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running {tool}'**
+  String mobileToolRunRunning(Object tool);
+
+  /// No description provided for @mobileToolRunRunningGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Running tool'**
+  String get mobileToolRunRunningGeneric;
+
+  /// No description provided for @mobileToolRunFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 failed} other{{count} failed}}'**
+  String mobileToolRunFailed(int count);
+
+  /// No description provided for @mobileSubagentRanCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Ran 1 subagent} other{Ran {count} subagents}}'**
+  String mobileSubagentRanCount(int count);
+
+  /// No description provided for @mobileSubagentWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent running'**
+  String get mobileSubagentWorking;
+
   /// No description provided for @mobileChatSessions.
   ///
   /// In en, this message translates to:

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import 'chat_transcript_row.dart';
@@ -32,6 +34,12 @@ class CodexRpcChat extends RpcChat {
   final _models = <String>{};
   final _pages = <String>{};
   final _interactions = <Object, CodexInteraction>{};
+
+  /// Tool outcomes the app-server reported per item, keyed by row id. Codex
+  /// only exposes a failure when the item carries one; otherwise the row stays
+  /// optimistic.
+  final _failures = <String, bool>{};
+  final _durations = <String, int>{};
   int _seq = 0;
   String? _thread, _turn, _model, _error;
   bool _busy = false, _stopPending = false;
@@ -122,6 +130,28 @@ class CodexRpcChat extends RpcChat {
     if (_stopPending) _interrupt();
   }
 
+  void _trackItem(String turn, Map? item) {
+    final id = item?['id'];
+    if (item == null || id is! String || id.isEmpty) return;
+    final rowId = jsonEncode([turn, id]);
+    if (_itemFailed(item)) _failures[rowId] = true;
+    final duration = ChatTranscriptRow.normalizeDurationMs(
+      item['durationMs'] ?? item['duration_ms'],
+    );
+    if (duration != null) _durations[rowId] = duration;
+  }
+
+  bool _itemFailed(Map item) {
+    final status = item['status'];
+    if (status == 'failed' || status == 'declined') return true;
+    final exit = item['exitCode'];
+    if (exit is num && exit != 0) return true;
+    final error = item['error'];
+    if (error is Map) return error.isNotEmpty;
+    if (error is String) return error.isNotEmpty;
+    return error == true;
+  }
+
   void _finish() {
     if (_turn != null) _items.finish(_turn!);
     _turn = null;
@@ -173,11 +203,13 @@ class CodexRpcChat extends RpcChat {
           switch (method) {
             case 'item/started':
             case 'item/completed':
+              final item = params['item'] as Map?;
               _items.update(
                 turn,
                 params['item'] as Map,
                 completed: method == 'item/completed',
               );
+              _trackItem(turn, item);
             case 'error':
               _error = (params['error'] as Map?)?['message'] as String?;
             case 'item/agentMessage/delta':
@@ -247,6 +279,7 @@ class CodexRpcChat extends RpcChat {
                 item,
                 completed: !active || item['status'] != 'inProgress',
               );
+              _trackItem(key, item);
             }
             if (active) {
               _busy = true;
@@ -350,7 +383,16 @@ class CodexRpcChat extends RpcChat {
     _state.value = ChatTranscriptSnapshot(
       family: 'codex',
       sessionId: _thread,
-      rows: _items.rows,
+      rows: [
+        for (final row in _items.rows)
+          if (_failures[row.id] == true || _durations[row.id] != null)
+            row.copyWith(
+              failed: _failures[row.id] == true,
+              durationMs: _durations[row.id],
+            )
+          else
+            row,
+      ],
       busy: _busy,
       controls: ChatControls(
         totalTokens: _tokens,

@@ -14,6 +14,13 @@ import 'chat_workflow.dart';
 /// Nothing here derives a percentage: the CLI reports work done (tool calls,
 /// tokens, elapsed time) and never a total.
 class ChatWorkflowTracker {
+  /// [clock] stamps [ChatWorkflowAgent.startedAtMs] / `settledAtMs`; tests
+  /// inject a fake one so timings are deterministic.
+  ChatWorkflowTracker({DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+
   /// The Claude tools that delegate to a subagent.
   static const delegationTools = {'Task', 'Agent'};
 
@@ -75,7 +82,7 @@ class ChatWorkflowTracker {
         (toolUseId.isNotEmpty ? toolUseId : taskId);
     var task = _tasks[key];
     if (task == null) {
-      task = _Task(key);
+      task = _Task(key, _clock);
       _tasks[key] = task;
       _touch();
     }
@@ -328,9 +335,18 @@ class ChatWorkflowTracker {
 /// One task while it is being assembled. Only [freeze] produces the immutable
 /// model that leaves this file.
 class _Task {
-  _Task(this.id);
+  _Task(this.id, DateTime Function() clock)
+    : _clock = clock,
+      startedAtMs = clock().millisecondsSinceEpoch;
 
   final String id;
+  final DateTime Function() _clock;
+
+  /// Wall-clock millis when the task was first created.
+  final int startedAtMs;
+
+  /// Wall-clock millis when the task first entered a finished phase.
+  int? settledAtMs;
   String taskId = '';
   String toolUseId = '';
   String title = '';
@@ -395,6 +411,10 @@ class _Task {
   /// Returns whether anything actually changed, so replayed frames stay quiet.
   bool finish(ChatWorkflowPhase next, {String? text}) {
     var changed = phase != next || steps.isNotEmpty;
+    // Settle once: a replayed frame must never move the timestamp.
+    if (next.finished && settledAtMs == null) {
+      settledAtMs = _clock().millisecondsSinceEpoch;
+    }
     phase = next;
     steps.clear();
     if (text != null && text.trim().isNotEmpty) {
@@ -424,6 +444,8 @@ class _Task {
       // Previews belong to a live task; a finished one keeps only its summary.
       steps: phase.finished ? const [] : List.unmodifiable(steps),
       summary: summary,
+      startedAtMs: startedAtMs,
+      settledAtMs: settledAtMs,
     );
   }
 }

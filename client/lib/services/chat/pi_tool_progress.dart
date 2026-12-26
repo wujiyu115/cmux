@@ -60,7 +60,11 @@ import 'chat_workflow.dart';
 /// outlives the rows it owns, and every string is clipped through
 /// [clipWorkflowText].
 class PiToolProgress {
-  PiToolProgress();
+  /// [clock] stamps [ChatWorkflowAgent.startedAtMs] / `settledAtMs`; tests
+  /// inject a fake one so timings are deterministic.
+  PiToolProgress({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
 
   /// Recently evicted row keys / `toolCallId`s. A late frame of a call that was
   /// already dropped must not resurrect a row, so the ring is bounded instead
@@ -388,8 +392,8 @@ class PiToolProgress {
     if (existing != null) return existing;
     // Evicted already: a detached row keeps the mutation inert instead of
     // resurrecting a slot the bounds gave away.
-    if (_dropped.contains(id)) return _Row(id, id);
-    final row = _Row(id, id);
+    if (_dropped.contains(id)) return _Row(id, id, _clock);
+    final row = _Row(id, id, _clock);
     _rows[id] = row;
     call.rows.add(id);
     _touch();
@@ -400,8 +404,8 @@ class PiToolProgress {
     final id = '${call.toolCallId}#$subKey';
     final existing = _rows[id];
     if (existing != null) return existing;
-    if (_dropped.contains(id)) return _Row(id, call.toolCallId);
-    final row = _Row(id, call.toolCallId);
+    if (_dropped.contains(id)) return _Row(id, call.toolCallId, _clock);
+    final row = _Row(id, call.toolCallId, _clock);
     _rows[id] = row;
     call.rows.add(id);
     _touch();
@@ -488,10 +492,20 @@ class _Call {
 
 /// One mutable row on its way to an immutable [ChatWorkflowAgent].
 class _Row {
-  _Row(this.id, this.toolCallId);
+  _Row(this.id, this.toolCallId, DateTime Function() clock)
+    : _clock = clock,
+      startedAtMs = clock().millisecondsSinceEpoch;
 
   final String id;
   final String toolCallId;
+  final DateTime Function() _clock;
+
+  /// Wall-clock millis when the row was first created.
+  final int startedAtMs;
+
+  /// Wall-clock millis when the row first entered a finished phase.
+  int? settledAtMs;
+
   String title = '';
   String type = '';
   ChatWorkflowPhase phase = ChatWorkflowPhase.starting;
@@ -524,6 +538,10 @@ class _Row {
   bool setPhase(ChatWorkflowPhase next) {
     // A finished row never goes back to working: replays stay quiet.
     if (phase == next || phase.finished) return false;
+    // Settle once, on the first transition into a finished phase.
+    if (next.finished && settledAtMs == null) {
+      settledAtMs = _clock().millisecondsSinceEpoch;
+    }
     phase = next;
     return true;
   }
@@ -534,6 +552,8 @@ class _Row {
     title: title,
     type: type,
     phase: phase,
+    startedAtMs: startedAtMs,
+    settledAtMs: settledAtMs,
     usage:
         ChatWorkflowUsage(
           totalTokens: totalTokens,

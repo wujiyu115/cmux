@@ -4067,6 +4067,66 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String mobileChatMinutesSeconds(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String mobileToolRunCommands(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已运行 $count 条命令',
+      one: '已运行 1 条命令',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mobileToolRunTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已运行 $count 个工具',
+      one: '已运行 1 个工具',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mobileToolRunRunning(Object tool) {
+    return '正在调用 $tool';
+  }
+
+  @override
+  String get mobileToolRunRunningGeneric => '正在调用工具';
+
+  @override
+  String mobileToolRunFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '失败 $count 个',
+      one: '失败 1 个',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mobileSubagentRanCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已运行 $count 个子智能体',
+      one: '已运行 1 个子智能体',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mobileSubagentWorking => '子智能体正在运行';
+
+  @override
   String get mobileChatSessions => '切换会话';
 
   @override

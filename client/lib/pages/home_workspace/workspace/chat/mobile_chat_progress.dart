@@ -7,9 +7,13 @@ class MobileChatProgress extends StatefulWidget {
     super.key,
     required this.started,
     required this.foreground,
+    this.activity,
   });
   final DateTime? started;
   final Color foreground;
+
+  /// What the running turn is doing right now (current tool/subagent).
+  final String? activity;
   @override
   State<MobileChatProgress> createState() => _MobileChatProgressState();
 }
@@ -40,17 +44,38 @@ class _MobileChatProgressState extends State<MobileChatProgress> {
         ? 0
         : DateTime.now().difference(widget.started!).inSeconds;
     final muted = widget.foreground.withValues(alpha: .59);
+    final l = context.l10n;
+    final activity = widget.activity?.trim() ?? '';
+    final elapsed = seconds > 0 ? l.mobileChatElapsed(seconds) : '';
+    final label = activity.isEmpty
+        ? (elapsed.isEmpty ? l.mobileChatWorking : elapsed)
+        : elapsed.isEmpty
+        ? activity
+        : '$activity · $elapsed';
+    final running = activity.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Row(
         children: [
-          Icon(Icons.monitor_heart_outlined, size: 17, color: muted),
+          if (running)
+            Padding(
+              padding: const EdgeInsets.all(1.5),
+              child: SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.6,
+                  color: muted,
+                ),
+              ),
+            )
+          else
+            Icon(Icons.monitor_heart_outlined, size: 17, color: muted),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              seconds > 0
-                  ? context.l10n.mobileChatElapsed(seconds)
-                  : context.l10n.mobileChatWorking,
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(color: muted, fontSize: 14),
             ),
           ),

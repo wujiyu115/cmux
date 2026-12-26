@@ -40,8 +40,21 @@ class ChatTranscriptRow {
     this.toolName = '',
     this.detail = '',
     this.running = false,
+    this.failed = false,
+    this.durationMs,
     this.at,
   });
+
+  /// Durations under a second are noise in a transcript (the UI hides them),
+  /// so a shorter value counts as "not known" rather than as a measurement.
+  static const int minDurationMs = 1000;
+
+  /// A usable duration in milliseconds, or null when unknown / subsecond.
+  static int? normalizeDurationMs(Object? raw) {
+    if (raw is! num) return null;
+    final value = raw.round();
+    return value >= minDurationMs ? value : null;
+  }
 
   factory ChatTranscriptRow.fromJson(Map<String, Object?> json) {
     final rawKind = json['kind'] as String? ?? '';
@@ -57,6 +70,8 @@ class ChatTranscriptRow {
       toolName: json['toolName'] as String? ?? '',
       detail: json['detail'] as String? ?? '',
       running: json['running'] == true,
+      failed: json['failed'] == true,
+      durationMs: normalizeDurationMs(json['durationMs']),
       at: at is int
           ? DateTime.fromMillisecondsSinceEpoch(at, isUtc: true)
           : null,
@@ -78,6 +93,15 @@ class ChatTranscriptRow {
   /// True while the tool call has no matching result yet.
   final bool running;
 
+  /// True when the agent reported the tool call as failed (`tool_result` with
+  /// `is_error`, a pi `toolResult` with `isError`, …). Sticky: once a row is
+  /// known to have failed, a later update cannot make it look successful.
+  final bool failed;
+
+  /// How long the tool ran, when the store or the live stream told us. Only
+  /// kept at [minDurationMs] or above.
+  final int? durationMs;
+
   final DateTime? at;
 
   bool get isEmpty =>
@@ -90,13 +114,20 @@ class ChatTranscriptRow {
     if (toolName.isNotEmpty) 'toolName': toolName,
     if (detail.isNotEmpty) 'detail': detail,
     if (running) 'running': true,
+    if (failed) 'failed': true,
+    if (normalizeDurationMs(durationMs) case final value?) 'durationMs': value,
     if (at != null) 'at': at!.millisecondsSinceEpoch,
   };
 
+  /// [failed] can only ever be turned on and [durationMs] keeps an earlier
+  /// measurement when the update does not carry a usable one, so a late
+  /// rewrite of the same row never erases a known failure or timing.
   ChatTranscriptRow copyWith({
     String? text,
     String? detail,
     bool? running,
+    bool? failed,
+    int? durationMs,
     DateTime? at,
   }) => ChatTranscriptRow(
     id: id,
@@ -105,6 +136,8 @@ class ChatTranscriptRow {
     toolName: toolName,
     detail: detail ?? this.detail,
     running: running ?? this.running,
+    failed: this.failed || (failed ?? false),
+    durationMs: normalizeDurationMs(durationMs) ?? this.durationMs,
     at: at ?? this.at,
   );
 
@@ -118,11 +151,22 @@ class ChatTranscriptRow {
           other.toolName == toolName &&
           other.detail == detail &&
           other.running == running &&
+          other.failed == failed &&
+          other.durationMs == durationMs &&
           other.at == at;
 
   @override
-  int get hashCode =>
-      Object.hash(id, kind, text, toolName, detail, running, at);
+  int get hashCode => Object.hash(
+    id,
+    kind,
+    text,
+    toolName,
+    detail,
+    running,
+    failed,
+    durationMs,
+    at,
+  );
 
   @override
   String toString() => 'ChatTranscriptRow(${kind.name}, $id)';

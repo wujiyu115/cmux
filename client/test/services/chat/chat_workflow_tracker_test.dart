@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:teampilot/services/chat/chat_workflow.dart';
 import 'package:teampilot/services/chat/chat_workflow_tracker.dart';
 
+class _Clock {
+  _Clock(this.ms);
+  int ms;
+  DateTime now() => DateTime.fromMillisecondsSinceEpoch(ms);
+}
+
 Map<String, Object?> _toolUse(
   String id,
   String name,
@@ -465,5 +471,166 @@ void main() {
     tracker.onDelegationToolResult('toolu_task', isError: false, text: 'ok');
     expect(identical(tracker.snapshot(), tracker.snapshot()), isTrue);
     expect(tracker.snapshot().agents.single.phase, ChatWorkflowPhase.completed);
+  });
+
+  test('a live task keeps the millis it was created at', () {
+    final clock = _Clock(1000);
+    final local = ChatWorkflowTracker(clock: clock.now);
+    local.onDelegationToolUse(
+      toolUseId: 'toolu_task',
+      toolName: 'Task',
+      input: {'description': 'x'},
+    );
+    var agent = local.snapshot().agents.single;
+    expect(agent.startedAtMs, 1000);
+    expect(agent.settledAtMs, isNull);
+
+    clock.ms = 5000;
+    local.onSystem({
+      'type': 'system',
+      'subtype': 'task_progress',
+      'task_id': 'tk-1',
+      'tool_use_id': 'toolu_task',
+      'last_tool_name': 'Grep',
+    });
+    agent = local.snapshot().agents.single;
+    expect(agent.phase, ChatWorkflowPhase.running);
+    expect(agent.startedAtMs, 1000);
+    expect(agent.settledAtMs, isNull);
+
+    clock.ms = 9000;
+    local.onDelegationToolResult('toolu_task', isError: true, text: 'boom');
+    agent = local.snapshot().agents.single;
+    expect(agent.phase, ChatWorkflowPhase.failed);
+    expect(agent.startedAtMs, 1000);
+    expect(agent.settledAtMs, 9000);
+  });
+
+  test('a replayed finish never moves the settle time', () {
+    final clock = _Clock(2000);
+    final local = ChatWorkflowTracker(clock: clock.now);
+    local.onDelegationToolUse(
+      toolUseId: 'toolu_task',
+      toolName: 'Task',
+      input: {'description': 'x'},
+    );
+    final notification = {
+      'type': 'system',
+      'subtype': 'task_notification',
+      'task_id': 'tk-1',
+      'tool_use_id': 'toolu_task',
+      'status': 'completed',
+      'summary': 'done',
+    };
+    clock.ms = 3000;
+    expect(local.onSystem(notification), isTrue);
+    expect(local.snapshot().agents.single.settledAtMs, 3000);
+
+    // The replay lands minutes later: it must stay quiet and keep the stamp.
+    clock.ms = 60000;
+    expect(local.onSystem(notification), isFalse);
+    expect(local.snapshot().agents.single.settledAtMs, 3000);
+    // The other channel is inert too.
+    expect(
+      local.onDelegationToolResult('toolu_task', isError: false, text: 'done'),
+      isFalse,
+    );
+    expect(local.snapshot().agents.single.settledAtMs, 3000);
+  });
+
+  test('a stopped turn finish stamps only the still-working rows', () {
+    final clock = _Clock(100);
+    final local = ChatWorkflowTracker(clock: clock.now);
+    local.onDelegationToolUse(
+      toolUseId: 'toolu_done',
+      toolName: 'Task',
+      input: {'description': 'done'},
+    );
+    clock.ms = 200;
+    local.onDelegationToolResult('toolu_done', isError: false, text: 'ok');
+    local.onDelegationToolUse(
+      toolUseId: 'toolu_live',
+      toolName: 'Task',
+      input: {'description': 'live'},
+    );
+    local.onSubagentMessage(
+      _toolUse('s1', 'Read', {'path': 'a.dart'}, parent: 'toolu_live'),
+    );
+
+    clock.ms = 700;
+    expect(local.closeTurn(), isTrue);
+    final agents = local.snapshot().agents;
+    expect(agents.map((a) => a.phase), [
+      ChatWorkflowPhase.completed,
+      ChatWorkflowPhase.stopped,
+    ]);
+    expect(agents.map((a) => a.startedAtMs), [100, 200]);
+    expect(agents.map((a) => a.settledAtMs), [200, 700]);
+
+    // A second turn close at a later time changes nothing.
+    clock.ms = 5000;
+    expect(local.closeTurn(), isFalse);
+    expect(local.snapshot().agents.map((a) => a.settledAtMs), [200, 700]);
+  });
+
+  test('failed and stopped notifications stamp a settle time', () {
+    for (final status in ['failed', 'stopped']) {
+      final clock = _Clock(10);
+      final local = ChatWorkflowTracker(clock: clock.now);
+      local.onDelegationToolUse(
+        toolUseId: 'toolu_$status',
+        toolName: 'Task',
+        input: {'description': status},
+      );
+      clock.ms = 40;
+      local.onSystem({
+        'type': 'system',
+        'subtype': 'task_notification',
+        'task_id': 'tk-$status',
+        'tool_use_id': 'toolu_$status',
+        'status': status,
+      });
+      final agent = local.snapshot().agents.single;
+      expect(agent.phase.finished, isTrue);
+      expect(agent.startedAtMs, 10);
+      expect(agent.settledAtMs, 40);
+    }
+  });
+
+  test('a nested delegation is stamped with its own start millis', () {
+    final clock = _Clock(50);
+    final local = ChatWorkflowTracker(clock: clock.now);
+    local.onDelegationToolUse(
+      toolUseId: 'toolu_outer',
+      toolName: 'Task',
+      input: {'description': 'outer'},
+    );
+    clock.ms = 150;
+    local.onSubagentMessage(
+      _toolUse('toolu_inner', 'Task', {
+        'description': 'inner search',
+      }, parent: 'toolu_outer'),
+    );
+    final agents = local.snapshot().agents;
+    expect(agents.map((a) => a.id), ['toolu_outer', 'toolu_inner']);
+    expect(agents.map((a) => a.startedAtMs), [50, 150]);
+    expect(agents.every((a) => a.settledAtMs == null), isTrue);
+  });
+
+  test('the snapshot round trips its timestamps', () {
+    final clock = _Clock(70);
+    final local = ChatWorkflowTracker(clock: clock.now);
+    local.onDelegationToolUse(
+      toolUseId: 'toolu_task',
+      toolName: 'Task',
+      input: {'description': 'x'},
+    );
+    clock.ms = 130;
+    local.onDelegationToolResult('toolu_task', isError: false, text: 'ok');
+    final state = local.snapshot();
+    final restored = ChatWorkflowState.fromJson(state.toJson())!;
+    expect(restored, state);
+    expect(restored.agents.single.startedAtMs, 70);
+    expect(restored.agents.single.settledAtMs, 130);
   });
 }
