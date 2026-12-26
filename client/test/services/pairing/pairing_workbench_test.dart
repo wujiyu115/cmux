@@ -11,6 +11,7 @@ import 'package:teampilot/models/workspace_terminal_session_spec.dart';
 import 'package:teampilot/services/chat/chat_transcript_row.dart';
 import 'package:teampilot/services/chat/chat_transcript_session.dart';
 import 'package:teampilot/services/chat/rpc_chat.dart';
+import 'package:teampilot/services/chat/workspace_chat_transcript.dart';
 import 'package:teampilot/services/cli/sessions/agent_cli_session_service.dart';
 import 'package:teampilot/services/io/local_filesystem.dart';
 import 'package:teampilot/services/pairing/pairing_workbench.dart';
@@ -74,6 +75,71 @@ void main() {
         mode: PaneMode.chat,
         chatAgentCommand: NativeChatCommand.codex.setting,
       );
+  test(
+    'phone and desktop switch just the subscribed PTY and reuse its reader',
+    () async {
+      final group = registry.groupFor('one');
+      final session = TerminalSession(
+        executable: 'shell',
+        validateLaunch: false,
+        parseExecutable: false,
+      );
+      final shell = group.addEntry(
+        cwd: temp.path,
+        spec: spec,
+        session: session,
+        select: true,
+      );
+      shell.commandTracker!.observeUserInput('pi');
+      final other = pane('one');
+      var changes = 0;
+      group.addListener(() => changes++);
+      Future<Map<String, Object?>> view(String mode, {bool active = true}) =>
+          workbench.call(shell.id, 'view', {'mode': mode}, () => active);
+      expect(await view('chat'), {'mode': 'chat'});
+      await view('chat');
+      expect(changes, 1);
+      expect(shell.startsAgent, isFalse);
+      final registryChat = registry.chatTranscripts;
+      final reader = registryChat.forChatPane(
+        shell,
+        sessions: workbench.sessions,
+        targetFor: (_) => target,
+      );
+      expect(reader.rpc, isNull);
+      group.setPaneView(shell.id, PaneMode.terminal);
+      expect(
+        await registryChat.perform(shell, 'send', 'never type into the shell'),
+        isFalse,
+      );
+      await expectLater(view('chat', active: false), throwsStateError);
+      expect(shell.view, PaneMode.terminal);
+      await view('chat');
+      expect(registryChat[shell.id], same(reader));
+      await view('terminal');
+      shell.commandTracker!.observeUserInput('codex');
+      await view('chat');
+      expect(registryChat[shell.id], isNull);
+      shell.commandTracker!.flush();
+      registryChat.forChatPane(
+        shell,
+        sessions: workbench.sessions,
+        targetFor: (_) => target,
+      );
+      await view('terminal');
+      await view('chat');
+      expect(
+        registryChat[shell.id],
+        isNull,
+        reason: 'unknown command cannot confirm reader identity',
+      );
+      expect(other.view, PaneMode.chat);
+      expect(group.activeEntry, same(other));
+      expect(shell.session, same(session));
+      verifyZeroInteractions(launcher);
+    },
+  );
+
   test(
     'template actions bind to the subscribed workspace and ignore injected definitions',
     () async {
@@ -188,6 +254,61 @@ void main() {
   );
 
   test(
+    'agent options only expose chat panes in the same workspace and directory',
+    () async {
+      final source = pane('ws');
+      final sibling = pane('ws');
+      final different = pane('ws')..cwd = '${temp.path}/other';
+      final hidden = pane('ws');
+      final group = registry.groupFor('ws');
+      group.setPaneView(hidden.id, PaneMode.terminal);
+      for (final entry in [
+        source,
+        sibling,
+        different,
+        hidden,
+        pane('another'),
+      ]) {
+        final agent = _Agent();
+        when(() => agent.transcript).thenReturn(
+          ValueNotifier(
+            const ChatTranscriptSnapshot(
+              family: 'codex',
+              controls: ChatControls(ready: true, model: 'test'),
+            ),
+          ),
+        );
+        registry.chatTranscripts.register(
+          entry.id,
+          ChatTranscriptSession(
+            paneId: entry.id,
+            resolveContext: workbench.sessions.resolveContextFor,
+            target: () => target,
+            directory: () => entry.cwd,
+            startedAt: entry.startedAt,
+            rpc: agent,
+          ),
+        );
+      }
+      final options = await workbench.call(
+        source.id,
+        'agentOptions',
+        {},
+        () => true,
+      );
+      expect((options['open'] as List).single, containsPair('model', 'test'));
+      expect((options['open'] as List).single, isNot(contains('reply')));
+      expect(options['launch'], contains('pi'));
+      expect(options['launch'], isNot(contains('terminal')));
+      await expectLater(
+        workbench.call(source.id, 'agentOptions', {}, () => false),
+        throwsStateError,
+      );
+      verifyZeroInteractions(launcher);
+    },
+  );
+
+  test(
     'only subscribed workspace agents receive jobs and stale job controls are rejected',
     () async {
       final a = pane('one');
@@ -266,20 +387,22 @@ void main() {
         throwsFormatException,
       );
       final next = pane('one');
-      when(
-        () => launcher.openAndSelect(
-          workspaceId: 'one',
-          tabScopeId: 'one',
-          cwd: temp.path,
-          spec: spec,
-          followWorkspace: false,
-          launch: 'codex',
-        ),
-      ).thenAnswer((_) async => next);
-      expect(
-        (await call('launch', {'launch': 'codex'}))['catalogId'],
-        'ws:${next.id}',
-      );
+      for (final id in ['codex', 'cli:codex', 'terminal']) {
+        when(
+          () => launcher.openAndSelect(
+            workspaceId: 'one',
+            tabScopeId: 'one',
+            cwd: temp.path,
+            spec: spec,
+            followWorkspace: false,
+            launch: id,
+          ),
+        ).thenAnswer((_) async => next);
+        expect(
+          (await call('launch', {'launch': id}))['catalogId'],
+          'ws:${next.id}',
+        );
+      }
     },
   );
 

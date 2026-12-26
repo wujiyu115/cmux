@@ -19,6 +19,23 @@ import '../terminal/workspace_terminal_connect_coordinator.dart';
 import '../terminal/workspace_terminal_registry.dart';
 import '../terminal/workspace_terminal_session_ops.dart';
 
+/// Closed set of launches shared by the desktop picker and paired devices.
+/// Never pass a wire value directly to a shell.
+typedef TabLaunch = ({PaneMode mode, String command, bool launchCli});
+
+TabLaunch resolveTabLaunch(String id) {
+  if (id == 'terminal') {
+    return (mode: PaneMode.terminal, command: '', launchCli: false);
+  }
+  final cli = id.startsWith('cli:');
+  final agent = NativeChatCommand.values.byName(cli ? id.substring(4) : id);
+  return (
+    mode: cli ? PaneMode.terminal : PaneMode.chat,
+    command: cli ? agent.executable : agent.setting,
+    launchCli: cli,
+  );
+}
+
 /// Outcome of a create-or-focus shell command (e.g. [CommandIds.togglePanel]).
 enum WorkbenchShellToggleAction { selectExisting, createDefault }
 
@@ -203,9 +220,7 @@ class WorkbenchShellLauncher {
     if (trimmedCwd.isEmpty) return null;
 
     final group = _registry.groupFor(tabScopeId);
-    final native = launch == null || launch == 'terminal'
-        ? null
-        : NativeChatCommand.values.byName(launch);
+    final choice = launch == null ? null : resolveTabLaunch(launch);
     if (resume != null && !resume.canResume) return null;
     final entry = await _sessionOps.openEntry(
       group: group,
@@ -227,17 +242,12 @@ class WorkbenchShellLauncher {
       followWorkspace: followWorkspace,
       profile: profile,
       resume: resume,
-      mode: launch == 'terminal'
-          ? PaneMode.terminal
-          : native != null || resume != null
-          ? PaneMode.chat
-          : _newPaneMode(),
+      launchCli: choice?.launchCli ?? false,
+      mode: choice?.mode ?? (resume != null ? PaneMode.chat : _newPaneMode()),
       chatAgentCommand:
-          native?.setting ??
+          choice?.command ??
           (resume != null
               ? resume.family.resumeCommand(resume.sessionId)
-              : launch == 'terminal'
-              ? ''
               : _chatAgentCommand()),
       onStateChanged: onStateChanged,
       mounted: mounted,

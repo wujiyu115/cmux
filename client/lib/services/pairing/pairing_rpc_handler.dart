@@ -103,6 +103,8 @@ class PairingRpcHandler {
     required SessionCatalog catalog,
     required PairingFrameSender send,
     required PairingUploadOpener uploadOpener,
+    UploadCheckpoints? checkpoints,
+    String? deviceId,
     Duration batchWindow = const Duration(milliseconds: 5),
     PairingWorkspaceIndexProvider? workspaceIndex,
     PairingSessionActivator? activator,
@@ -156,6 +158,8 @@ class PairingRpcHandler {
         uploadReceiver ??
         PairingUploadReceiver(
           openTarget: uploadOpener,
+          checkpoints: checkpoints,
+          deviceId: deviceId,
           onAck: _sendUploadAck,
           caps: uploadCaps,
           chunkSize: uploadChunkSize,
@@ -242,7 +246,7 @@ class PairingRpcHandler {
       case 'session.launch':
         final launch = params['launch'];
         if (launch is! String ||
-            !pairingLaunchOptions.contains(launch) ||
+            !isPairingLaunch(launch) ||
             _workbench == null) {
           _replyError(id, 'session.launch unsupported');
           return;
@@ -272,6 +276,8 @@ class PairingRpcHandler {
       case 'upload.commit':
         // `_handleJson` is sync; the commit awaits the final flush and rename.
         unawaited(_uploadCommit(id, params));
+      case 'upload.pause':
+        unawaited(_uploadPause(id, params));
       case 'upload.abort':
         _uploadAbort(id, params);
       case 'ping':
@@ -967,6 +973,12 @@ class PairingRpcHandler {
   /// JSON-RPC `error` field: [_replyError] sends a bare string that the client
   /// turns into `Exception(message)`, so a structured code could not survive
   /// the trip. Do not "fix" this back to the error channel.
+  Future<void> _uploadPause(Object? id, Map<String, Object?> params) async {
+    final transferId = params['transferId'];
+    if (transferId is int) await _uploads.pause(transferId);
+    if (!_disposed) _replyResult(id, const {'ok': true});
+  }
+
   Future<void> _uploadBegin(Object? id, Map<String, Object?> params) async {
     final sub = params['sub'];
     final filename = params['filename'];
@@ -977,7 +989,7 @@ class PairingRpcHandler {
       return;
     }
     final entry = _catalog.resolve(record.catalogId);
-    if (entry == null) {
+    if (entry == null || entry.session != record.session) {
       _replyResult(id, const {'ok': false, 'code': 'no_target'});
       return;
     }
@@ -986,6 +998,11 @@ class PairingRpcHandler {
     final result = await _uploads.begin(
       workspaceId: entry.ref.workspaceId,
       cwd: record.session.runtimeTarget.workingDirectory,
+      pane: record.session,
+      resumeKey: params['resumeKey'] is String
+          ? params['resumeKey'] as String
+          : null,
+      fileTransfer: params['fileTransfer'] == true,
       filename: filename,
       size: size,
     );
@@ -997,6 +1014,8 @@ class PairingRpcHandler {
               'ok': true,
               'transferId': result.transferId,
               'chunkSize': result.chunkSize,
+              if (params['resumeKey'] != null) 'offset': result.offset,
+              if (result.landed != null) 'landed': result.landed,
             }
           : {'ok': false, 'code': result.code},
     );
@@ -1042,6 +1061,9 @@ class PairingRpcHandler {
   void _uploadAbort(Object? id, Map<String, Object?> params) {
     final transferId = params['transferId'];
     if (transferId is int) unawaited(_uploads.abandon(transferId));
+    if (params['resumeKey'] case final String key) {
+      unawaited(_uploads.discardPaused(key));
+    }
     _replyResult(id, const {'ok': true});
   }
 
@@ -1063,7 +1085,7 @@ class PairingRpcHandler {
     // directory, so abandoning is primarily about deleting those — a connection
     // that drops mid-upload must not leave a 300 MB `.tp-upload` behind. It also
     // releases the buffered tail each transfer still holds.
-    unawaited(_uploads.abandonAll());
+    unawaited(_uploads.disconnect());
     for (final record in _subs.values) {
       record.flushTimer?.cancel();
       record.listener?.cancel();

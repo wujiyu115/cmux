@@ -76,8 +76,7 @@ class WorkspaceTerminalEntry {
   /// transcript the second time the user switched views.
   final DateTime startedAt = DateTime.now();
 
-  /// What this pane is: a shell or a conversation. Fixed at creation — a chat
-  /// pane starts its agent, so there is nothing to flip afterwards.
+  /// Launch policy. Changing [view] never replays the launch command.
   final PaneMode mode;
 
   /// Captured at creation. Settings changes apply only to future panes.
@@ -149,6 +148,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
   WorkspaceTerminalGroup({
     this.workspaceId = '',
     this.onPaneDisposed,
+    this.onViewChanged,
     String Function()? workspaceLabel,
     TerminalNotificationBridgeFactory? notificationBridgeFactory,
     ShellCommandTrackerFactory? commandTrackerFactory,
@@ -161,6 +161,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
   /// Owning workspace tab id; empty in tests that build a bare group.
   final String workspaceId;
   final ValueChanged<String>? onPaneDisposed;
+  final ValueChanged<WorkspaceTerminalEntry>? onViewChanged;
 
   void _disposePane(WorkspaceTerminalEntry entry) {
     onPaneDisposed?.call(entry.id);
@@ -329,12 +330,19 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     return entry;
   }
 
-  void togglePaneView(String paneId) {
-    final entry = entryById(paneId);
-    if (entry == null) return;
-    entry._view = entry.view == PaneMode.chat
+  void togglePaneView(String paneId) => setPaneView(
+    paneId,
+    entryById(paneId)?.view == PaneMode.chat
         ? PaneMode.terminal
-        : PaneMode.chat;
+        : PaneMode.chat,
+  );
+
+  /// Absolute targets make delayed and repeated phone requests idempotent.
+  void setPaneView(String paneId, PaneMode view) {
+    final entry = entryById(paneId);
+    if (entry == null || entry.view == view) return;
+    entry._view = view;
+    onViewChanged?.call(entry);
     notifyListeners();
   }
 
@@ -622,19 +630,33 @@ class WorkspaceTerminalRegistry {
   /// prefer this over the side-effecting [groupFor].
   WorkspaceTerminalGroup? groupOf(String workspaceId) => _groups[workspaceId];
 
-  WorkspaceTerminalGroup groupFor(String workspaceId) =>
-      _groups.putIfAbsent(workspaceId, () {
-        final group = WorkspaceTerminalGroup(
-          workspaceId: workspaceId,
-          onPaneDisposed: chatTranscripts.unregister,
-          workspaceLabel: () => workspaceLabelResolver?.call(workspaceId) ?? '',
-          notificationBridgeFactory: _bridgeFactory,
-          commandTrackerFactory: _trackerFactory,
-        );
-        group.addListener(_changes.notify);
-        _changes.notify();
-        return group;
-      });
+  WorkspaceTerminalGroup groupFor(String workspaceId) => _groups.putIfAbsent(
+    workspaceId,
+    () {
+      final group = WorkspaceTerminalGroup(
+        workspaceId: workspaceId,
+        onPaneDisposed: chatTranscripts.unregister,
+        onViewChanged: (entry) {
+          final reader = chatTranscripts[entry.id];
+          if (reader == null || reader.rpc != null || entry.startsAgent) return;
+          if (entry.view == PaneMode.terminal) {
+            reader.pausePolling();
+          } else if (reader.sameTerminalCommand?.call() == true) {
+            reader.start();
+          } else {
+            // A different CLI may now own this shell. Resolve afresh.
+            chatTranscripts.unregister(entry.id);
+          }
+        },
+        workspaceLabel: () => workspaceLabelResolver?.call(workspaceId) ?? '',
+        notificationBridgeFactory: _bridgeFactory,
+        commandTrackerFactory: _trackerFactory,
+      );
+      group.addListener(_changes.notify);
+      _changes.notify();
+      return group;
+    },
+  );
 
   void disposeWorkspace(String workspaceId) {
     final group = _groups.remove(workspaceId);

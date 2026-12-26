@@ -1304,10 +1304,17 @@ Future<AppShell> buildAppShell({
           PaneMode.terminal,
       // Read through the cubit, not a cached copy: the phone's edit lands in the
       // same preferences the desktop's own settings screen writes.
-      paneDefaults: () => {
-        'mode': sessionPreferencesCubit.state.preferences.newPaneMode.wire,
-        'chatAgentCommand':
-            sessionPreferencesCubit.state.preferences.chatAgentCommand,
+      paneDefaults: () {
+        final prefs = sessionPreferencesCubit.state.preferences;
+        return {
+          'mode': prefs.newPaneMode.wire,
+          'chatAgentCommand': prefs.chatAgentCommand,
+          'agentCli': true,
+          'agentModes': {
+            for (final id in pairingLaunchOptions)
+              if (id != 'terminal') id: prefs.agentView(id).wire,
+          },
+        };
       },
       applyPaneDefaults: ({required mode, required chatAgentCommand}) async {
         await sessionPreferencesCubit.setNewPaneMode(mode);

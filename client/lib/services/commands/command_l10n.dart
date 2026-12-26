@@ -81,6 +81,7 @@ String? _titleForKey(AppLocalizations l10n, String titleL10nKey) {
     'shortcutsTerminalFocusPaneUp' => l10n.shortcutsTerminalFocusPaneUp,
     'shortcutsTerminalFocusPaneDown' => l10n.shortcutsTerminalFocusPaneDown,
     'shortcutsTerminalZoomPane' => l10n.shortcutsTerminalZoomPane,
+    'shortcutsTerminalToggleView' => l10n.shortcutsTerminalToggleView,
     'shortcutsTerminalEqualizePanes' => l10n.shortcutsTerminalEqualizePanes,
     'shortcutsTerminalClosePane' => l10n.shortcutsTerminalClosePane,
     'shortcutsTerminalLayoutSingle' => l10n.shortcutsTerminalLayoutSingle,

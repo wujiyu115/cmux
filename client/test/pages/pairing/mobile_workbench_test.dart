@@ -6,7 +6,19 @@ import 'package:teampilot/pages/pairing/mobile_workbench.dart';
 import 'package:teampilot/repositories/pairing_settings_repository.dart';
 import 'package:teampilot/services/pairing/pairing_client.dart';
 
+class _Desktop extends Fake implements PairingClient {
+  @override
+  Future<PairingPaneDefaults> paneDefaults() async =>
+      PairingPaneDefaults.fromWire({
+        'agentCli': true,
+        'agentModes': {'pi': 'chat', 'codex': 'terminal'},
+      });
+}
+
 class _Mobile extends PairingClientCubit {
+  @override
+  final PairingClient client = _Desktop();
+
   _Mobile() : super(settings: InMemoryPairingSettingsRepository()) {
     emit(
       const PairingClientState(
@@ -112,7 +124,9 @@ void main() {
 
       expect(client.calls, isEmpty);
       expect(find.text('Demo'), findsOneWidget);
-      await tap('Launch agent');
+      await tap('New tab');
+      expect(find.text('Use desktop'), findsOneWidget);
+      expect(find.text('Plain terminal'), findsOneWidget);
       for (final name in [
         'Codex',
         'Claude Code',

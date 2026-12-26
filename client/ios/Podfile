@@ -29,12 +29,10 @@ end
 
 require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
 
-# file_picker build flags, read by its podspec. iOS runs the pairing-client
-# shell (PairingMobileShell), which never calls FilePicker — every call site
-# lives in the desktop shell. Disabling the media picker drops the
-# DKImagePickerController + DKPhotoGallery pods; the audio picker was never
-# used on any platform. Document picking stays compiled in so the plugin keeps
-# a working entry point. Turning these back on requires `pod install` again.
+# file_picker build flags, read by its podspec. The paired workbench uses
+# FilePicker for document uploads, so document picking must stay compiled in.
+# The audio picker was never used on any platform. Turning these back on
+# requires `pod install` again.
 Pod::PICKER_MEDIA = false
 Pod::PICKER_AUDIO = false
 

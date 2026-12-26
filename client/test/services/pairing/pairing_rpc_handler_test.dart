@@ -364,7 +364,16 @@ void main() {
         'workspaceId': 'wsA',
         'launch': 'invalid command',
       });
+      for (final id in [
+        'cli:terminal',
+        'cli:pi --print',
+        'cli:cli:pi',
+        'cli:',
+      ]) {
+        call('session.launch', {'workspaceId': 'wsA', 'launch': id});
+      }
       expect(calls, isEmpty);
+      call('session.launch', {'workspaceId': 'wsA', 'launch': 'cli:pi'});
       call('session.launch', {
         'workspaceId': 'wsA',
         'launch': 'codex',
@@ -382,7 +391,7 @@ void main() {
       gate.complete();
       await Future<void>.delayed(Duration.zero);
       expect((decodeLast() as JsonFrame).data['error'], isNotNull);
-      expect(calls, ['launch/codex', 'p1/files']);
+      expect(calls, ['launch/cli:pi', 'launch/codex', 'p1/files']);
       verifyNever(() => session.writeRemoteInput(any()));
     },
   );

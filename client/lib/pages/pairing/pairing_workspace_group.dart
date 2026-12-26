@@ -317,8 +317,8 @@ class _Body extends StatelessWidget {
                           dimension: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.add_comment_outlined, size: 17),
-                  label: Text(l10n.mobileNewChat),
+                      : const Icon(Icons.add, size: 17),
+                  label: Text(l10n.newTabTitle),
                 ),
               TextButton.icon(
                 key: AppKeys.pairingOpenTerminalButton(workspace.workspaceId),

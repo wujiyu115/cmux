@@ -6,6 +6,9 @@ import 'package:synchronized/synchronized.dart';
 import '../../utils/logging/logger_utils.dart';
 import 'pairing_upload_target.dart';
 import 'upload_limits.dart';
+import 'pairing_workbench_files.dart';
+
+part 'upload_checkpoints.dart';
 
 /// Bytes per upload chunk on the wire, advertised to the phone in the
 /// `upload.begin` reply.
@@ -22,8 +25,19 @@ const uploadWireChunkSize = 256 * 1024;
 
 /// Result of [PairingUploadReceiver.begin].
 class UploadBeginResult {
-  const UploadBeginResult.ok(this.transferId, this.chunkSize) : code = null;
-  const UploadBeginResult.error(this.code) : transferId = 0, chunkSize = 0;
+  const UploadBeginResult.ok(
+    this.transferId,
+    this.chunkSize, {
+    this.offset = 0,
+    this.landed,
+  }) : code = null;
+  const UploadBeginResult.error(this.code)
+    : transferId = 0,
+      chunkSize = 0,
+      offset = 0,
+      landed = null;
+  final int offset;
+  final String? landed;
 
   final int transferId;
   final int chunkSize;
@@ -44,7 +58,9 @@ class UploadCommitResult {
 }
 
 class _Transfer {
-  _Transfer({required this.target, required this.declaredSize});
+  _Transfer({required this.target, required this.declaredSize, this.key});
+  final _UploadKey? key;
+  int flushing = 0;
 
   final PairingUploadTarget target;
   final int declaredSize;
@@ -99,7 +115,12 @@ class PairingUploadReceiver {
     this.caps = const PairingUploadCaps(),
     this.chunkSize = 64 * 1024,
     this.maxConcurrentTransfers = 4,
+    this.checkpoints,
+    this.deviceId,
   });
+  final UploadCheckpoints? checkpoints;
+  final String? deviceId;
+  bool _closed = false;
 
   final PairingUploadOpener openTarget;
 
@@ -125,7 +146,30 @@ class PairingUploadReceiver {
     required String cwd,
     required String filename,
     required int size,
+    String? resumeKey,
+    Object? pane,
+    bool fileTransfer = false,
   }) async {
+    if (_closed) return const UploadBeginResult.error('no_target');
+    if (resumeKey != null &&
+        (pane == null ||
+            checkpoints == null ||
+            deviceId == null ||
+            !RegExp(r'^[a-zA-Z0-9_-]{20,80}$').hasMatch(resumeKey))) {
+      return const UploadBeginResult.error('bad_resume');
+    }
+    if (fileTransfer &&
+        (resumeKey == null ||
+            !PairingWorkbenchFiles.allowed(filename) ||
+            filename.length > 200 ||
+            filename.startsWith('.') ||
+            RegExp(r'[<>"|?*]').hasMatch(filename) ||
+            RegExp(
+              r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)',
+              caseSensitive: false,
+            ).hasMatch(filename))) {
+      return const UploadBeginResult.error('bad_filename');
+    }
     // Validate before allocating a transfer id: allocating and then rejecting
     // would leave gaps in the id sequence that look like lost frames when
     // debugging. Order is filename → extension → size → capacity.
@@ -134,7 +178,9 @@ class PairingUploadReceiver {
     }
     // The extension both admits the file and picks its cap, so one lookup does
     // the work of two — a null means "not an allowed kind at all".
-    final maxBytes = caps.maxBytesFor(filename);
+    final maxBytes = fileTransfer
+        ? pairingFileLimit
+        : caps.maxBytesFor(filename);
     if (maxBytes == null) {
       return const UploadBeginResult.error('unsupported_type');
     }
@@ -147,6 +193,12 @@ class PairingUploadReceiver {
       return const UploadBeginResult.error('too_many');
     }
 
+    if (resumeKey != null) {
+      return _checkout(
+        (deviceId!, resumeKey),
+        (pane!, workspaceId, cwd, filename, size),
+      );
+    }
     final PairingUploadTarget target;
     try {
       target = await openTarget(
@@ -166,6 +218,10 @@ class PairingUploadReceiver {
       return const UploadBeginResult.error('no_target');
     }
 
+    if (_closed) {
+      await target.abort();
+      return const UploadBeginResult.error('no_target');
+    }
     final id = ++_nextId;
     _transfers[id] = _Transfer(target: target, declaredSize: size);
     return UploadBeginResult.ok(id, chunkSize);
@@ -185,12 +241,14 @@ class PairingUploadReceiver {
     final transfer = _transfers[transferId];
     // Unknown id: nothing to ack and nothing to abandon. The phone finds out at
     // commit or at its own ack timeout.
-    if (transfer == null) return;
+    if (transfer == null || transfer.dead) return;
     if (transfer.writeError != null) {
       unawaited(abandon(transferId));
       return;
     }
-    if (chunkIndex != transfer.nextIndex) {
+    if (chunkIndex != transfer.nextIndex ||
+        bytes.length > chunkSize ||
+        bytes.isEmpty) {
       // WebSocket preserves order, so a gap means something is wrong; writing a
       // file with a hole in it would be worse than failing.
       unawaited(abandon(transferId));
@@ -201,27 +259,33 @@ class PairingUploadReceiver {
       return;
     }
 
+    final maxBuffered = transfer.target.preferredFlushBytes + chunkSize * 16;
+    if (transfer.buffer.length + bytes.length > maxBuffered) {
+      unawaited(abandon(transferId));
+      return;
+    }
     transfer.buffer.add(bytes);
     transfer.received += bytes.length;
     transfer.nextIndex++;
 
     if (transfer.buffer.length < transfer.target.preferredFlushBytes) {
-      onAck(transferId, transfer.received);
+      if (transfer.flushing == 0) onAck(transferId, transfer.received);
       return;
     }
-
-    // takeBytes() leaves a fresh buffer behind, so the next chunk accumulates
-    // independently of the flush now in flight.
-    final pending = transfer.buffer.takeBytes();
-    final high = transfer.received;
+    if (transfer.flushing > 0) return;
+    transfer.flushing = 1;
     unawaited(
       transfer.lock.synchronized(() async {
-        if (transfer.dead) return;
         try {
-          await transfer.target.append(pending);
-          // The withheld ack. Sending it here rather than above is what makes
-          // the phone's credit window wait for the disk.
-          if (!transfer.dead) onAck(transferId, high);
+          // Drain again if more chunks arrived while waiting for a slow disk.
+          // No new chunk is acknowledged until every queued full buffer lands.
+          while (!transfer.dead &&
+              transfer.buffer.length >= transfer.target.preferredFlushBytes) {
+            await transfer.target.append(transfer.buffer.takeBytes());
+          }
+          if (!transfer.dead && _transfers[transferId] == transfer) {
+            onAck(transferId, transfer.received);
+          }
         } on Object catch (e, st) {
           transfer.writeError = e;
           AppLogger.instance.w(
@@ -229,6 +293,8 @@ class PairingUploadReceiver {
             error: e,
             stackTrace: st,
           );
+        } finally {
+          transfer.flushing = 0;
         }
       }),
     );
@@ -248,29 +314,92 @@ class PairingUploadReceiver {
     // Drop it before touching the target: whether the write succeeds or throws,
     // the transfer must not linger in the table.
     _transfers.remove(transferId);
+    final key = transfer.key;
+    final item = key == null ? null : checkpoints!._items[key];
+    item?.detach = null;
+    item?.expiry = null;
     try {
       // Inside the same lock, so the tail lands after every queued flush.
       return await transfer.lock.synchronized(() async {
+        if (transfer.dead) throw StateError('Upload cancelled');
         final error = transfer.writeError;
         if (error != null) throw error;
         final tail = transfer.buffer.takeBytes();
         if (tail.isNotEmpty) await transfer.target.append(tail);
-        return UploadCommitResult.ok(await transfer.target.commit());
+        final path = await transfer.target.commit();
+        if (item != null && key != null) {
+          item.landed = path;
+          item.transfer = null;
+          if (!checkpoints!._closed) checkpoints!._expire(key, item);
+        }
+        return UploadCommitResult.ok(path);
       });
     } on Object catch (e, st) {
+      transfer.writeError = e;
       AppLogger.instance.w(
         'Pairing upload commit failed ($e)',
         error: e,
         stackTrace: st,
       );
+      if (key != null) checkpoints!._items.remove(key);
       await transfer.target.abort();
       return const UploadCommitResult.error('write_failed');
     }
   }
 
+  Future<void> discardPaused(String resumeKey) async {
+    final store = checkpoints;
+    final owner = deviceId;
+    if (store == null || owner == null) return;
+    final key = (owner, resumeKey);
+    final item = store._items[key];
+    // An explicit cancel can beat the paused state on the wire. Abort either a
+    // live or a parked transfer; a landed file is left in the user's directory.
+    if (item != null && item.landed == null) {
+      await store._discard(key);
+    }
+  }
+
+  Future<void> pause(int id, {bool scheduleExpiry = true}) async {
+    final t = _transfers.remove(id);
+    if (t == null) return;
+    final key = t.key;
+    if (key == null) {
+      t.dead = true;
+      await t.lock.synchronized(t.target.abort);
+      return;
+    }
+    final store = checkpoints!;
+    final item = store._items[key];
+    if (item == null) return;
+    item.detach = null;
+    if (scheduleExpiry) {
+      store._expire(key, item);
+    } else {
+      item.expiry?.cancel();
+      item.expiry = null;
+    }
+    await t.lock.synchronized(() async {
+      if (t.dead || t.writeError != null) return;
+      final tail = t.buffer.takeBytes();
+      try {
+        if (tail.isNotEmpty) await t.target.append(tail);
+      } on Object catch (e) {
+        t.writeError = e;
+      }
+    });
+    if (t.writeError != null) await store._discard(key);
+  }
+
+  Future<void> disconnect() {
+    _closed = true;
+    return Future.wait(_transfers.keys.toList().map(pause));
+  }
+
   Future<void> abandon(int id) async {
     final transfer = _transfers.remove(id);
     if (transfer == null) return;
+    if (transfer.key case final key?) return checkpoints!._discard(key);
     // Set synchronously so a flush already queued behind the lock skips its
     // write; then abort *inside* the lock, so deleting the part-file cannot race
     // an in-flight append that would recreate it.

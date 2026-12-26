@@ -277,6 +277,16 @@ class PiRpcChat extends RpcChat {
   String? _level;
   int? _tokens, _percent;
   List<String> _commands = const [];
+
+  /// Re-read the live Pi catalog when the phone opens the picker. Coalesce
+  /// overlapping reads without retrying any prompt or changing the session.
+  void refreshCatalog() {
+    if (!connected || !_ready || failed) return;
+    for (final type in ['get_commands', 'get_available_models']) {
+      if (!_requests.containsValue(type)) _request(type);
+    }
+  }
+
   String? _model, _session, _error;
   bool _ready = false, _busy = false;
   int _seq = 0, _message = 0;
@@ -598,6 +608,8 @@ class PiRpcChat extends RpcChat {
             _percent = ((data['contextUsage'] as Map?)?['percent'] as num?)
                 ?.round();
           case 'get_available_models':
+            if (data['models'] is! List) break;
+            _models.clear();
             for (final model
                 in (data['models'] as List? ?? const []).whereType<Map>()) {
               final label = _modelLabel(model);
@@ -616,6 +628,7 @@ class PiRpcChat extends RpcChat {
             ];
           case 'set_model':
             _model = _modelLabel(data) ?? _model;
+            refreshCatalog();
             _levels = const [];
             _request('get_state');
             _error = null;

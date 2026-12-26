@@ -60,6 +60,132 @@ void main() {
     acks = [];
   });
 
+  group('file checkpoints', () {
+    Future<UploadBeginResult> fileBegin(
+      PairingUploadReceiver receiver,
+      String key, {
+      String pane = 'p1',
+      int size = 8,
+      String name = 'video.bin',
+    }) => receiver.begin(
+      workspaceId: 'ws-1',
+      cwd: '/home/dev/app',
+      filename: name,
+      size: size,
+      resumeKey: key,
+      pane: pane,
+      fileTransfer: true,
+    );
+    const key = '12345678-1234-4234-8234-123456789012';
+    PairingUploadReceiver resumable(
+      UploadCheckpoints store, {
+      String device = 'phone-1',
+    }) => PairingUploadReceiver(
+      openTarget: opener.call,
+      onAck: (id, received) => acks.add((transferId: id, received: received)),
+      chunkSize: 4,
+      checkpoints: store,
+      deviceId: device,
+    );
+
+    test(
+      'disconnect keeps only the file target and resumes authoritative bytes',
+      () async {
+        final store = UploadCheckpoints();
+        addTearDown(store.dispose);
+        final first = resumable(store);
+        final begin = await fileBegin(first, key);
+        first.chunk(begin.transferId, 0, [1, 2, 3, 4]);
+        await first.disconnect();
+        expect(target.abortCount, 0);
+        expect(acks.last.received, 4);
+
+        final second = resumable(store);
+        final resumed = await fileBegin(second, key);
+        expect(resumed.offset, 4);
+        expect(opener.opens, hasLength(1));
+        second.chunk(resumed.transferId, 0, [5, 6, 7, 8]);
+        final committed = await second.commit(resumed.transferId);
+        expect(committed.isOk, isTrue);
+        expect(target.appends.expand((e) => e).toList(), [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+        ]);
+        await second.disconnect();
+        // A lost commit reply can be reconciled without copying the file again.
+        final third = resumable(store);
+        final replay = await fileBegin(third, key);
+        expect(replay.landed, target.path);
+        expect(opener.opens, hasLength(1));
+        expect(target.commitCount, 1);
+      },
+    );
+
+    test(
+      'binding rejects another pane or device and expiry removes its part',
+      () async {
+        final store = UploadCheckpoints(
+          lifetime: const Duration(milliseconds: 30),
+        );
+        final receiver = resumable(store);
+        final begin = await fileBegin(receiver, key);
+        receiver.chunk(begin.transferId, 0, [1]);
+        await receiver.disconnect();
+        final other = resumable(store);
+        expect((await fileBegin(other, key, pane: 'p2')).code, 'changed');
+        final otherDevice = resumable(store, device: 'phone-2');
+        final wrongPhone = await otherDevice.begin(
+          workspaceId: 'ws-1',
+          cwd: '/home/dev/app',
+          filename: 'video.bin',
+          size: 8,
+          resumeKey: key,
+          pane: 'p1',
+          fileTransfer: true,
+        );
+        expect(wrongPhone.offset, 0);
+        expect(opener.opens, hasLength(2));
+        await otherDevice.abandon(wrongPhone.transferId);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(target.abortCount, greaterThanOrEqualTo(1));
+      },
+    );
+
+    test(
+      'file limits enforce size, filenames and authenticated pairing',
+      () async {
+        final receiver = resumable(UploadCheckpoints());
+        expect(
+          (await fileBegin(receiver, key, size: pairingFileLimit + 1)).code,
+          'too_large',
+        );
+        expect(
+          (await fileBegin(receiver, key, name: '.env')).code,
+          'bad_filename',
+        );
+        expect(
+          (await build().begin(
+            workspaceId: 'ws-1',
+            cwd: '/a',
+            filename: 'video.bin',
+            size: 2,
+            resumeKey: key,
+            pane: 'p1',
+            fileTransfer: true,
+          )).code,
+          'bad_resume',
+        );
+        expect(opener.opens, isEmpty);
+      },
+    );
+  });
+
   group('begin', () {
     test('returns a transfer id and the host-chosen chunk size', () async {
       final receiver = build(chunkSize: 4);

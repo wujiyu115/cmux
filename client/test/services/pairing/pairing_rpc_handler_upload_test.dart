@@ -35,6 +35,9 @@ class _RecordingReceiver implements PairingUploadReceiver {
 
   @override
   Future<UploadBeginResult> begin({
+    String? resumeKey,
+    Object? pane,
+    bool fileTransfer = false,
     required String workspaceId,
     required String cwd,
     required String filename,
@@ -65,6 +68,22 @@ class _RecordingReceiver implements PairingUploadReceiver {
 
   @override
   Future<void> abandonAll() async => abandonAllCount++;
+
+  @override
+  Future<void> disconnect() async => abandonAllCount++;
+
+  @override
+  Future<void> pause(int id, {bool scheduleExpiry = true}) async =>
+      abandonedIds.add(id);
+
+  @override
+  Future<void> discardPaused(String resumeKey) async {}
+
+  @override
+  UploadCheckpoints? get checkpoints => null;
+
+  @override
+  String? get deviceId => null;
 
   @override
   PairingUploadOpener get openTarget => throw UnimplementedError();
@@ -408,6 +427,10 @@ void main() {
     // Not only to release memory: each live transfer owns a part-file in the
     // user's working directory, and abandoning is what deletes it.
     handler.dispose();
-    expect(receiver.abandonAllCount, 1);
+    expect(
+      receiver.abandonAllCount,
+      1,
+      reason: 'connection close detaches uploads for checkpointing',
+    );
   });
 }

@@ -18,6 +18,8 @@ class PairingWorkbenchFiles {
   final Filesystem fs;
   final String root;
   static const limit = 128 << 10;
+  static const downloadChunk = 256 << 10;
+  static const downloadLimit = 16 << 30;
   static final _writes = LockPool();
 
   static bool allowed(String name) {
@@ -115,6 +117,62 @@ class PairingWorkbenchFiles {
       if (text != original) await fs.atomicWrite(path, updated);
     });
   }
+
+  /// Next chunk of a file larger than the preview limit, for the host
+  /// downloader. Every ancestor is re-validated and the file identity
+  /// (size + modified time) must stay stable across the read.
+  Future<Map<String, Object?>> download(
+    List<String> parts, {
+    required int offset,
+    required String? version,
+    required void Function() check,
+  }) async {
+    if (parts.isEmpty || offset < 0) throw const FormatException();
+    final p = fs.pathContext;
+    check();
+    final current = await _resolve(parts);
+    check();
+    final stat = await fs.stat(current);
+    if (stat.isSymlink || stat.isDirectory || !stat.isFile) {
+      throw const FormatException();
+    }
+    final size = stat.size;
+    if (size == null || size < 0 || size > downloadLimit || offset > size) {
+      throw const FormatException();
+    }
+    final currentVersion = _identity(stat);
+    if (offset > 0) {
+      if (version == null) throw const FormatException();
+      if (version != currentVersion) throw StateError('File changed');
+    }
+    final remaining = size - offset;
+    final length = remaining < downloadChunk ? remaining : downloadChunk;
+    check();
+    final bytes = length == 0
+        ? const <int>[]
+        : await fs.readBytesRange(current, offset, length);
+    check();
+    final again = await _resolve(parts);
+    final after = await fs.stat(again);
+    check();
+    if (!p.equals(again, current) ||
+        after.isSymlink ||
+        !after.isFile ||
+        _identity(after) != currentVersion) {
+      throw StateError('File changed');
+    }
+    if (bytes == null || bytes.length != length) {
+      throw StateError('File changed');
+    }
+    return {
+      'size': size,
+      'version': currentVersion,
+      'data': base64Encode(bytes),
+    };
+  }
+
+  static String _identity(FsStat stat) =>
+      '${stat.size}:${stat.mtime?.microsecondsSinceEpoch ?? 0}';
 
   Future<Map<String, Object?>> read(List<String> parts) async {
     final current = await _resolve(parts);

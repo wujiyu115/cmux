@@ -129,6 +129,7 @@ void main() {
       CommandIds.terminalPaneFocusUp,
       CommandIds.terminalPaneFocusDown,
       CommandIds.terminalPaneZoom,
+      CommandIds.terminalPaneToggleView,
       CommandIds.terminalPaneEqualize,
       CommandIds.terminalPaneClose,
       CommandIds.terminalLayoutSingle,

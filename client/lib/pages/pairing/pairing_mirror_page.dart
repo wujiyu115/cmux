@@ -16,6 +16,7 @@ import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/chat/chat_transcript_row.dart';
 import '../../services/chat/pi_branch.dart';
+import '../../widgets/session_pane_view.dart';
 import '../home_workspace/workspace/chat/chat_transcript_pane.dart';
 import '../../cubits/voice_input_cubit.dart';
 import '../../repositories/mobile_toolbar_repository.dart';
@@ -29,6 +30,9 @@ import '../../utils/shell_quote.dart';
 import '../../utils/ui/app_keys.dart';
 import 'mobile_toolbar/mobile_bottom_slot.dart';
 import 'mirror_actions_sheet.dart';
+import 'mirror_chat_header.dart';
+import 'mirror_chat_voice.dart';
+import 'mobile_transfer_bar.dart';
 import 'mobile_workbench.dart';
 import 'mirror_diff_page.dart';
 import 'pairing_reconnect_strip.dart';
@@ -72,6 +76,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   /// read is a `git status` on the host, and between turns the answer does not
   /// change on its own.
   final _changeCount = ValueNotifier<int?>(null);
+  String _branch = '';
   Timer? _changeDebounce;
   int _changeTicket = 0;
   bool _turnEnded = false;
@@ -139,6 +144,8 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   bool _workbench = false;
   bool _composerSupport = false;
   bool _readingChat = false;
+  bool _switchingView = false;
+  int _viewGeneration = 0;
   final _chatMode = ValueNotifier<bool>(false);
   final _chatRows = ValueNotifier<ChatTranscriptSnapshot>(
     const ChatTranscriptSnapshot(),
@@ -209,6 +216,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     // Recognized speech goes into the composer's controller, not into cubit
     // state: a per-result emit would rebuild the panel on every spoken word.
     _transcripts = _voice.transcripts.listen((text) {
+      if (_chatMode.value) return;
       _composerText.value = insertTranscript(_composerText.value, text);
     });
 
@@ -239,6 +247,8 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   void didUpdateWidget(PairingMirrorPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.generation == oldWidget.generation) return;
+    _viewGeneration++;
+    _readingChat = _switchingView = false;
     final cubit = context.read<PairingClientCubit>();
     _changeTicket++;
     _gitRunning = _gitDirty = false;
@@ -267,14 +277,105 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     unawaited(_refreshChangeCount());
   }
 
-  Future<void> _refreshChatView() async {
-    if (_readingChat) return;
+  /// A successful chat.action means the host wrote the request. Wait for the
+  /// agent's own state before unlocking send with a different model or effort.
+  Future<bool> _chatAction(
+    String action,
+    String value,
+    String? requestId,
+  ) async {
+    final client = context.read<PairingClientCubit>();
+    final setting = action == 'model' || action == 'effort';
+    if (!setting) return client.chatAction(action, value, requestId);
+    final id = client.state.activeCatalogId;
+    final generation = _viewGeneration;
+    final initial = _chatRows.value;
+    if (initial.busy || !_chatMode.value || id == null) return false;
+    if (!await client.chatAction(action, value, requestId)) return false;
+    for (var attempt = 0; attempt < 12; attempt++) {
+      if (attempt != 0) {
+        await Future<void>.delayed(
+          Duration(milliseconds: attempt < 4 ? 180 : 550),
+        );
+      }
+      if (!mounted ||
+          generation != _viewGeneration ||
+          client.state.activeCatalogId != id ||
+          client.state.reconnecting ||
+          !_chatMode.value) {
+        return false;
+      }
+      await _refreshChatView();
+      if (!mounted ||
+          generation != _viewGeneration ||
+          client.state.activeCatalogId != id ||
+          !_chatMode.value) {
+        return false;
+      }
+      final latest = _chatRows.value;
+      final c = latest.controls;
+      if (latest.sessionId != initial.sessionId ||
+          c == null ||
+          c.failed ||
+          latest.family != initial.family) {
+        return false;
+      }
+      if (c.ready && (action == 'model' ? c.model : c.effort) == value) {
+        return true;
+      }
+      if (c.error != null && c.error != initial.controls?.error) return false;
+    }
+    return false;
+  }
+
+  Future<void> _switchView() async {
+    final client = context.read<PairingClientCubit>();
+    final id = client.state.activeCatalogId;
+    if (!_workbench ||
+        _switchingView ||
+        client.state.reconnecting ||
+        id == null) {
+      return;
+    }
+    final target = _chatMode.value ? 'terminal' : 'chat';
+    final generation = ++_viewGeneration;
+    _readingChat = false;
+    setState(() => _switchingView = true);
+    FocusScope.of(context).unfocus();
+    _voice.stopListening();
+    try {
+      final result = await client.workbench(id, 'view', {'mode': target});
+      if (result['mode'] != target) throw StateError('View change rejected');
+    } on Object {
+      if (mounted &&
+          generation == _viewGeneration &&
+          client.state.activeCatalogId == id) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.mobileWorkbenchFailed)),
+        );
+      }
+    } finally {
+      if (mounted && generation == _viewGeneration) {
+        await _refreshChatView(afterSwitch: true);
+        if (mounted && generation == _viewGeneration) {
+          setState(() => _switchingView = false);
+        }
+      }
+    }
+  }
+
+  Future<void> _refreshChatView({bool afterSwitch = false}) async {
+    if (_readingChat || (_switchingView && !afterSwitch)) return;
+    final generation = _viewGeneration;
     _readingChat = true;
     final client = context.read<PairingClientCubit>();
     final id = client.state.activeCatalogId;
     try {
       final view = await client.chatView();
-      if (!mounted || view == null || client.state.activeCatalogId != id) {
+      if (!mounted ||
+          generation != _viewGeneration ||
+          view == null ||
+          client.state.activeCatalogId != id) {
         return;
       }
       if (_chatActions != view.actions ||
@@ -302,14 +403,18 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
           _queueChanges();
         }
       }
-      _chatMode.value = view.isChat;
+      if (_chatMode.value != view.isChat) {
+        _voice.stopListening();
+        _chatMode.value = view.isChat;
+      }
+      if (!view.isChat) return;
       _chatRows.value =
           view.transcript ??
           const ChatTranscriptSnapshot(
             unavailable: ChatTranscriptUnavailable.noSessionFile,
           );
     } finally {
-      _readingChat = false;
+      if (generation == _viewGeneration) _readingChat = false;
     }
   }
 
@@ -328,6 +433,8 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
       _queueChanges();
       return;
     }
+    final branch = changes?.branch ?? '';
+    if (branch != _branch) setState(() => _branch = branch);
     _changeCount.value = changes == null || !changes.isRepository
         ? null
         : changes.files.length;
@@ -447,6 +554,28 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
 
   /// Second-level menu behind the nav bar's more icon: git changes for the
   /// mirrored pane's repo, or a jump back to the live edge of the scrollback.
+  Future<void> _openWorkbench() async {
+    final cubit = context.read<PairingClientCubit>();
+    final id = cubit.state.activeCatalogId;
+    if (id == null || cubit.state.reconnecting) return;
+    FocusScope.of(context).unfocus();
+    _voice.stopListening();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MobileWorkbench(
+          cubit: cubit,
+          catalogId: id,
+          chat: _chatMode.value,
+          supported: _workbench,
+        ),
+      ),
+    );
+    if (mounted) {
+      unawaited(_refreshChatView());
+      unawaited(_refreshChangeCount());
+    }
+  }
+
   Future<void> _showActionsMenu() async {
     final action = await showMirrorActionsSheet(
       context,
@@ -521,6 +650,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
         }
       },
       child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         key: AppKeys.pairingMirrorPage,
         body: SafeArea(
           bottom: false,
@@ -528,60 +658,76 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
             children: [
               ValueListenableBuilder<String>(
                 valueListenable: _engine.title,
-                builder: (context, title, _) => PairingNavBar(
-                  title: paneTitle ?? title,
-                  onBack: cubit.leaveMirror,
-                  // Changed files are reachable from *here* rather than only
-                  // from the workspace list: the reader is watching an agent
-                  // work in this terminal, and leaving the mirror to see what it
-                  // touched is exactly the trip worth avoiding.
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: context.l10n.mobileWorkbench,
-                        icon: const Icon(
-                          Icons.dashboard_customize_outlined,
-                          size: 22,
-                        ),
-                        onPressed: offline
-                            ? null
-                            : () async {
-                                final id = cubit.state.activeCatalogId;
-                                if (id == null) return;
-                                FocusScope.of(context).unfocus();
-                                await Navigator.of(context).push<void>(
-                                  MaterialPageRoute(
-                                    builder: (_) => MobileWorkbench(
-                                      cubit: cubit,
-                                      catalogId: id,
-                                      chat: _chatMode.value,
-                                      supported: _workbench,
+                builder: (context, title, _) => ValueListenableBuilder<bool>(
+                  valueListenable: _chatMode,
+                  builder: (context, chat, _) => chat
+                      ? MirrorChatHeader(
+                          title: paneTitle ?? title,
+                          branch: _branch,
+                          offline: offline,
+                          switchView: !_workbench ? null : _switchView,
+                          workbench: _openWorkbench,
+                          more: ValueListenableBuilder<int?>(
+                            valueListenable: _changeCount,
+                            builder: (context, count, _) => MirrorChangesAction(
+                              count: count,
+                              onTap: _showActionsMenu,
+                            ),
+                          ),
+                        )
+                      : PairingNavBar(
+                          title: paneTitle ?? title,
+                          onBack: cubit.leaveMirror,
+                          // Changed files are reachable from *here* rather than only
+                          // from the workspace list: the reader is watching an agent
+                          // work in this terminal, and leaving the mirror to see what it
+                          // touched is exactly the trip worth avoiding.
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_workbench)
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: _chatMode,
+                                  builder: (context, chat, _) => IconButton(
+                                    tooltip: chat
+                                        ? context.l10n.mobileToTerminal
+                                        : context.l10n.mobileToChat,
+                                    icon: Icon(
+                                      chat
+                                          ? Icons.terminal
+                                          : Icons.forum_outlined,
+                                      size: 22,
                                     ),
+                                    onPressed: offline || _switchingView
+                                        ? null
+                                        : _switchView,
                                   ),
-                                );
-                                if (mounted) {
-                                  unawaited(_refreshChatView());
-                                  unawaited(_refreshChangeCount());
-                                }
-                              },
-                      ),
-                      ValueListenableBuilder<int?>(
-                        valueListenable: _changeCount,
-                        builder: (context, count, _) => MirrorChangesAction(
-                          count: count,
-                          onTap: () => _showActionsMenu(),
+                                ),
+                              IconButton(
+                                tooltip: context.l10n.mobileWorkbench,
+                                icon: const Icon(
+                                  Icons.dashboard_customize_outlined,
+                                  size: 22,
+                                ),
+                                onPressed: offline ? null : _openWorkbench,
+                              ),
+                              ValueListenableBuilder<int?>(
+                                valueListenable: _changeCount,
+                                builder: (context, count, _) =>
+                                    MirrorChangesAction(
+                                      count: count,
+                                      onTap: () => _showActionsMenu(),
+                                    ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
               PairingReconnectStrip(cubit: cubit),
+              MobileTransferBar(cubit: cubit.transfers),
               Expanded(
-                // The desktop decides whether this pane is a terminal or a
-                // conversation; the phone follows. Both drive the same PTY, so
-                // flipping the mode on the desktop never interrupts the agent.
+                // Both devices observe the same host-confirmed view.
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _chatMode,
                   builder: (context, isChat, _) {
@@ -596,188 +742,236 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                           local &&
                           _chatRows.value.family == 'pi' &&
                           _chatRows.value.sessionId != null;
-                      return ChatTranscriptPane(
-                        transcript: _chatRows,
-                        workspaceId: offline ? null : mirrorDraftScope(cubit),
-                        label: id,
-                        searchFiles: assist
-                            ? (q) async {
-                                final data = await cubit.workbench(
-                                  id,
-                                  'mentions',
-                                  {'query': q},
-                                );
-                                return (data['items'] as List)
-                                    .whereType<String>()
-                                    .toList();
-                              }
-                            : null,
-                        listTemplates: assist
-                            ? () async {
-                                final data = await cubit.workbench(
-                                  id,
-                                  'templates',
-                                );
-                                return [
-                                  for (final item
-                                      in (data['items'] as List)
-                                          .whereType<Map>())
-                                    item.cast<String, String>(),
-                                ];
-                              }
-                            : null,
-                        onTemplateUsed: assist
-                            ? (scope, templateId) async {
-                                await cubit.workbench(id, 'templateUsed', {
-                                  'scope': scope,
-                                  'id': templateId,
-                                });
-                              }
-                            : null,
-                        sideQuestion: local
-                            ? (sid, ticket, question) async {
-                                if (!mounted ||
-                                    cubit.state.activeCatalogId != id) {
-                                  return false;
+                      return SessionPaneView(
+                        key: ValueKey(id),
+                        chat: true,
+                        child: ChatTranscriptPane(
+                          transcript: _chatRows,
+                          mobile: true,
+                          mobileDrafts: cubit.chatDrafts,
+                          loadAgentOptions: _workbench && !offline && id != null
+                              ? () async {
+                                  final result = await cubit.workbench(
+                                    id,
+                                    'agentOptions',
+                                  );
+                                  if (mounted &&
+                                      cubit.state.activeCatalogId == id) {
+                                    unawaited(_refreshChatView());
+                                  }
+                                  return result;
                                 }
-                                final result = await cubit
-                                    .workbench(id, 'sideQuestion', {
-                                      'sessionId': sid,
-                                      'ticket': ticket,
-                                      'question': question,
-                                    });
-                                final next = result['catalogId'];
-                                if (!mounted ||
-                                    cubit.state.activeCatalogId != id ||
-                                    next is! String) {
-                                  return false;
+                              : null,
+                          switchAgent: _workbench && !offline && id != null
+                              ? (choice) async {
+                                  if (!mounted ||
+                                      !_chatMode.value ||
+                                      cubit.state.activeCatalogId != id) {
+                                    return false;
+                                  }
+                                  await _voice.stopListening();
+                                  if (!mounted ||
+                                      !_chatMode.value ||
+                                      cubit.state.activeCatalogId != id) {
+                                    return false;
+                                  }
+                                  return cubit.switchChatAgent(
+                                    id,
+                                    choice.value,
+                                    launch: choice.launch,
+                                  );
                                 }
-                                await cubit.openSession(next);
-                                return cubit.state.activeCatalogId == next;
-                              }
-                            : null,
-                        saveTemplate: assist
-                            ? (item) async =>
-                                  (await cubit.workbench(id, 'saveTemplate', {
-                                    'item': item,
-                                  }))['ok'] ==
-                                  true
-                            : null,
-                        fork: local
-                            ? () async {
-                                final result = await cubit.workbench(
-                                  id,
-                                  'fork',
-                                  {'sessionId': _chatRows.value.sessionId},
-                                );
-                                if (!mounted ||
-                                    cubit.state.activeCatalogId != id ||
-                                    result['catalogId'] is! String) {
-                                  return false;
-                                }
-                                await cubit.openSession(
-                                  result['catalogId'] as String,
-                                );
-                                return cubit.state.activeCatalogId ==
-                                    result['catalogId'];
-                              }
-                            : null,
-                        listForkMessages: forkable
-                            ? () => _listForkMessages(cubit, id)
-                            : null,
-                        forkFrom: forkable
-                            ? (entryId) => _forkFrom(cubit, id, entryId)
-                            : null,
-                        changes: ValueListenableBuilder<int?>(
-                          valueListenable: _changeCount,
-                          builder: (context, count, _) {
-                            if (offline ||
-                                !_turnEnded ||
-                                count == null ||
-                                count == 0) {
-                              return const SizedBox.shrink();
-                            }
-                            return Align(
-                              alignment: Alignment.centerLeft,
-                              child: ActionChip(
-                                avatar: const Icon(Icons.difference_outlined),
-                                label: Text(
-                                  context.l10n.chatTurnChangesWorktreeCount(
-                                    count,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                onPressed: () =>
-                                    showMirrorChangesSheet(context, cubit),
+                              : null,
+                          mobileVoice: (controller, enabled, foreground) =>
+                              MirrorChatVoice(
+                                controller: controller,
+                                enabled: enabled,
+                                foreground: foreground,
                               ),
-                            );
-                          },
+                          onShowTerminal: _workbench && !offline
+                              ? _switchView
+                              : null,
+                          workspaceId: offline ? null : mirrorDraftScope(cubit),
+                          label: id,
+                          searchFiles: assist
+                              ? (q) async {
+                                  final data = await cubit.workbench(
+                                    id,
+                                    'mentions',
+                                    {'query': q},
+                                  );
+                                  return (data['items'] as List)
+                                      .whereType<String>()
+                                      .toList();
+                                }
+                              : null,
+                          listTemplates: assist
+                              ? () async {
+                                  final data = await cubit.workbench(
+                                    id,
+                                    'templates',
+                                  );
+                                  return [
+                                    for (final item
+                                        in (data['items'] as List)
+                                            .whereType<Map>())
+                                      item.cast<String, String>(),
+                                  ];
+                                }
+                              : null,
+                          onTemplateUsed: assist
+                              ? (scope, templateId) async {
+                                  await cubit.workbench(id, 'templateUsed', {
+                                    'scope': scope,
+                                    'id': templateId,
+                                  });
+                                }
+                              : null,
+                          sideQuestion: local
+                              ? (sid, ticket, question) async {
+                                  if (!mounted ||
+                                      cubit.state.activeCatalogId != id) {
+                                    return false;
+                                  }
+                                  final result = await cubit
+                                      .workbench(id, 'sideQuestion', {
+                                        'sessionId': sid,
+                                        'ticket': ticket,
+                                        'question': question,
+                                      });
+                                  final next = result['catalogId'];
+                                  if (!mounted ||
+                                      cubit.state.activeCatalogId != id ||
+                                      next is! String) {
+                                    return false;
+                                  }
+                                  await cubit.openSession(next);
+                                  return cubit.state.activeCatalogId == next;
+                                }
+                              : null,
+                          saveTemplate: assist
+                              ? (item) async =>
+                                    (await cubit.workbench(id, 'saveTemplate', {
+                                      'item': item,
+                                    }))['ok'] ==
+                                    true
+                              : null,
+                          fork: local
+                              ? () async {
+                                  final result = await cubit.workbench(
+                                    id,
+                                    'fork',
+                                    {'sessionId': _chatRows.value.sessionId},
+                                  );
+                                  if (!mounted ||
+                                      cubit.state.activeCatalogId != id ||
+                                      result['catalogId'] is! String) {
+                                    return false;
+                                  }
+                                  await cubit.openSession(
+                                    result['catalogId'] as String,
+                                  );
+                                  return cubit.state.activeCatalogId ==
+                                      result['catalogId'];
+                                }
+                              : null,
+                          listForkMessages: forkable
+                              ? () => _listForkMessages(cubit, id)
+                              : null,
+                          forkFrom: forkable
+                              ? (entryId) => _forkFrom(cubit, id, entryId)
+                              : null,
+                          changes: ValueListenableBuilder<int?>(
+                            valueListenable: _changeCount,
+                            builder: (context, count, _) {
+                              if (offline ||
+                                  !_turnEnded ||
+                                  count == null ||
+                                  count == 0) {
+                                return const SizedBox.shrink();
+                              }
+                              return Align(
+                                alignment: Alignment.centerLeft,
+                                child: ActionChip(
+                                  avatar: const Icon(Icons.difference_outlined),
+                                  label: Text(
+                                    context.l10n.chatTurnChangesWorktreeCount(
+                                      count,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  onPressed: () =>
+                                      showMirrorChangesSheet(context, cubit),
+                                ),
+                              );
+                            },
+                          ),
+                          canSend: !offline,
+                          // The host built this pane as a conversation, so its
+                          // agent is running even while the store still has no
+                          // file for it (`pi` writes one at the first prompt).
+                          // Without this the phone would read "no session file"
+                          // as "no agent" and lock the composer on a pane that is
+                          // perfectly able to take a prompt.
+                          agentStarting: true,
+                          background: Theme.of(context).colorScheme.surface,
+                          foreground: Theme.of(context).colorScheme.onSurface,
+                          onAction: _chatActions && !offline
+                              ? _chatAction
+                              : null,
+                          onSend: (text) =>
+                              cubit.sendInput(utf8.encode('$text\r')),
                         ),
-                        canSend: !offline,
-                        // The host built this pane as a conversation, so its
-                        // agent is running even while the store still has no
-                        // file for it (`pi` writes one at the first prompt).
-                        // Without this the phone would read "no session file"
-                        // as "no agent" and lock the composer on a pane that is
-                        // perfectly able to take a prompt.
-                        agentStarting: true,
-                        background: Color(
-                          0xFF000000 | terminalTheme.background,
-                        ),
-                        foreground: Color(
-                          0xFF000000 | terminalTheme.foreground,
-                        ),
-                        onAction: _chatActions && !offline
-                            ? cubit.chatAction
-                            : null,
-                        onSend: (text) =>
-                            cubit.sendInput(utf8.encode('$text\r')),
                       );
                     }
-                    return MirrorTerminalStack(
-                      // The grid can only be a whole number of cells, so the resolver
-                      // hands the sub-cell remainder back as centered padding
-                      // (`viewport_resolver.dart`) — up to a cell of width split left
-                      // and right, and a row of height split top and bottom. That is
-                      // unavoidable; what made it *visible* is that the remainder is
-                      // cleared by the engine, not by Flutter, so it took the colour
-                      // from the engine's config rather than from anything painted
-                      // behind it. So the colour has to be set in two places, and
-                      // measuring showed both are needed: the engine's config (see
-                      // [didChangeDependencies]) covers the remainder inside its
-                      // surface, and this box covers the frame *outside* that surface —
-                      // 23 logical rows at the top and ~14 at each side, which was
-                      // still showing the Scaffold's black once the first half was
-                      // fixed. Same packed RGB feeds both, so they cannot disagree.
-                      terminal: ColoredBox(
-                        color: Color(0xFF000000 | terminalTheme.background),
-                        child: TerminalView(
-                          _engine,
-                          key: _terminalViewKey,
-                          controller: _controller,
-                          theme: terminalTheme,
-                          // Without this the view falls back to TerminalStyle.defaults(),
-                          // whose family is 'monospace' — a fontconfig generic that iOS
-                          // cannot resolve, so glyphs come from the proportional system
-                          // face while cells are sized from that same face's 'W'
-                          // advance. Narrow glyphs then float in oversized cells. The
-                          // desktop terminal has always passed this; the mirror did not.
-                          textStyle: appTerminalTextStyle(context),
-                          autofocus: true,
-                          // Zero padding so the grid fills the full phone width; the
-                          // resolver's sub-cell remainder is the only inset left.
-                          padding: EdgeInsets.zero,
-                          onPtyResize: cubit.sendResize,
+                    return SessionPaneView(
+                      key: ValueKey(cubit.state.activeCatalogId),
+                      chat: false,
+                      child: MirrorTerminalStack(
+                        // The grid can only be a whole number of cells, so the resolver
+                        // hands the sub-cell remainder back as centered padding
+                        // (`viewport_resolver.dart`) — up to a cell of width split left
+                        // and right, and a row of height split top and bottom. That is
+                        // unavoidable; what made it *visible* is that the remainder is
+                        // cleared by the engine, not by Flutter, so it took the colour
+                        // from the engine's config rather than from anything painted
+                        // behind it. So the colour has to be set in two places, and
+                        // measuring showed both are needed: the engine's config (see
+                        // [didChangeDependencies]) covers the remainder inside its
+                        // surface, and this box covers the frame *outside* that surface —
+                        // 23 logical rows at the top and ~14 at each side, which was
+                        // still showing the Scaffold's black once the first half was
+                        // fixed. Same packed RGB feeds both, so they cannot disagree.
+                        terminal: ColoredBox(
+                          color: Color(0xFF000000 | terminalTheme.background),
+                          child: TerminalView(
+                            _engine,
+                            key: _terminalViewKey,
+                            controller: _controller,
+                            theme: terminalTheme,
+                            // Without this the view falls back to TerminalStyle.defaults(),
+                            // whose family is 'monospace' — a fontconfig generic that iOS
+                            // cannot resolve, so glyphs come from the proportional system
+                            // face while cells are sized from that same face's 'W'
+                            // advance. Narrow glyphs then float in oversized cells. The
+                            // desktop terminal has always passed this; the mirror did not.
+                            textStyle: appTerminalTextStyle(context),
+                            autofocus: true,
+                            // Zero padding so the grid fills the full phone width; the
+                            // resolver's sub-cell remainder is the only inset left.
+                            padding: EdgeInsets.zero,
+                            onPtyResize: cubit.sendResize,
+                          ),
                         ),
-                      ),
-                      // A phone has no Ctrl+Shift+C and no right-click menu, so the
-                      // touch selection a long press starts needs its own exit: the
-                      // chip appears while a selection is live and copies it out.
-                      overlay: ListenableBuilder(
-                        listenable: _controller,
-                        builder: (context, _) => _controller.selectionActive
-                            ? MirrorSelectionBar(onCopy: _copySelection)
-                            : const SizedBox.shrink(),
+                        // A phone has no Ctrl+Shift+C and no right-click menu, so the
+                        // touch selection a long press starts needs its own exit: the
+                        // chip appears while a selection is live and copies it out.
+                        overlay: ListenableBuilder(
+                          listenable: _controller,
+                          builder: (context, _) => _controller.selectionActive
+                              ? MirrorSelectionBar(onCopy: _copySelection)
+                              : const SizedBox.shrink(),
+                        ),
                       ),
                     );
                   },

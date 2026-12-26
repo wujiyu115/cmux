@@ -83,6 +83,8 @@ class PairingPaneDefaults {
   const PairingPaneDefaults({
     required this.mode,
     required this.chatAgentCommand,
+    this.agentModes = const {},
+    this.supportsAgentCli = false,
   });
 
   /// Tolerant of a host that predates the field: an unknown or missing mode is
@@ -90,6 +92,14 @@ class PairingPaneDefaults {
   factory PairingPaneDefaults.fromWire(Map<String, Object?> json) =>
       PairingPaneDefaults(
         mode: PaneMode.parse(json['mode']),
+        supportsAgentCli: json['agentCli'] == true,
+        agentModes: {
+          if (json['agentModes'] case final Map modes)
+            for (final item in modes.entries)
+              if (item.key is String &&
+                  (item.value == 'terminal' || item.value == 'chat'))
+                item.key as String: PaneMode.parse(item.value),
+        },
         chatAgentCommand: json['chatAgentCommand'] is String
             ? json['chatAgentCommand'] as String
             : '',
@@ -97,6 +107,8 @@ class PairingPaneDefaults {
 
   final PaneMode mode;
   final String chatAgentCommand;
+  final Map<String, PaneMode> agentModes;
+  final bool supportsAgentCli;
 }
 
 class PairingSessionSummary {
@@ -1219,9 +1231,20 @@ class PairingClient {
   /// One at a time: the media-upload cubit is the only caller and it is
   /// single-flight, so a field is enough and `uploadFile`'s signature stays put.
   PairingUploadSender? _activeUpload;
+  PairingUploadSender? _fileUpload;
+  void pauseFileTransfer() => _fileUpload?.pause();
+  void cancelFileTransfer() => _fileUpload?.cancel();
+  Future<void> discardFileTransfer(String key) async {
+    try {
+      await _rpc('upload.abort', {'resumeKey': key});
+    } on Object {
+      // The disconnected host expires abandoned checkpoints automatically.
+    }
+  }
 
   /// Stops the in-flight upload, if any. A no-op otherwise.
   void cancelUpload() => _activeUpload?.cancel();
+  void pauseMediaUpload() => _activeUpload?.pause();
 
   Future<String> uploadFile({
     required int sub,
@@ -1239,7 +1262,12 @@ class PairingClient {
       send: _sendEncrypted,
       acks: uploadAcks,
     );
-    _activeUpload = sender;
+    final explicitFile = source is FileUploadSource && source.fileTransfer;
+    if (explicitFile) {
+      _fileUpload = sender;
+    } else {
+      _activeUpload = sender;
+    }
     try {
       return await sender.upload(
         sub: sub,
@@ -1251,6 +1279,7 @@ class PairingClient {
       // Only if it is still ours: a later upload must not have its handle
       // cleared by an earlier one settling.
       if (_activeUpload == sender) _activeUpload = null;
+      if (_fileUpload == sender) _fileUpload = null;
     }
   }
 

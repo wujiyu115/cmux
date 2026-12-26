@@ -6,6 +6,7 @@ import '../../../../l10n/l10n_extensions.dart';
 import 'chat_composer_assist_strip.dart';
 import 'chat_composer_assist_templates.dart';
 import 'chat_composer_assist_trigger.dart';
+import 'mobile_chat_menu.dart';
 
 /// Max width of the assist row so it stays readable on wide desktop panes.
 const double chatComposerAssistMaxWidth = 620;
@@ -23,6 +24,9 @@ class ChatComposerAssist extends StatefulWidget {
     required this.commands,
     required this.foreground,
     this.searchFiles,
+    this.mobileShortcuts,
+    this.mobileFamily,
+    this.onOpenCommands,
     this.listTemplates,
     this.saveTemplate,
     this.onTemplateUsed,
@@ -34,6 +38,9 @@ class ChatComposerAssist extends StatefulWidget {
 
   /// Slash commands, Pi skills included. Leading `/` optional.
   final List<String> commands;
+  final Map<String, ChatShortcut>? mobileShortcuts;
+  final String? mobileFamily;
+  final VoidCallback? onOpenCommands;
 
   /// Text/icon color supplied by the composer.
   final Color foreground;
@@ -54,10 +61,11 @@ class ChatComposerAssist extends StatefulWidget {
   final Duration debounceDuration;
 
   @override
-  State<ChatComposerAssist> createState() => _ChatComposerAssistState();
+  State<ChatComposerAssist> createState() => ChatComposerAssistState();
 }
 
-class _ChatComposerAssistState extends State<ChatComposerAssist> {
+class ChatComposerAssistState extends State<ChatComposerAssist> {
+  void toggleTemplates() => unawaited(_toggleTemplates());
   Timer? _debounce;
   int _generation = 0;
   ChatComposerTriggerKind? _candidateKind;
@@ -85,7 +93,13 @@ class _ChatComposerAssistState extends State<ChatComposerAssist> {
       oldWidget.focus.removeListener(_onFocusChanged);
       widget.focus.addListener(_onFocusChanged);
     }
-    if (oldWidget.commands != widget.commands) _onDraftChanged();
+    if (!_sameList(oldWidget.commands, widget.commands) ||
+        !_sameList(
+          oldWidget.mobileShortcuts?.keys.toList() ?? const [],
+          widget.mobileShortcuts?.keys.toList() ?? const [],
+        )) {
+      _onDraftChanged();
+    }
   }
 
   @override
@@ -126,11 +140,22 @@ class _ChatComposerAssistState extends State<ChatComposerAssist> {
       return;
     }
     if (trigger.kind == ChatComposerTriggerKind.command) {
+      if (_candidateKind != ChatComposerTriggerKind.command) {
+        widget.onOpenCommands?.call();
+      }
       _debounce?.cancel();
       _generation++;
       final next = chatComposerFilterCandidates(
-        widget.commands,
+        widget.mobileShortcuts == null
+            ? widget.commands
+            : <String>{
+                ...widget.commands.map(chatComposerCommandText),
+                if (trigger.start == 0) ...widget.mobileShortcuts!.keys,
+              }.toList(),
         trigger.query,
+        limit: widget.mobileShortcuts == null
+            ? chatComposerAssistMaxCandidates
+            : widget.commands.length + widget.mobileShortcuts!.length,
         commands: true,
       );
       _publishCandidates(ChatComposerTriggerKind.command, next);
@@ -236,6 +261,14 @@ class _ChatComposerAssistState extends State<ChatComposerAssist> {
 
   void _pickCandidate(String candidate) {
     final trigger = _triggerAtCaret();
+    final shortcut = widget.mobileShortcuts?[candidate];
+    if (shortcut != null &&
+        trigger?.start == 0 &&
+        _candidateKind == ChatComposerTriggerKind.command) {
+      _insertAtRange(0, trigger!.end, '');
+      shortcut.run();
+      return;
+    }
     final text = _candidateKind == ChatComposerTriggerKind.command
         ? '${chatComposerCommandText(candidate)} '
         : '@$candidate ';
@@ -350,7 +383,18 @@ class _ChatComposerAssistState extends State<ChatComposerAssist> {
     if (!showCandidates && !_templatesOpen && !_canUseTemplates) {
       return const SizedBox.shrink();
     }
-    final templateEntry = _canUseTemplates
+    if (widget.mobileShortcuts case final shortcuts? when !_templatesOpen) {
+      if (!showCandidates) return const SizedBox.shrink();
+      return MobileChatSuggestions(
+        candidates: _candidates,
+        commands: _candidateKind == ChatComposerTriggerKind.command,
+        shortcuts: shortcuts,
+        family: widget.mobileFamily,
+        foreground: foreground,
+        onPick: _pickCandidate,
+      );
+    }
+    final templateEntry = _canUseTemplates && widget.mobileShortcuts == null
         ? ChatComposerAssistChip(
             key: chatComposerAssistTemplatesToggleKey,
             icon: Icons.auto_awesome,
@@ -376,53 +420,56 @@ class _ChatComposerAssistState extends State<ChatComposerAssist> {
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxWidth),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_templatesOpen)
-                    ChatComposerTemplatePanel(
-                      templates: _templates,
-                      draft: _selectedDraftText(),
-                      foreground: foreground,
-                      onInsert: _insertTemplate,
-                      onClose: () => setState(() => _templatesOpen = false),
-                      onCreate: widget.saveTemplate == null
-                          ? null
-                          : _createTemplate,
-                      onDelete: widget.saveTemplate == null
-                          ? null
-                          : _deleteTemplate,
-                    ),
-                  if (showCandidates)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: ChatComposerAssistStrip(
-                        candidates: _candidates,
+              child: SingleChildScrollView(
+                primary: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_templatesOpen)
+                      ChatComposerTemplatePanel(
+                        templates: _templates,
+                        draft: _selectedDraftText(),
                         foreground: foreground,
-                        onPick: _pickCandidate,
-                        leading: _leadingIcon(_candidateKind!, foreground),
-                        trailing: templateEntry,
+                        onInsert: _insertTemplate,
+                        onClose: () => setState(() => _templatesOpen = false),
+                        onCreate: widget.saveTemplate == null
+                            ? null
+                            : _createTemplate,
+                        onDelete: widget.saveTemplate == null
+                            ? null
+                            : _deleteTemplate,
                       ),
-                    )
-                  else if (templateEntry != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: templateEntry,
+                    if (showCandidates)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: ChatComposerAssistStrip(
+                          candidates: _candidates,
+                          foreground: foreground,
+                          onPick: _pickCandidate,
+                          leading: _leadingIcon(_candidateKind!, foreground),
+                          trailing: templateEntry,
+                        ),
+                      )
+                    else if (templateEntry != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: templateEntry,
+                        ),
                       ),
-                    ),
-                  if (_loadingTemplates)
-                    SizedBox(
-                      height: 2,
-                      child: LinearProgressIndicator(
-                        minHeight: 2,
-                        backgroundColor: Colors.transparent,
-                        color: foreground.withValues(alpha: 0.4),
+                    if (_loadingTemplates)
+                      SizedBox(
+                        height: 2,
+                        child: LinearProgressIndicator(
+                          minHeight: 2,
+                          backgroundColor: Colors.transparent,
+                          color: foreground.withValues(alpha: 0.4),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           );

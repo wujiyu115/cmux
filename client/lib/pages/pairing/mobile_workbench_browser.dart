@@ -109,6 +109,17 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
                     ],
                   ),
           ),
+        if (files && _parts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                l.mobileTransferHint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
         if (widget.tab == 4 || files && text == null && !_error)
           Padding(
             padding: const EdgeInsets.all(12),
@@ -203,6 +214,18 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
                                 : Icons.description_outlined,
                           ),
                           title: Text(name),
+                          trailing: item['directory'] == true
+                              ? null
+                              : IconButton(
+                                  tooltip: l.mobileTransferDownload,
+                                  icon: const Icon(Icons.download_outlined),
+                                  onPressed: () => unawaited(
+                                    host.client.transfers.download(
+                                      host.widget.catalogId,
+                                      [..._parts, name],
+                                    ),
+                                  ),
+                                ),
                           onTap: () => _load([..._parts, name]),
                           onLongPress: () => Clipboard.setData(
                             ClipboardData(text: [..._parts, name].join('/')),

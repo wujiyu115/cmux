@@ -396,6 +396,16 @@ abstract final class CommandCatalog {
       titleL10nKey: 'shortcutsTerminalZoomPane',
     ),
     CommandDefinition(
+      id: CommandIds.terminalPaneToggleView,
+      category: CommandCategory.terminal,
+      defaultChords: [
+        KeyChord(key: 'j', mods: [KeyChordMod.mod, KeyChordMod.shift]),
+      ],
+      when: ShortcutWhen.hasWorkspace,
+      terminalPassthrough: true,
+      titleL10nKey: 'shortcutsTerminalToggleView',
+    ),
+    CommandDefinition(
       id: CommandIds.terminalPaneEqualize,
       category: CommandCategory.terminal,
       defaultChords: [],

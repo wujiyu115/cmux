@@ -220,12 +220,16 @@ SSH 原生聊天在断开后按 2、5、12 秒的间隔重试，也可手动重�
 
 | 模式 | 是什么 | 创建时做什么 |
 |---|---|---|
-| `terminal` | 普通交互 shell | 什么也不敲 |
+| `terminal` | 交互式 Shell | 普通终端不输入命令。选择智能体终端时，PTY 就绪后只输入一次对应的 CLI 命令 |
 | `chat` | 打开对话 | 普通命令写入 PTY，原生模式单独建立 RPC 连接 |
 
-- 设置来源：`SessionPreferences.newPaneMode` + `SessionPreferences.chatAgentCommand`（设置 → 会话）。新窗口（工作区 shell 标签、新建终端、分屏）都按它创建。
+- 自动创建、默认启动和分屏继续读取会话设置 `SessionPreferences.newPaneMode` 和 `chatAgentCommand`。桌面标签栏的「＋」打开 `chooseAgent(newTab: true)`，点击名称按 `agentView` 启动，优先使用「启动智能体」保存的单独偏好，缺省时用全局模式。直接点击某一行的「聊天」或「终端」只影响这次启动，仍使用当前工作树和运行目标。
+- 手机工作区和工作台共用 `showPairedNewTab`。`settings.paneDefaults.get` 返回 `agentCli` 和 `agentModes`。手机把模式偏好存在本地 `PairedDesktop`，选「跟随电脑」清除覆盖。旧宿主只显示原有的聊天和普通终端选项。
+- `session.launch` 和 `workbench.call` 的 `launch` 都接受受限标识。`terminal` 打开空白终端，智能体名称打开原生聊天，`cli:pi` 等带前缀的名称在终端启动 CLI。宿主通过 `isPairingLaunch` 校验，`resolveTabLaunch` 根据 `NativeChatCommand` 生成命令，不接受手机传入的命令行。
 - `WorkspaceTerminalSessionOps.startChatAgent` 仅负责发送普通启动命令。`NativeChatCommand` 统一识别原生命令，由 `RpcChat` 的对应协议适配器处理。
-- 工具条切换当前 `view`，不修改创建时的 `mode`，不会重启程序。普通终端中的智能体也能切到对话视图。
+- 桌面工具栏和 `Ctrl+Shift+J`（macOS 用 `⌘⇧J`）切换焦点窗格。手机镜像页顶部的按钮通过 `workbench` 的 `view` 操作指定目标视图。两端共用 `WorkspaceTerminalGroup.setPaneView`，重复请求同一视图不会再次切换。启动策略 `mode` 保持不变。
+- 在普通终端里手动启动 Agent 后可以切到聊天。切回终端时暂停会话文件轮询，再打开时核对终端连接、命令、运行目标和目录。无法确认原命令时重新定位会话文件。原生 RPC 会话在独立 shell 可见时继续运行。
+- `SessionPaneView` 按窗格保留已打开的聊天组件，让草稿、附件和待处理的发送回执在切换时保留。隐藏后聊天组件不再接受焦点或编辑器选区。草稿留在各自设备上。
 - 不落盘：`notification`/`working directory` 那套 pane 事实本来就不持久化，模式跟着 pane 的生命周期走；重开工作区就是新建 pane，重新按设置来。
 - `ChatTranscriptRegistry` 按窗格 ID 保存读取任务。配对协议 `session.list` / `chat.read` 的 `mode` 来自 `WorkspaceTerminalEntry.view`。
 

@@ -12,6 +12,7 @@ import 'pairing_git_view.dart';
 import 'pairing_offer.dart';
 import 'pairing_rpc_handler.dart';
 import 'pairing_upload_target.dart';
+import 'pairing_upload_receiver.dart';
 import 'pairing_workspace_index.dart';
 import 'session_catalog.dart';
 import 'ws_transport.dart';
@@ -31,6 +32,7 @@ class PairingConnection {
     required SessionCatalog catalog,
     required String hostName,
     required PairingUploadOpener uploadOpener,
+    this.checkpoints,
     PairingWorkspaceIndexProvider? workspaceIndex,
     PairingSessionActivator? activator,
     PairingDirBrowser? dirBrowser,
@@ -84,6 +86,7 @@ class PairingConnection {
   final SessionCatalog _catalog;
   final String _hostName;
   final PairingUploadOpener _uploadOpener;
+  final UploadCheckpoints? checkpoints;
   final PairingWorkspaceIndexProvider? _workspaceIndex;
   final PairingSessionActivator? _activator;
   final PairingDirBrowser? _dirBrowser;
@@ -248,6 +251,8 @@ class PairingConnection {
       catalog: _catalog,
       send: _sendEncrypted,
       uploadOpener: _uploadOpener,
+      checkpoints: checkpoints,
+      deviceId: deviceId,
       workspaceIndex: _workspaceIndex,
       activator: _activator,
       dirBrowser: _dirBrowser,

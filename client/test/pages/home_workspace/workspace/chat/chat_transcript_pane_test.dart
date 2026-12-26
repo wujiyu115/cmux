@@ -7,6 +7,7 @@ import 'package:teampilot/pages/home_workspace/workspace/chat/chat_transcript_pa
 import 'package:teampilot/services/chat/chat_transcript_row.dart';
 import 'package:shared_ui/shared_ui.dart';
 import 'package:teampilot/theme/app_typography_scale.dart';
+import 'package:teampilot/widgets/session_pane_view.dart';
 
 Widget _host(
   ValueListenable<ChatTranscriptSnapshot> transcript, {
@@ -58,6 +59,57 @@ ChatTranscriptSnapshot _snapshot(List<ChatTranscriptRow> rows) =>
     ChatTranscriptSnapshot(rows: rows, family: 'claude', sessionId: 's1');
 
 void main() {
+  testWidgets('a round trip preserves the composer only for the same pane', (
+    tester,
+  ) async {
+    final transcript = ValueNotifier(_snapshot(const []));
+    final sent = <String>[];
+    Future<void> show(String pane, bool chat) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: SessionPaneView(
+              key: ValueKey(pane),
+              chat: chat,
+              child: chat
+                  ? ChatTranscriptPane(
+                      transcript: transcript,
+                      canSend: true,
+                      onSend: sent.add,
+                    )
+                  : const TextField(autofocus: true, key: Key('shell')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await show('one', true);
+    final field = find.byType(TextField).last;
+    await tester.enterText(field, 'keep this draft');
+    await show('one', false);
+    await tester.enterText(find.byKey(const Key('shell')), 'terminal input');
+    transcript.value = _snapshot(const [
+      ChatTranscriptRow(
+        id: 'reply',
+        kind: ChatTranscriptRowKind.assistant,
+        text: 'finished',
+      ),
+    ]);
+    await tester.pump();
+    await show('one', true);
+    expect(tester.widget<TextField>(field).controller!.text, 'keep this draft');
+    expect(find.text('finished', findRichText: true), findsOneWidget);
+    await show('one', false);
+    await show('two', true);
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(sent, isEmpty);
+  });
+
   testWidgets('reuse text, preserve a draft and quote without sending', (
     tester,
   ) async {

@@ -63,6 +63,7 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
                 ? entry.resume?.sessionId
                 : null,
           );
+    final generation = entry.connectGeneration;
     final launchTarget = target();
     final launchDirectory = paneSessionDirectory(entry, launchTarget);
     final reader = ChatTranscriptSession(
@@ -109,6 +110,14 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
           ? entry.startedAt
           : running?.startedAt ?? entry.startedAt,
       expectOwnSession: entry.startsAgent,
+      sameTerminalCommand: entry.startsAgent
+          ? null
+          : () =>
+                generation == entry.connectGeneration &&
+                running != null &&
+                running.id == entry.commandTracker?.active?.id &&
+                launchTarget.id == target().id &&
+                launchDirectory == paneSessionDirectory(entry, launchTarget),
       expectedFamily: AgentCliFamily.fromCommand(command),
       sessionService: sessions.forProfile(entry.profile?.environment),
     );
@@ -172,6 +181,19 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
       return rpc.dispatchConfirmed(action, value, requestId: requestId);
     }
     if (!entry.session.transportReadyForIo) return false;
+    // A prompt marker means the agent has handed the PTY back to its shell.
+    // Never submit chat text (or a stop key) to that shell or a replacement CLI.
+    final tracker = entry.commandTracker;
+    if (tracker != null && tracker.hasShellIntegration) {
+      final active = tracker.active;
+      if (active == null || reader.sameTerminalCommand?.call() == false) {
+        return false;
+      }
+      if (reader.expectedFamily != null &&
+          AgentCliFamily.fromCommand(active.command) != reader.expectedFamily) {
+        return false;
+      }
+    }
     final snapshot = reader.transcript.value;
     if (action == 'stop') {
       if (!snapshot.busy) return false;

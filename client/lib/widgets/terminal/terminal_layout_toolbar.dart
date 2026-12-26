@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
+import '../../models/pane_mode.dart';
 import '../../services/terminal/terminal_layout_presets.dart';
 
 /// Compact split / layout toolbar rendered directly above a [TerminalSplitView].
@@ -22,9 +23,8 @@ class TerminalLayoutToolbar extends StatelessWidget {
     this.pendingAgents,
     this.onShowAgentSessions,
     this.isZoomed = false,
-    this.chatPane = false,
     this.terminalView = false,
-    this.onTogglePaneView,
+    this.onSelectView,
     super.key,
   });
 
@@ -46,15 +46,11 @@ class TerminalLayoutToolbar extends StatelessWidget {
   /// Whether the active surface currently has a zoomed pane (drives the icon).
   final bool isZoomed;
 
-  /// Enables switching views on the focused pane.
-  final bool chatPane;
-
-  /// True when this chat pane is temporarily showing its terminal instead of
-  /// the conversation.
+  /// The focused pane's current view, independent of its launch mode.
   final bool terminalView;
 
   /// Switches the presentation of this pane without restarting the shell.
-  final VoidCallback? onTogglePaneView;
+  final ValueChanged<PaneMode>? onSelectView;
 
   static const double kToolbarHeight = 32;
 
@@ -65,70 +61,81 @@ class TerminalLayoutToolbar extends StatelessWidget {
       height: kToolbarHeight,
       child: Row(
         children: [
-          const SizedBox(width: 4),
-          TpIconButton(
-            icon: Icons.border_vertical,
-            compact: true,
-            size: TpIconButton.kCompactSize,
-            tooltip: l10n.workspaceTerminalSplitRight,
-            onTap: onSplitRight,
-          ),
-          TpIconButton(
-            icon: Icons.border_horizontal,
-            compact: true,
-            size: TpIconButton.kCompactSize,
-            tooltip: l10n.workspaceTerminalSplitDown,
-            onTap: onSplitDown,
-          ),
-          _divider(),
-          _PresetMenuButton(onApplyPreset: onApplyPreset),
-          TpIconButton(
-            icon: Icons.balance,
-            compact: true,
-            size: TpIconButton.kCompactSize,
-            tooltip: l10n.workspaceTerminalEqualize,
-            onTap: onEqualize,
-          ),
-          TpIconButton(
-            icon: isZoomed ? Icons.zoom_in_map : Icons.zoom_out_map,
-            compact: true,
-            size: TpIconButton.kCompactSize,
-            tooltip: isZoomed
-                ? l10n.workspaceTerminalUnzoomPane
-                : l10n.workspaceTerminalZoomPane,
-            onTap: onToggleZoom,
-          ),
-          _divider(),
-          TpIconButton(
-            icon: Icons.list_alt,
-            compact: true,
-            size: TpIconButton.kCompactSize,
-            tooltip: l10n.workspaceTerminalCommandLog,
-            onTap: onShowCommandLog,
-          ),
-          if (pendingAgents case final pending?) pending,
-          if (onLaunchAgent != null)
-            TpIconButton(
-              icon: Icons.smart_toy_outlined,
-              compact: true,
-              size: TpIconButton.kCompactSize,
-              tooltip: l10n.chatLaunchAgent,
-              onTap: onLaunchAgent!,
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  const SizedBox(width: 4),
+                  TpIconButton(
+                    icon: Icons.border_vertical,
+                    compact: true,
+                    size: TpIconButton.kCompactSize,
+                    tooltip: l10n.workspaceTerminalSplitRight,
+                    onTap: onSplitRight,
+                  ),
+                  TpIconButton(
+                    icon: Icons.border_horizontal,
+                    compact: true,
+                    size: TpIconButton.kCompactSize,
+                    tooltip: l10n.workspaceTerminalSplitDown,
+                    onTap: onSplitDown,
+                  ),
+                  _divider(),
+                  _PresetMenuButton(onApplyPreset: onApplyPreset),
+                  TpIconButton(
+                    icon: Icons.balance,
+                    compact: true,
+                    size: TpIconButton.kCompactSize,
+                    tooltip: l10n.workspaceTerminalEqualize,
+                    onTap: onEqualize,
+                  ),
+                  TpIconButton(
+                    icon: isZoomed ? Icons.zoom_in_map : Icons.zoom_out_map,
+                    compact: true,
+                    size: TpIconButton.kCompactSize,
+                    tooltip: isZoomed
+                        ? l10n.workspaceTerminalUnzoomPane
+                        : l10n.workspaceTerminalZoomPane,
+                    onTap: onToggleZoom,
+                  ),
+                  _divider(),
+                  TpIconButton(
+                    icon: Icons.list_alt,
+                    compact: true,
+                    size: TpIconButton.kCompactSize,
+                    tooltip: l10n.workspaceTerminalCommandLog,
+                    onTap: onShowCommandLog,
+                  ),
+                  if (pendingAgents case final pending?) pending,
+                  if (onLaunchAgent != null)
+                    TpIconButton(
+                      icon: Icons.smart_toy_outlined,
+                      compact: true,
+                      size: TpIconButton.kCompactSize,
+                      tooltip: l10n.chatLaunchAgent,
+                      onTap: onLaunchAgent!,
+                    ),
+                  if (onShowAgentSessions != null)
+                    _AgentSessionsMenuButton(onShow: onShowAgentSessions!),
+                ],
+              ),
             ),
-          if (onShowAgentSessions != null)
-            _AgentSessionsMenuButton(onShow: onShowAgentSessions!),
-          if (chatPane && onTogglePaneView != null) ...[
-            _divider(),
-            TpIconButton(
-              icon: terminalView ? Icons.forum_outlined : Icons.terminal,
-              compact: true,
-              size: TpIconButton.kCompactSize,
-              tooltip: terminalView
-                  ? l10n.chatModeToChat
-                  : l10n.chatModeToTerminal,
-              onTap: onTogglePaneView,
+          ),
+          if (onSelectView case final select?)
+            TpSegmentedControl(
+              key: ValueKey(terminalView),
+              totalSwitches: 2,
+              minHeight: 26,
+              minWidth: 52,
+              initialLabelIndex: terminalView ? 0 : 1,
+              labels: [l10n.newPaneModeTerminal, l10n.newPaneModeChat],
+              onToggle: (index) {
+                if (index != null) {
+                  select(index == 0 ? PaneMode.terminal : PaneMode.chat);
+                }
+              },
             ),
-          ],
           const SizedBox(width: 4),
         ],
       ),

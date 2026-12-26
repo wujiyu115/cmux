@@ -17,6 +17,7 @@ abstract class TerminalSplitCommandHost {
   void focusPrevPane();
   void focusPaneInDirection(PaneDirection direction);
   void toggleZoom();
+  void togglePaneView();
   void equalizePanes();
   void closeActivePane();
   void applyLayoutPreset(TerminalLayoutPreset preset);
@@ -56,6 +57,7 @@ VoidCallback registerTerminalSplitCommands(
     CommandIds.terminalPaneFocusDown: () =>
         host.focusPaneInDirection(PaneDirection.down),
     CommandIds.terminalPaneZoom: host.toggleZoom,
+    CommandIds.terminalPaneToggleView: host.togglePaneView,
     CommandIds.terminalPaneEqualize: host.equalizePanes,
     CommandIds.terminalPaneClose: host.closeActivePane,
     CommandIds.terminalLayoutSingle: () =>

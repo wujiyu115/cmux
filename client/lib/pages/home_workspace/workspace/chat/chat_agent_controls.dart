@@ -14,6 +14,7 @@ class ChatAgentControls extends StatelessWidget {
     required this.busy,
     required this.onAction,
     required this.onCommand,
+    this.showPickers = true,
     required this.foreground,
   });
   final ChatControls controls;
@@ -22,6 +23,7 @@ class ChatAgentControls extends StatelessWidget {
   final Color foreground;
   final void Function(String action, String value, String? id) onAction;
   final ValueChanged<String> onCommand;
+  final bool showPickers;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +82,7 @@ class ChatAgentControls extends StatelessWidget {
               foreground: foreground,
               onAction: onAction,
             )
-          else if (controls.ready)
+          else if (controls.ready && showPickers)
             Row(
               children: [
                 if (controls.models.isNotEmpty)
@@ -96,7 +98,8 @@ class ChatAgentControls extends StatelessWidget {
                 ],
               ],
             ),
-          if (controls.ready &&
+          if (showPickers &&
+              controls.ready &&
               dialog == null &&
               (controls.efforts.isNotEmpty || controls.totalTokens != null))
             Row(

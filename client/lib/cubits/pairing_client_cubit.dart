@@ -5,8 +5,10 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:synchronized/synchronized.dart';
 
+import '../models/pane_mode.dart';
 import '../repositories/pairing_settings_repository.dart';
 import '../services/chat/agent_activity.dart';
+import '../services/chat/mobile_chat_drafts.dart';
 import '../services/pairing/agent_notice_message.dart';
 import '../services/pairing/local_lan_ip.dart';
 import '../services/pairing/pairing_client.dart';
@@ -14,6 +16,7 @@ import '../services/pairing/pairing_git_view.dart';
 import '../services/pairing/pairing_offer.dart';
 import '../services/pairing/pairing_upload_sender.dart';
 import '../services/pairing/upload_source.dart';
+import 'pairing_transfer_cubit.dart';
 
 /// One inbox row on the phone: a live pane plus the fact reported about it.
 class PairingActivityItem {
@@ -299,7 +302,32 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   }) : _settings = settings,
        _clientFactory = clientFactory ?? PairingClient.new,
        _onAgentNotice = onAgentNotice ?? ((_) {}),
-       super(const PairingClientState());
+       super(const PairingClientState()) {
+    _transferChanges = stream.listen((_) => transfers.connectionChanged());
+  }
+
+  late final StreamSubscription<PairingClientState> _transferChanges;
+  late final transfers = PairingTransferCubit(
+    online: (id) =>
+        !isClosed &&
+        !state.reconnecting &&
+        state.activeCatalogId == id &&
+        _activeSubscription != null,
+    read: (id, parts, offset, version) => workbench(id, 'download', {
+      'parts': parts,
+      'offset': offset,
+      if (version != null) 'version': version,
+    }),
+    send: (name, source, progress) => _client!.uploadFile(
+      sub: _activeSubscription!.sub,
+      filename: name,
+      source: source,
+      onProgress: progress,
+    ),
+    pauseUpload: () => _client?.pauseFileTransfer(),
+    cancelUpload: () => _client?.cancelFileTransfer(),
+    discard: (key) => unawaited(_client?.discardFileTransfer(key)),
+  );
 
   final PairingSettingsRepository _settings;
   final PairingClient Function() _clientFactory;
@@ -374,6 +402,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   /// A QR / deep link produced a valid offer — show the confirm screen.
   void beginPairing(PairingOffer offer) {
+    unawaited(transfers.cancel());
     _stopReconnecting();
     _disposeClientSync();
     _activeSubscription = null;
@@ -455,6 +484,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   /// Reconnects to an already-paired desktop using its stored device token.
   Future<void> connectToDesktop(PairedDesktop desktop) async {
+    await transfers.cancel();
     // Stamped before the dial, not after: a failed attempt must still leave
     // [_lastDesktop] pointing at the desktop the user tried, so the error
     // screen's retry has something to redial. Safe because background
@@ -568,6 +598,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     // The old subscription is dead; drop it so input/upload stop pretending.
     _resumeCatalogId = state.activeCatalogId;
     _activeSubscription = null;
+    _client?.pauseFileTransfer();
+    _client?.pauseMediaUpload();
     _appendLog('Connection lost — reconnecting…');
     emit(
       state.copyWith(
@@ -935,6 +967,33 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   }
 
   int _openTicket = 0;
+  MobileChatDrafts _chatDrafts = MobileChatDrafts();
+  MobileChatDrafts get chatDrafts => _chatDrafts;
+
+  Future<bool> switchChatAgent(
+    String source,
+    String choice, {
+    required bool launch,
+  }) async {
+    final ticket = _openTicket;
+    final sub = _activeSubscription;
+    if (sub == null || state.activeCatalogId != source || state.reconnecting) {
+      return false;
+    }
+    final destination = launch
+        ? (await workbench(source, 'launch', {'launch': choice}))['catalogId']
+        : choice;
+    if (isClosed ||
+        _openTicket != ticket ||
+        !identical(sub, _activeSubscription) ||
+        state.reconnecting ||
+        destination is! String ||
+        destination.isEmpty) {
+      return false;
+    }
+    await openSession(destination);
+    return !isClosed && state.activeCatalogId == destination;
+  }
 
   /// Subscribe before dropping the old pane, so a failed switch is reversible.
   Future<void> openSession(String catalogId) async {
@@ -951,6 +1010,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
       return;
     }
     final previous = _activeSubscription;
+    if (previous != null) transfers.pause();
     _activeSubscription = next;
     _recentCatalogId = catalogId;
     if (previous != null) client.unsubscribe(previous.sub);
@@ -992,6 +1052,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   );
 
   void leaveMirror() {
+    transfers.pause();
+    cancelUpload();
     _resumeCatalogId = null;
     _openTicket++;
     final sub = _activeSubscription;
@@ -1177,22 +1239,62 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     if (sub == null || client == null) {
       throw const PairingUploadException('no_target');
     }
-    return client.uploadFile(
-      sub: sub.sub,
-      filename: filename,
-      source: source,
-      onProgress: onProgress,
-    );
+    if (source is! FileUploadSource) {
+      return client.uploadFile(
+        sub: sub.sub,
+        filename: filename,
+        source: source,
+        onProgress: onProgress,
+      );
+    }
+    return _resumeMedia(state.activeCatalogId!, filename, source, onProgress);
+  }
+
+  int _mediaTicket = 0;
+  Future<String> _resumeMedia(
+    String id,
+    String filename,
+    FileUploadSource source,
+    void Function(int, int)? progress,
+  ) async {
+    final ticket = ++_mediaTicket;
+    while (!isClosed && ticket == _mediaTicket && state.activeCatalogId == id) {
+      if (state.reconnecting) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        continue;
+      }
+      final sub = _activeSubscription;
+      final client = _client;
+      if (sub == null || client == null) break;
+      try {
+        return await client.uploadFile(
+          sub: sub.sub,
+          filename: filename,
+          source: source,
+          onProgress: progress,
+        );
+      } on Object {
+        await Future<void>.delayed(Duration.zero);
+        if (ticket != _mediaTicket || state.activeCatalogId != id) break;
+        if (!state.reconnecting && identical(_activeSubscription, sub)) rethrow;
+      }
+    }
+    throw const PairingUploadCancelled();
   }
 
   /// Stops the in-flight upload. The upload future then completes with
   /// [PairingUploadCancelled], which the caller treats as a user action rather
   /// than a failure.
-  void cancelUpload() => _client?.cancelUpload();
+  void cancelUpload() {
+    _mediaTicket++;
+    _client?.cancelUpload();
+  }
 
   /// Cancels pairing / disconnects and returns to the host list. Also ends any
   /// pending retry — this is the only thing that does.
   Future<void> cancel() async {
+    unawaited(transfers.cancel());
+    cancelUpload();
     _stopReconnecting();
     _disposeClientSync();
     _activeSubscription = null;
@@ -1281,6 +1383,30 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   Set<String> get pinnedWorkspaceIds =>
       _savedPairing(_lastDesktop)?.pinnedWorkspaceIds ?? const {};
 
+  PaneMode? get newTabMode => _savedPairing(_lastDesktop)?.newTabMode;
+
+  Future<bool> setNewTabMode(PaneMode? mode) {
+    final desktop = _lastDesktop;
+    return _desktopWrites.synchronized(() async {
+      final saved = _savedPairing(desktop);
+      if (isClosed || saved == null || saved != _savedPairing(_lastDesktop)) {
+        return false;
+      }
+      try {
+        await _saveDesktops([
+          for (final d in state.pairedDesktops)
+            if (d == saved)
+              d.copyWith(newTabMode: mode, followHost: mode == null)
+            else
+              d,
+        ]);
+        return true;
+      } on Object {
+        return false;
+      }
+    });
+  }
+
   Future<bool> toggleWorkspacePin(String workspaceId) {
     final desktop = _lastDesktop;
     return _desktopWrites.synchronized(() async {
@@ -1319,6 +1445,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
           ...state.pairedDesktops.where((d) => d.id != desktop.id),
           desktop.copyWith(
             pinnedWorkspaceIds: _savedPairing(desktop)?.pinnedWorkspaceIds,
+            newTabMode: _savedPairing(desktop)?.newTabMode,
+            followHost: _savedPairing(desktop)?.newTabMode == null,
           ),
         ]),
       );
@@ -1335,6 +1463,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
       });
 
   void _disposeClientSync() {
+    _chatDrafts = MobileChatDrafts();
     _pendingChatsSub?.cancel();
     _pendingChatsSub = null;
     _activitiesSub?.cancel();
@@ -1355,6 +1484,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   }
 
   Future<void> _disposeClient() async {
+    _chatDrafts = MobileChatDrafts();
     _pendingChatsSub?.cancel();
     _pendingChatsSub = null;
     _activitiesSub?.cancel();
@@ -1376,6 +1506,9 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   @override
   Future<void> close() async {
+    await _transferChanges.cancel();
+    await transfers.close();
+    cancelUpload();
     _stopReconnecting();
     await _disposeClient();
     await _gitRefreshHints.close();

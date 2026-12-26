@@ -63,6 +63,7 @@ abstract final class CommandIds {
   static const String terminalPaneFocusUp = 'terminal.pane.focusUp';
   static const String terminalPaneFocusDown = 'terminal.pane.focusDown';
   static const String terminalPaneZoom = 'terminal.pane.zoom';
+  static const String terminalPaneToggleView = 'terminal.pane.toggleView';
   static const String terminalPaneEqualize = 'terminal.pane.equalize';
   static const String terminalPaneClose = 'terminal.pane.close';
   static const String terminalLayoutSingle = 'terminal.layout.single';

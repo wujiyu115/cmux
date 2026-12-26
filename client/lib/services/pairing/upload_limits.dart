@@ -8,6 +8,9 @@
 /// copies of the numbers would drift apart in the "too large" copy.
 library;
 
+/// Explicit file transfers stream into the host staging directory.
+const pairingFileLimit = 16 << 30;
+
 /// Image extensions a paired phone is allowed to upload.
 ///
 /// `heic` is deliberately included: iPhones shoot HEIC by default and

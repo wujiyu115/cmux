@@ -28,6 +28,8 @@ class _FakeHost implements TerminalSplitCommandHost {
   @override
   void toggleZoom() => calls.add('toggleZoom');
   @override
+  void togglePaneView() => calls.add('togglePaneView');
+  @override
   void equalizePanes() => calls.add('equalizePanes');
   @override
   void closeActivePane() => calls.add('closeActivePane');
@@ -77,6 +79,11 @@ void main() {
       PaneDirection.up,
       PaneDirection.down,
     ]);
+  });
+
+  test('terminal and chat shortcut reaches the focused host', () {
+    bus.invoke(CommandIds.terminalPaneToggleView);
+    expect(host.calls, ['togglePaneView']);
   });
 
   test('zoom / equalize / close invoke their host methods', () {

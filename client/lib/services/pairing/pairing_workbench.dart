@@ -116,12 +116,7 @@ class PairingWorkbench {
         return {'ok': ok};
       case 'view':
         final mode = PaneMode.values.byName(params['mode'] as String);
-        if (mode != entry.view) {
-          group.togglePaneView(paneId);
-          if (mode == PaneMode.terminal && entry.mode == PaneMode.terminal) {
-            transcripts.unregister(paneId);
-          }
-        }
+        group.setPaneView(paneId, mode);
         return {'mode': entry.view.wire};
       case 'rename':
         final name = (params['name'] as String).trim();
@@ -149,6 +144,30 @@ class PairingWorkbench {
         return response;
       case 'graph':
         return pairingGraphCall(group, transcripts, params);
+      case 'agentOptions':
+        final directory = paneSessionDirectory(entry, target);
+        final current = transcripts[paneId]?.rpc;
+        if (current is PiRpcChat) current.refreshCatalog();
+        return {
+          'launch': pairingLaunchOptions
+              .where((name) => name != 'terminal')
+              .toList(),
+          'open': [
+            for (final pane in group.entries)
+              if (pane.id != paneId &&
+                  connector.runtimeTargetFor(pane.spec).id == target.id &&
+                  paneSessionDirectory(pane, target) == directory &&
+                  pane.view == PaneMode.chat &&
+                  transcripts[pane.id]?.rpc != null)
+                {
+                  'catalogId': PairedSessionRef.paneCatalogId(pane.id),
+                  'title': group.paneAttribution(pane.id),
+                  'family': transcripts[pane.id]!.transcript.value.family,
+                  'model':
+                      transcripts[pane.id]!.transcript.value.controls?.model,
+                },
+          ],
+        };
       case 'board':
         return {
           'items': [
@@ -196,12 +215,21 @@ class PairingWorkbench {
         }
         return {};
       case 'files':
+      case 'download':
       case 'save':
         final context = await sessions.resolveContextFor(target);
         check();
         final files = PairingWorkbenchFiles(context.fs, cwd);
         final parts = (params['parts'] as List).cast<String>();
         final scope = '${target.id}\x00$cwd';
+        if (action == 'download') {
+          return files.download(
+            parts,
+            offset: params['offset'] as int,
+            version: params['version'] as String?,
+            check: check,
+          );
+        }
         if (action == 'save') {
           if (scope != params['scope']) throw StateError('Changed root');
           await files.save(
@@ -359,7 +387,7 @@ class PairingWorkbench {
           launch = 'pi';
         } else if (action == 'launch') {
           launch = params['launch'] as String;
-          if (!pairingLaunchOptions.contains(launch)) {
+          if (!isPairingLaunch(launch)) {
             throw const FormatException();
           }
         } else {
@@ -416,8 +444,11 @@ class PairingWorkbench {
           resume: resume,
           profile:
               resume != null ||
-                  NativeChatCommand.parse(entry.chatAgentCommand)?.name ==
-                      launch
+                  (launch != null &&
+                      launch != 'terminal' &&
+                      (NativeChatCommand.parse(entry.chatAgentCommand)?.name ??
+                              entry.chatAgentCommand) ==
+                          launch.replaceFirst(RegExp(r'^cli:'), ''))
               ? entry.profile
               : null,
         );

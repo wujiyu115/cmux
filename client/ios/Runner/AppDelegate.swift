@@ -4,11 +4,13 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var graceTaskId = UIBackgroundTaskIdentifier.invalid
+  private var mobileDownloads: MobileDownloadChannel?
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    registerBackgroundGraceChannel(
-      messenger: engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    registerBackgroundGraceChannel(messenger: messenger)
+    mobileDownloads = MobileDownloadChannel(messenger: messenger)
   }
 
   /// `beginBackgroundTask` assertion channel: when the app is backgrounded iOS

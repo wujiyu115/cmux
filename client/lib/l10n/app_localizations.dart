@@ -1376,6 +1376,42 @@ abstract class AppLocalizations {
   /// **'New'**
   String get workbenchStripNewMenuTooltip;
 
+  /// No description provided for @newTabTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New tab'**
+  String get newTabTitle;
+
+  /// No description provided for @newTabSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search agents or terminal'**
+  String get newTabSearch;
+
+  /// No description provided for @newTabPlainShell.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain terminal'**
+  String get newTabPlainShell;
+
+  /// No description provided for @newTabNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching options'**
+  String get newTabNoMatches;
+
+  /// No description provided for @newTabFollowHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Use desktop'**
+  String get newTabFollowHost;
+
+  /// No description provided for @newTabSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the new tab preference. Your choice still applies this time.'**
+  String get newTabSaveFailed;
+
   /// No description provided for @homeWorkspaceOpenWorkspaceInNewTab.
   ///
   /// In en, this message translates to:
@@ -5785,6 +5821,12 @@ abstract class AppLocalizations {
   /// **'Toggle Pane Zoom'**
   String get shortcutsTerminalZoomPane;
 
+  /// No description provided for @shortcutsTerminalToggleView.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Between Terminal and Chat'**
+  String get shortcutsTerminalToggleView;
+
   /// No description provided for @shortcutsTerminalEqualizePanes.
   ///
   /// In en, this message translates to:
@@ -7434,6 +7476,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The agent is starting. Its first message will appear here.'**
   String get chatPaneAgentStarting;
+
+  /// No description provided for @mobileChatAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to message'**
+  String get mobileChatAdd;
+
+  /// No description provided for @mobileTransferUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload file'**
+  String get mobileTransferUpload;
+
+  /// No description provided for @mobileTransferDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download to device'**
+  String get mobileTransferDownload;
+
+  /// No description provided for @mobileTransferPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file to upload'**
+  String get mobileTransferPick;
+
+  /// No description provided for @mobileTransferHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 16 GiB per file. Paused and disconnected transfers keep their progress for 30 minutes.'**
+  String get mobileTransferHint;
+
+  /// No description provided for @mobileTransferSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving to this device…'**
+  String get mobileTransferSaving;
+
+  /// No description provided for @mobileTransferOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost. Progress kept; it will continue after reconnecting.'**
+  String get mobileTransferOffline;
+
+  /// No description provided for @mobileTransferPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get mobileTransferPaused;
+
+  /// No description provided for @mobileTransferPausing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pausing…'**
+  String get mobileTransferPausing;
+
+  /// No description provided for @mobileTransferRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{action}…'**
+  String mobileTransferRunning(String action);
+
+  /// No description provided for @mobileTransferUploadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading'**
+  String get mobileTransferUploadAction;
+
+  /// No description provided for @mobileTransferDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get mobileTransferDownloadAction;
+
+  /// No description provided for @mobileTransferPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause transfer'**
+  String get mobileTransferPause;
+
+  /// No description provided for @mobileTransferResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume transfer'**
+  String get mobileTransferResume;
+
+  /// No description provided for @mobileTransferCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel transfer'**
+  String get mobileTransferCancel;
+
+  /// No description provided for @mobileTransferDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get mobileTransferDismiss;
+
+  /// No description provided for @mobileTransferComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferred {name}, {size}'**
+  String mobileTransferComplete(String name, String size);
+
+  /// No description provided for @mobileTransferSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to: {path}'**
+  String mobileTransferSaved(String path);
+
+  /// Disk full, network errors and stale checkpoints use this message.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer failed. Try again.'**
+  String get mobileTransferFailed;
+
+  /// No description provided for @mobileAgentSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent and model'**
+  String get mobileAgentSettings;
+
+  /// No description provided for @mobileAgentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get mobileAgentLabel;
+
+  /// No description provided for @mobileAgentEffort.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning effort'**
+  String get mobileAgentEffort;
+
+  /// No description provided for @mobileEffortName.
+  ///
+  /// In en, this message translates to:
+  /// **'{level, select, off{off} minimal{minimal} low{low} medium{medium} high{high} xhigh{extra high} max{max} other{{level}}}'**
+  String mobileEffortName(String level);
+
+  /// No description provided for @mobileAgentDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get mobileAgentDone;
+
+  /// No description provided for @mobileAgentSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to an open session'**
+  String get mobileAgentSession;
+
+  /// No description provided for @mobileAgentNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Start an agent in this directory'**
+  String get mobileAgentNew;
+
+  /// No description provided for @mobileAgentSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each session keeps its own history and draft. Running tasks continue when you switch.'**
+  String get mobileAgentSwitchHint;
+
+  /// No description provided for @mobileAgentBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change the model and reasoning effort when this turn ends.'**
+  String get mobileAgentBusy;
+
+  /// No description provided for @mobileAgentPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the agent to confirm…'**
+  String get mobileAgentPending;
+
+  /// No description provided for @mobileAgentUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent has not confirmed the change. Check the current settings.'**
+  String get mobileAgentUnconfirmed;
+
+  /// No description provided for @mobileAgentDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get mobileAgentDefault;
+
+  /// No description provided for @mobileAgentCommandSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent command'**
+  String get mobileAgentCommandSource;
+
+  /// No description provided for @mobileAgentAdapterSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in adapter'**
+  String get mobileAgentAdapterSource;
+
+  /// No description provided for @mobileAgentLocalSource.
+  ///
+  /// In en, this message translates to:
+  /// **'App action'**
+  String get mobileAgentLocalSource;
+
+  /// No description provided for @mobileChatPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get mobileChatPhoto;
+
+  /// No description provided for @mobileChatWorkspaceFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace files'**
+  String get mobileChatWorkspaceFiles;
+
+  /// No description provided for @mobileChatSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get mobileChatSkills;
+
+  /// No description provided for @mobileChatCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get mobileChatCommands;
+
+  /// No description provided for @mobileChatJump.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to latest message'**
+  String get mobileChatJump;
+
+  /// No description provided for @mobileChatWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get mobileChatWorking;
+
+  /// No description provided for @mobileChatElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Working for {seconds}s'**
+  String mobileChatElapsed(int seconds);
+
+  /// No description provided for @mobileChatSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch session'**
+  String get mobileChatSessions;
+
+  /// No description provided for @mobileChatModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose model'**
+  String get mobileChatModel;
+
+  /// No description provided for @mobileChatEffort.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose reasoning effort'**
+  String get mobileChatEffort;
+
+  /// No description provided for @mobileChatDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message'**
+  String get mobileChatDraft;
+
+  /// No description provided for @mobileChatFileLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 8 files, 2 MiB total'**
+  String get mobileChatFileLimit;
+
+  /// No description provided for @mobileChatAgentCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert agent command'**
+  String get mobileChatAgentCommand;
 
   /// No description provided for @chatPaneComposerHint.
   ///

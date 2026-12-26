@@ -12,12 +12,17 @@ import '../../../cubits/workbench/workbench_cubit.dart';
 import '../../../cubits/workbench/workbench_tab.dart';
 import '../../../cubits/worktree_cubit.dart';
 import '../../../l10n/l10n_extensions.dart';
+import '../../../models/pane_mode.dart';
+import '../../../models/runtime_target.dart';
 import '../../../models/workspace.dart';
 import '../../../models/workspace_folder.dart';
 import '../../../models/app_session.dart';
 import '../../../models/workspace_terminal_session_spec.dart';
 import '../../../repositories/session_repository.dart';
+import '../../../services/chat/rpc_chat.dart';
 import '../../../services/git/git_worktree_service.dart';
+import '../../../services/terminal/workspace_shell_connector.dart';
+import '../../../widgets/workspace_terminal/agent_launcher.dart';
 import '../../../services/host/host_interactive_shell.dart';
 import '../../../services/storage/app_storage.dart';
 import '../../../services/storage/runtime_context.dart';
@@ -184,16 +189,14 @@ WorkspaceTerminalSessionSpec workspaceDefaultTerminalSpec({
   );
 }
 
-/// Opens a new shell terminal for [workspace] using its default terminal.
-///
-/// This is the "新建终端" action: clicking "new" launches a PTY tab directly
-/// (no compose landing). cwd resolves [worktreePath] → current worktree →
-/// first workspace folder; the shell spec follows that cwd's work-plane.
+/// Automatic opens use workspace defaults. The explicit + action asks for a
+/// one-off launch, keeping the same worktree and runtime.
 Future<void> openWorkspaceDefaultTerminal(
   BuildContext context,
   Workspace workspace, {
   required String tabScopeId,
   String? worktreePath,
+  bool chooseTab = false,
 }) async {
   final launcher = context.read<WorkbenchShellLauncher>();
   final l10n = context.l10n;
@@ -210,8 +213,30 @@ Future<void> openWorkspaceDefaultTerminal(
   if (cwd.isEmpty) return;
 
   final spec = workspaceDefaultTerminalSpec(workspace: workspace, cwd: cwd);
+  AgentLaunch? choice;
+  String? launch;
+  if (chooseTab) {
+    final target = context.read<WorkspaceShellConnector>().runtimeTargetFor(
+      spec,
+    );
+    choice = await chooseAgent(
+      context,
+      context.read<SessionPreferencesCubit>(),
+      null,
+      target.kind == RuntimeKind.local,
+      newTab: true,
+    );
+    if (!context.mounted || choice == null) return;
+    launch = choice.command.isEmpty
+        ? 'terminal'
+        : choice.mode == PaneMode.chat
+        ? NativeChatCommand.parse(choice.command)!.name
+        : 'cli:${choice.command}';
+  }
 
   await launcher.openAndSelect(
+    launch: launch,
+    profile: choice?.profile,
     workspaceId: workspace.workspaceId,
     tabScopeId: tabScopeId,
     cwd: cwd,
@@ -298,4 +323,3 @@ String _repoBasename(String path) {
     ..removeWhere((e) => e.isEmpty);
   return parts.isEmpty ? path : parts.last;
 }
-

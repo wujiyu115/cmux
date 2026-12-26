@@ -704,6 +704,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workbenchStripNewMenuTooltip => 'New';
 
   @override
+  String get newTabTitle => 'New tab';
+
+  @override
+  String get newTabSearch => 'Search agents or terminal';
+
+  @override
+  String get newTabPlainShell => 'Plain terminal';
+
+  @override
+  String get newTabNoMatches => 'No matching options';
+
+  @override
+  String get newTabFollowHost => 'Use desktop';
+
+  @override
+  String get newTabSaveFailed =>
+      'Could not save the new tab preference. Your choice still applies this time.';
+
+  @override
   String get homeWorkspaceOpenWorkspaceInNewTab => 'Open in new tab';
 
   @override
@@ -3133,6 +3152,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutsTerminalZoomPane => 'Toggle Pane Zoom';
 
   @override
+  String get shortcutsTerminalToggleView => 'Switch Between Terminal and Chat';
+
+  @override
   String get shortcutsTerminalEqualizePanes => 'Equalize Panes';
 
   @override
@@ -4044,6 +4066,172 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chatPaneAgentStarting =>
       'The agent is starting. Its first message will appear here.';
+
+  @override
+  String get mobileChatAdd => 'Add to message';
+
+  @override
+  String get mobileTransferUpload => 'Upload file';
+
+  @override
+  String get mobileTransferDownload => 'Download to device';
+
+  @override
+  String get mobileTransferPick => 'Choose a file to upload';
+
+  @override
+  String get mobileTransferHint =>
+      'Up to 16 GiB per file. Paused and disconnected transfers keep their progress for 30 minutes.';
+
+  @override
+  String get mobileTransferSaving => 'Saving to this device…';
+
+  @override
+  String get mobileTransferOffline =>
+      'Connection lost. Progress kept; it will continue after reconnecting.';
+
+  @override
+  String get mobileTransferPaused => 'Paused';
+
+  @override
+  String get mobileTransferPausing => 'Pausing…';
+
+  @override
+  String mobileTransferRunning(String action) {
+    return '$action…';
+  }
+
+  @override
+  String get mobileTransferUploadAction => 'Uploading';
+
+  @override
+  String get mobileTransferDownloadAction => 'Downloading';
+
+  @override
+  String get mobileTransferPause => 'Pause transfer';
+
+  @override
+  String get mobileTransferResume => 'Resume transfer';
+
+  @override
+  String get mobileTransferCancel => 'Cancel transfer';
+
+  @override
+  String get mobileTransferDismiss => 'Dismiss';
+
+  @override
+  String mobileTransferComplete(String name, String size) {
+    return 'Transferred $name, $size';
+  }
+
+  @override
+  String mobileTransferSaved(String path) {
+    return 'Saved to: $path';
+  }
+
+  @override
+  String get mobileTransferFailed => 'Transfer failed. Try again.';
+
+  @override
+  String get mobileAgentSettings => 'Agent and model';
+
+  @override
+  String get mobileAgentLabel => 'Agent';
+
+  @override
+  String get mobileAgentEffort => 'Reasoning effort';
+
+  @override
+  String mobileEffortName(String level) {
+    String _temp0 = intl.Intl.selectLogic(level, {
+      'off': 'off',
+      'minimal': 'minimal',
+      'low': 'low',
+      'medium': 'medium',
+      'high': 'high',
+      'xhigh': 'extra high',
+      'max': 'max',
+      'other': '$level',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get mobileAgentDone => 'Done';
+
+  @override
+  String get mobileAgentSession => 'Switch to an open session';
+
+  @override
+  String get mobileAgentNew => 'Start an agent in this directory';
+
+  @override
+  String get mobileAgentSwitchHint =>
+      'Each session keeps its own history and draft. Running tasks continue when you switch.';
+
+  @override
+  String get mobileAgentBusy =>
+      'You can change the model and reasoning effort when this turn ends.';
+
+  @override
+  String get mobileAgentPending => 'Waiting for the agent to confirm…';
+
+  @override
+  String get mobileAgentUnconfirmed =>
+      'The agent has not confirmed the change. Check the current settings.';
+
+  @override
+  String get mobileAgentDefault => 'Default';
+
+  @override
+  String get mobileAgentCommandSource => 'Agent command';
+
+  @override
+  String get mobileAgentAdapterSource => 'Built-in adapter';
+
+  @override
+  String get mobileAgentLocalSource => 'App action';
+
+  @override
+  String get mobileChatPhoto => 'Photos';
+
+  @override
+  String get mobileChatWorkspaceFiles => 'Workspace files';
+
+  @override
+  String get mobileChatSkills => 'Skills';
+
+  @override
+  String get mobileChatCommands => 'Commands';
+
+  @override
+  String get mobileChatJump => 'Jump to latest message';
+
+  @override
+  String get mobileChatWorking => 'Working…';
+
+  @override
+  String mobileChatElapsed(int seconds) {
+    return 'Working for ${seconds}s';
+  }
+
+  @override
+  String get mobileChatSessions => 'Switch session';
+
+  @override
+  String get mobileChatModel => 'Choose model';
+
+  @override
+  String get mobileChatEffort => 'Choose reasoning effort';
+
+  @override
+  String get mobileChatDraft => 'Type a message';
+
+  @override
+  String get mobileChatFileLimit => 'Up to 8 files, 2 MiB total';
+
+  @override
+  String get mobileChatAgentCommand => 'Insert agent command';
 
   @override
   String get chatPaneComposerHint => 'Message the agent…';

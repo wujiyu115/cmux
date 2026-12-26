@@ -8,6 +8,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_attachment.dart';
+import '../../../../services/chat/mobile_chat_drafts.dart';
 import '../../../../services/chat/chat_attachment_import.dart';
 import '../../../../services/chat/chat_find_controller.dart';
 import '../../../../services/chat/chat_find_index.dart';
@@ -34,12 +35,25 @@ import '../../../../services/chat/pi_idle.dart';
 import '../../../../services/chat/pi_branch.dart';
 import 'chat_fork_history_sheet.dart';
 import 'chat_side_question.dart';
+import 'chat_composer_assist_trigger.dart';
+import 'mobile_chat_menu.dart';
+import 'mobile_agent_settings.dart';
+import 'mobile_chat_progress.dart';
+import 'mobile_chat_row.dart';
+
+part 'mobile_chat_composer.dart';
 
 /// Shared transcript and composer for terminal-backed and native conversations.
 class ChatTranscriptPane extends StatefulWidget {
   const ChatTranscriptPane({
     required this.transcript,
     this.onSend,
+    this.mobile = false,
+    this.mobileVoice,
+    this.onShowTerminal,
+    this.loadAgentOptions,
+    this.switchAgent,
+    this.mobileDrafts,
     required this.canSend,
     this.onAction,
     this.agentStarting = false,
@@ -64,6 +78,12 @@ class ChatTranscriptPane extends StatefulWidget {
 
   /// Live rows plus the reason a pane has none.
   final ValueListenable<ChatTranscriptSnapshot> transcript;
+  final bool mobile;
+  final Widget Function(TextEditingController, bool, Color)? mobileVoice;
+  final VoidCallback? onShowTerminal;
+  final Future<Map<String, Object?>> Function()? loadAgentOptions;
+  final Future<bool> Function(MobileAgentChoice)? switchAgent;
+  final MobileChatDrafts? mobileDrafts;
   final Widget? changes;
   final String? workspaceId, label;
   final Future<List<String>> Function(String)? searchFiles;
@@ -108,6 +128,64 @@ class ChatTranscriptPane extends StatefulWidget {
 
 class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   final _scroll = ScrollController();
+  final _assistKey = GlobalKey<ChatComposerAssistState>();
+  bool _changingAgent = false;
+  bool _changingSetting = false;
+
+  Future<bool> _changeAgentSetting(String action, String value) async {
+    final current = widget.transcript.value;
+    final controls = current.controls;
+    final change = widget.onAction;
+    final model = action == 'model';
+    if (controls == null ||
+        change == null ||
+        current.busy ||
+        !_visible ||
+        !_canType(current) ||
+        !(model ? controls.models : controls.efforts).contains(value)) {
+      return false;
+    }
+    if ((model ? controls.model : controls.effort) == value) return true;
+    setState(() => _changingSetting = true);
+    try {
+      return await change(action, value, null);
+    } on Object {
+      return false;
+    } finally {
+      if (mounted) setState(() => _changingSetting = false);
+    }
+  }
+
+  Future<void> _changeAgent(MobileAgentChoice choice) async {
+    final change = widget.switchAgent;
+    if (change == null ||
+        !_visible ||
+        !widget.canSend ||
+        _changingAgent ||
+        _changingSetting ||
+        _picking ||
+        _sendingFiles ||
+        _queuing) {
+      return;
+    }
+    setState(() => _changingAgent = true);
+    var ok = false;
+    try {
+      ok = await change(choice);
+    } on Object {
+      ok = false;
+    } finally {
+      if (mounted) {
+        setState(() => _changingAgent = false);
+        if (!ok) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.mobileWorkbenchFailed)),
+          );
+        }
+      }
+    }
+  }
+
   final _sentImages = ChatSentImages();
   final _composer = TextEditingController();
   final _fallbackFocus = FocusNode();
@@ -198,7 +276,9 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   bool _forkHistoryLoading = false;
 
   bool _insertDraft(String text) {
-    if (!mounted || _sendingFiles || _queuing || text.isEmpty) return false;
+    if (!mounted || !_visible || _sendingFiles || _queuing || text.isEmpty) {
+      return false;
+    }
     final next = _composer.text.isEmpty ? text : '${_composer.text}\n\n$text';
     _composer.value = TextEditingValue(
       text: next,
@@ -224,7 +304,9 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   }
 
   late final String _reviewId = 'pane-${identityHashCode(this)}';
+  bool _visible = false;
   void _registerDraft() {
+    if (!_visible) return;
     if (widget.workspaceId case final id?) {
       ChatSelection.register(this, id, widget.label ?? id, _insertDraft);
       ChatReviewDrafts.instance.register(
@@ -353,7 +435,13 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   @override
   void initState() {
     super.initState();
-    _registerDraft();
+    if (widget.label case final id?) {
+      final draft = widget.mobileDrafts?.take(id);
+      if (draft != null) {
+        _composer.text = draft.text;
+        _files = draft.files;
+      }
+    }
     widget.transcript.addListener(_onTranscriptChanged);
     _find.addListener(_onFindChanged);
     _find.updateRows(widget.transcript.value.rows);
@@ -364,6 +452,15 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final visible = TickerMode.valuesOf(context).enabled;
+    if (visible != _visible) {
+      _visible = visible;
+      if (visible) {
+        _registerDraft();
+      } else {
+        ChatSelection.unregister(this);
+        ChatReviewDrafts.instance.unregister(_reviewId);
+      }
+    }
     if (widget.idle != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.idle?.visible(visible);
@@ -409,6 +506,9 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
 
   @override
   void dispose() {
+    if (widget.label case final id?) {
+      widget.mobileDrafts?.save(id, (text: _composer.text, files: _files));
+    }
     ChatSelection.unregister(this);
     ChatReviewDrafts.instance.unregister(_reviewId);
     widget.idle?.visible(false);
@@ -643,7 +743,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   /// from. Without one the prompt would land in a bare shell and vanish — no
   /// bubble, no error — so the composer states why instead.
   bool _canType(ChatTranscriptSnapshot snapshot) {
-    if (!widget.canSend) return false;
+    if (!widget.canSend || _changingAgent || _changingSetting) return false;
     final controls = snapshot.controls;
     if (controls != null) {
       // Keep the draft editable while the agent is streaming. Send waits for idle.
@@ -686,7 +786,14 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                 ),
                 TpSeparator(color: foreground.withValues(alpha: 0.08)),
               ],
-              Expanded(child: _buildBody(context, snapshot, foreground)),
+              Expanded(
+                child: widget.mobile
+                    ? MobileChatHistory(
+                        controller: _scroll,
+                        child: _buildBody(context, snapshot, foreground),
+                      )
+                    : _buildBody(context, snapshot, foreground),
+              ),
               if (snapshot.controls?.dialog == null &&
                   !_findOpen &&
                   (snapshot.controls?.workflow?.isNotEmpty == true ||
@@ -752,8 +859,13 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                   context.l10n.chatPaneSendFailed,
                   Icons.error_outline,
                 ),
-              if (snapshot.controls case final controls?)
+              if (snapshot.controls case final controls?
+                  when !widget.mobile ||
+                      controls.failed ||
+                      controls.dialog != null ||
+                      controls.error != null)
                 ChatAgentControls(
+                  showPickers: !widget.mobile,
                   controls: controls,
                   piOptionKeys:
                       snapshot.family == 'pi' &&
@@ -774,7 +886,8 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                     widget.composerFocusNode?.requestFocus();
                   },
                 ),
-              TpSeparator(color: foreground.withValues(alpha: 0.12)),
+              if (!widget.mobile)
+                TpSeparator(color: foreground.withValues(alpha: 0.12)),
               if (_badFile)
                 _buildNotice(
                   context,
@@ -867,7 +980,20 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     final type = ChatTranscriptType.of(context);
     final l10n = context.l10n;
     final unavailable = snapshot.unavailable;
+    final progress =
+        widget.mobile &&
+        snapshot.busy &&
+        snapshot.controls?.dialog == null &&
+        !_findOpen;
     if (snapshot.rows.isEmpty) {
+      if (progress) {
+        return Center(
+          child: Text(
+            l10n.mobileChatWorking,
+            style: TextStyle(color: foreground.withValues(alpha: .6)),
+          ),
+        );
+      }
       final String message = switch (unavailable) {
         null when snapshot.controls?.failed == true => '',
         null when snapshot.controls?.ready == false => l10n.chatPaneStartingRpc,
@@ -896,8 +1022,19 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      itemCount: snapshot.rows.length,
+      itemCount: snapshot.rows.length + (progress ? 1 : 0),
       itemBuilder: (context, index) {
+        if (index == snapshot.rows.length) {
+          final started = snapshot.rows.reversed
+              .where((r) => r.kind == ChatTranscriptRowKind.user)
+              .firstOrNull
+              ?.at;
+          return MobileChatProgress(
+            key: ValueKey((snapshot.sessionId, started)),
+            started: started,
+            foreground: foreground,
+          );
+        }
         final row = snapshot.rows[index];
         // Which rows this frame built, so a jump that lands short of its target
         // can bracket the next estimate instead of guessing again.
@@ -907,7 +1044,14 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
           // Rows that have been a search target keep their key so a hit can be
           // located once the row is built at any scroll offset.
           key: _revealKeys[row.id] ?? ValueKey(row.id),
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.only(
+            bottom:
+                widget.mobile &&
+                    (row.kind == ChatTranscriptRowKind.user ||
+                        row.kind == ChatTranscriptRowKind.assistant)
+                ? 20
+                : 10,
+          ),
           child: _findOpen && _find.selected?.rowId == row.id
               ? DecoratedBox(
                   decoration: BoxDecoration(
@@ -928,6 +1072,36 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   }
 
   Widget _buildRow(BuildContext context, ChatTranscriptRow row, Color fg) {
+    if (widget.mobile) {
+      final user = row.kind == ChatTranscriptRowKind.user;
+      final images = _sentImages[row.id];
+      return ValueListenableBuilder(
+        valueListenable: _composer,
+        builder: (context, _, _) {
+          final snapshot = widget.transcript.value;
+          final reuse = _emptyDraft && _canType(snapshot);
+          return MobileChatRow(
+            row: row,
+            foreground: fg,
+            expanded: _expanded.contains(row.id),
+            onToggle: () => _toggle(row.id),
+            onReuse: !reuse
+                ? null
+                : () => _reuse(
+                    user
+                        ? row.text
+                        : '${row.text.split('\n').map((line) => '> $line').join('\n')}\n\n',
+                  ),
+            onReplay: user && reuse && !snapshot.busy
+                ? () => _reuse(row.text, send: true)
+                : null,
+            gallery: user && images != null
+                ? ChatImageGallery(sources: images)
+                : null,
+          );
+        },
+      );
+    }
     final type = ChatTranscriptType.of(context);
     final l10n = context.l10n;
     switch (row.kind) {
@@ -1212,6 +1386,55 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     final l10n = context.l10n;
     final type = ChatTranscriptType.of(context);
     final enabled = _canType(snapshot) && !_sendingFiles;
+    if (widget.mobile) {
+      final c = snapshot.controls;
+      final queue = _buildPiQueueRows(snapshot, foreground);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (snapshot.busy || queue.isNotEmpty || c?.outbox.isNotEmpty == true)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight:
+                    (MediaQuery.sizeOf(context).height -
+                            MediaQuery.viewInsetsOf(context).bottom)
+                        .clamp(160, 700) *
+                    .2,
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  children: [
+                    if (widget.sideQuestion != null &&
+                        widget.canSend &&
+                        snapshot.busy &&
+                        c?.sideTicket != null)
+                      TpButton(
+                        variant: TpButtonVariant.secondary,
+                        size: TpControlSize.small,
+                        onPressed: _askingSide ? null : () => _askSide(),
+                        child: Text(l10n.chatSideQuestion),
+                      ),
+                    if (c != null &&
+                        c.outbox.isNotEmpty &&
+                        widget.onAction != null)
+                      PiOutbox(
+                        controls: c,
+                        foreground: foreground,
+                        enabled: widget.canSend && c.ready && !c.outboxSending,
+                        onAction: (action, value, id) async =>
+                            await widget.onAction!(action, value, id),
+                      ),
+                    ...queue,
+                  ],
+                ),
+              ),
+            ),
+          _buildMobileComposer(context, foreground, snapshot),
+        ],
+      );
+    }
     final desktop = _desktopPlatform;
     final pasteImages =
         snapshot.controls?.files == true &&
@@ -1511,17 +1734,20 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
           // does not rebuild the pane on its own.
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _composer,
-            builder: (context, value, _) => PiQueueActionBar(
-              enabled:
-                  !_queuing &&
-                  !_picking &&
-                  !_sendingFiles &&
-                  _files.isEmpty &&
-                  value.text.trim().isNotEmpty,
-              inFlight: _queuing,
-              onSteer: () => unawaited(_submitPi('steer')),
-              onFollowUp: () => unawaited(_submitPi('followUp')),
-            ),
+            builder: (context, value, _) =>
+                widget.mobile && value.text.trim().isEmpty && !_queuing
+                ? const SizedBox.shrink()
+                : PiQueueActionBar(
+                    enabled:
+                        !_queuing &&
+                        !_picking &&
+                        !_sendingFiles &&
+                        _files.isEmpty &&
+                        value.text.trim().isNotEmpty,
+                    inFlight: _queuing,
+                    onSteer: () => unawaited(_submitPi('steer')),
+                    onFollowUp: () => unawaited(_submitPi('followUp')),
+                  ),
           ),
         ),
       );

@@ -10,12 +10,12 @@ A pane is created in one of two **modes** (`PaneMode`), fixed for its lifetime:
 
 | Mode | What it is | Creation |
 |------|------------|----------|
-| `terminal` | An interactive shell. | nothing is typed into it |
+| `terminal` | An interactive shell. | Empty for a plain shell. An explicit agent CLI launch types the executable once when the PTY is ready. |
 | `chat` | The same shell, but the pane shows the agent CLI's own session as a conversation instead of the raw screen. | the configured command (`claude`, `pi`, …) is typed into the pane once its PTY is up — `WorkspaceTerminalSessionOps.startChatAgent` |
 
-Session settings (`newPaneMode`, `chatAgentCommand`) decide which mode a **new window** gets; there is no runtime toggle. A chat pane keeps a one-click escape hatch to its terminal (permission prompts, a stuck CLI) that only changes the view, never the mode.
+Session settings (`newPaneMode`, `chatAgentCommand`) control automatic and default launches. The tab strip + picker uses `agentView` for a row's default and allows a one-time Chat or Terminal choice. Both paired launch routes validate `isPairingLaunch` and use `resolveTabLaunch` for the same choices. A phone can follow desktop defaults or remember a mode per paired host. Desktop and paired mobile can change an existing pane's `view` through `WorkspaceTerminalGroup.setPaneView` without replaying the launch command. Keep the launch `mode` fixed.
 
-Chat mode is read-only on the CLI side: the app reads the session store the CLI writes (`services/cli/sessions/`) and renders it; the composer just writes a line into the same PTY. No CLI protocol is wired in.
+Terminal-backed chat reads the CLI session store (`services/cli/sessions/`) and writes prompts into that pane's PTY. Native chat uses a separate protocol adapter (`services/chat/rpc_chat.dart`) and keeps its agent alive while the user views the pane's shell.
 
 | Docs | Purpose |
 |------|---------|

@@ -30,6 +30,7 @@ class ChatTranscriptSession {
     required String Function() directory,
     required DateTime startedAt,
     this.expectOwnSession = false,
+    this.sameTerminalCommand,
     this.expectedFamily,
     this.resume,
     this.rpc,
@@ -67,6 +68,9 @@ class ChatTranscriptSession {
   /// read; without this the pane would publish — and let the composer type
   /// into — some other window's live conversation while its own agent boots.
   final bool expectOwnSession;
+
+  /// A manually launched command may exit or be replaced while viewing its PTY.
+  final bool Function()? sameTerminalCommand;
   final AgentCliFamily? expectedFamily;
   final RpcChat? rpc;
   ChatTurnMonitor? _changes;
@@ -129,6 +133,12 @@ class ChatTranscriptSession {
     final trimmed = text.trim();
     if (trimmed.isEmpty || resume != null) return;
     _pendingPrompt = PendingChatPrompt(trimmed, _transcript.value);
+  }
+
+  /// Keep the resolved file and any pending delivery check across view changes.
+  void pausePolling() {
+    _timer?.cancel();
+    _timer = null;
   }
 
   /// Starts polling. Idempotent.

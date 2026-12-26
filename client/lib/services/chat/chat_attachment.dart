@@ -21,11 +21,17 @@ class ChatAttachment {
   static Future<List<ChatAttachment>?> pickMore(List<ChatAttachment> current) =>
       _select(current, multiple: true);
 
+  static Future<List<ChatAttachment>?> pickPhotos(
+    List<ChatAttachment> current,
+  ) => _select(current, multiple: true, type: FileType.image);
+
   static Future<List<ChatAttachment>?> _select(
     List<ChatAttachment> current, {
     required bool multiple,
+    FileType type = FileType.any,
   }) async {
     final selection = await FilePicker.platform.pickFiles(
+      type: type,
       allowMultiple: multiple,
       withReadStream: true,
       withData: false,

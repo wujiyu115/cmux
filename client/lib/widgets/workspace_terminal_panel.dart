@@ -50,6 +50,7 @@ import '../services/terminal/workspace_terminal_session_ops.dart';
 import '../services/workspace/workspace_tools_scope.dart';
 import '../theme/workspace_surface_layers.dart';
 import '../utils/ui/app_keys.dart';
+import 'session_pane_view.dart';
 import 'terminal/terminal_layout_toolbar.dart';
 import 'terminal/terminal_pane_keys.dart';
 import 'terminal/terminal_split_view.dart';
@@ -729,9 +730,8 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
       onShowAgentSessions: (position) =>
           unawaited(_showAgentSessionsMenu(position)),
       isZoomed: surface.zoomedPaneId != null,
-      chatPane: _activeEntry != null,
       terminalView: _activeEntry?.view == PaneMode.terminal,
-      onTogglePaneView: _activeEntry == null ? null : _togglePaneView,
+      onSelectView: _activeEntry == null ? null : _selectView,
     );
   }
 
@@ -998,14 +998,12 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     );
   }
 
-  void _togglePaneView() {
+  void _selectView(PaneMode view) {
     final entry = _activeEntry;
-    if (entry == null) return;
-    _group.togglePaneView(entry.id);
-    if (entry.mode == PaneMode.terminal && entry.view == PaneMode.terminal) {
-      _registry.chatTranscripts.unregister(entry.id);
-    }
-    if (mounted) setState(() {});
+    if (entry == null || entry.view == view) return;
+    _findVisible = false;
+    _group.setPaneView(entry.id, view);
+    if (view == PaneMode.terminal) _refocusTerminal();
   }
 
   /// Resolves the cwd a new split pane inherits from the currently focused
@@ -1187,6 +1185,11 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
   }
 
   @override
+  void togglePaneView() => _selectView(
+    _activeEntry?.view == PaneMode.chat ? PaneMode.terminal : PaneMode.chat,
+  );
+
+  @override
   void equalizePanes() => _equalizeActiveSurface();
 
   @override
@@ -1236,7 +1239,12 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _group,
+    builder: (context, _) => _buildPanel(context),
+  );
+
+  Widget _buildPanel(BuildContext context) {
     final l10n = context.l10n;
     final cwd = widget.workingDirectory.trim();
     final active = _activeEntry;
@@ -1284,21 +1292,25 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
           paneBuilder: (paneContext, paneId, key, isFocused) {
             final entry = _group.entryById(paneId);
             if (entry == null) return const SizedBox.shrink();
-            if (entry.view == PaneMode.chat) {
-              return _buildChatPane(
-                entry,
-                foreground: terminalForeground,
-                background: terminalBackground,
-              );
-            }
-            return WorkspaceTerminalView(
-              entry: entry,
-              theme: theme,
-              terminalViewKey: key,
-              siblings: _group.entries,
-              workspaceId: widget.workspaceId,
-              onContextMenu: (position, cell) =>
-                  _showContextMenu(context, entry, position, cell),
+            final chat = entry.view == PaneMode.chat;
+            return SessionPaneView(
+              key: ValueKey(entry.id),
+              chat: chat,
+              child: chat
+                  ? _buildChatPane(
+                      entry,
+                      foreground: terminalForeground,
+                      background: terminalBackground,
+                    )
+                  : WorkspaceTerminalView(
+                      entry: entry,
+                      theme: theme,
+                      terminalViewKey: key,
+                      siblings: _group.entries,
+                      workspaceId: widget.workspaceId,
+                      onContextMenu: (position, cell) =>
+                          _showContextMenu(context, entry, position, cell),
+                    ),
             );
           },
           onSurfaceChanged: (s) => _group.updateSurface(s),
@@ -1312,7 +1324,7 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
         final paneArea = Stack(
           children: [
             Positioned.fill(child: splitView),
-            if (_findVisible)
+            if (_findVisible && activeEntry.view == PaneMode.terminal)
               Positioned(
                 left: 8,
                 right: 8,
@@ -1331,7 +1343,7 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
           ],
         );
         terminalBody = TerminalFindShortcuts(
-          findVisible: _findVisible,
+          findVisible: _findVisible && activeEntry.view == PaneMode.terminal,
           onFindNext: () => activeEntry.controller.searchNext(),
           onFindPrevious: () => activeEntry.controller.searchPrev(),
           onCloseFind: _closeFind,

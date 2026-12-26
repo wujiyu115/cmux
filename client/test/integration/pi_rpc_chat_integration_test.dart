@@ -7,7 +7,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teampilot/models/pane_mode.dart';
 import 'package:teampilot/models/runtime_target.dart';
+import 'package:teampilot/models/workspace_terminal_session_spec.dart';
+import 'package:teampilot/services/chat/chat_transcript_session.dart';
+import 'package:teampilot/services/chat/rpc_chat.dart';
+import 'package:teampilot/services/chat/workspace_chat_transcript.dart';
+import 'package:teampilot/services/terminal/terminal_session.dart';
+import 'package:teampilot/services/terminal/workspace_terminal_registry.dart';
 import 'package:teampilot/services/chat/chat_transcript_row.dart';
 import 'package:teampilot/services/chat/pi_rpc_chat.dart';
 import 'package:teampilot/services/cli/cli_tool_locator.dart';
@@ -48,6 +55,8 @@ Future<void> _runTurn() async {
   final ready = Completer<void>();
   final done = Completer<void>();
   final answered = Completer<void>();
+  final catalogReady = Completer<void>();
+  final modelChanged = Completer<void>();
   Process? child;
   final chat = PiRpcChat(
     target: RuntimeTarget.local(),
@@ -58,11 +67,36 @@ Future<void> _runTurn() async {
     reopenLocal: (id) async =>
         child = await provider.spawn(provider.workDir.path, sessionId: id),
   );
+  final registry = WorkspaceTerminalRegistry();
+  final group = registry.groupFor('probe');
+  final pane = group.addEntry(
+    cwd: provider.workDir.path,
+    spec: const WorkspaceTerminalLocalSpec('shell'),
+    session: TerminalSession(
+      executable: 'shell',
+      validateLaunch: false,
+      parseExecutable: false,
+    ),
+    select: true,
+    mode: PaneMode.chat,
+    chatAgentCommand: NativeChatCommand.pi.setting,
+  );
+  registry.chatTranscripts.register(
+    pane.id,
+    ChatTranscriptSession(
+      paneId: pane.id,
+      resolveContext: (_) => throw StateError('RPC needs no file reader'),
+      target: () => chat.target,
+      directory: () => chat.directory,
+      startedAt: pane.startedAt,
+      rpc: chat,
+    ),
+  );
   var closed = false;
   Future<void> closeFirst() async {
     if (closed) return;
     closed = true;
-    chat.dispose();
+    registry.disposeAll();
     await child?.exitCode.timeout(const Duration(seconds: 6));
   }
 
@@ -71,6 +105,14 @@ Future<void> _runTurn() async {
   chat.transcript.addListener(() {
     final snapshot = chat.transcript.value;
     final controls = snapshot.controls!;
+    if (!catalogReady.isCompleted &&
+        controls.commands.contains('/probe-live') &&
+        controls.models.contains('teampilot/alternate')) {
+      catalogReady.complete();
+    }
+    if (!modelChanged.isCompleted && controls.model == 'teampilot/alternate') {
+      modelChanged.complete();
+    }
     if (!ready.isCompleted &&
         ((controls.ready &&
                 !snapshot.busy &&
@@ -84,6 +126,13 @@ Future<void> _runTurn() async {
           (row) =>
               row.kind == ChatTranscriptRowKind.assistant && row.text == 'He',
         )) {
+      // Change views mid-stream before allowing the server to finish the turn.
+      final process = child;
+      group.setPaneView(pane.id, PaneMode.terminal);
+      expect(registry.chatTranscripts.perform(pane, 'send', 'hidden'), isFalse);
+      group.setPaneView(pane.id, PaneMode.chat);
+      expect(registry.chatTranscripts[pane.id]?.rpc, same(chat));
+      expect(child, same(process));
       provider.firstDeltaSeen.complete();
     }
     final dialog = controls.dialog;
@@ -116,7 +165,22 @@ Future<void> _runTurn() async {
   expect(initial.ready, isTrue);
   expect(initial.model, 'teampilot/stub');
   expect(initial.models, contains('teampilot/stub'));
-  expect(await chat.dispatchConfirmed('send', 'probe'), isTrue);
+  chat.refreshCatalog();
+  await catalogReady.future.timeout(const Duration(seconds: 6));
+  final originalSession = chat.transcript.value.sessionId;
+  final originalProcess = child;
+  expect(
+    await registry.chatTranscripts.perform(
+      pane,
+      'model',
+      'teampilot/alternate',
+    ),
+    isTrue,
+  );
+  await modelChanged.future.timeout(const Duration(seconds: 6));
+  expect(child, same(originalProcess));
+  expect(chat.transcript.value.sessionId, originalSession);
+  expect(await registry.chatTranscripts.perform(pane, 'send', 'probe'), isTrue);
   await done.future.timeout(const Duration(seconds: 30));
   await answered.future.timeout(const Duration(seconds: 5));
   final snapshot = chat.transcript.value;
@@ -148,6 +212,7 @@ Future<void> _runTurn() async {
   // Exactly one first model call (text + tool call) and one after the tool
   // result: the UI question was answered by the real extension tool.
   expect(provider.requests, hasLength(2));
+  expect(provider.requests.map((r) => r['model']), everyElement('alternate'));
   final firstTools = (provider.requests.first['tools'] as List? ?? const [])
       .whereType<Map>()
       .map((tool) => (tool['function'] as Map?)?['name'])

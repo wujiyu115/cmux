@@ -7,7 +7,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
-import '../../services/pairing/pairing_workspace_index.dart';
+import 'paired_new_tab.dart';
 import 'mirror_diff_page.dart';
 import 'mobile_graph_assignment.dart';
 import 'mobile_graph_timeline.dart';
@@ -15,6 +15,7 @@ import 'mobile_graph_templates.dart';
 import 'pairing_sheet_parts.dart';
 
 import 'pairing_reconnect_strip.dart';
+import 'mobile_transfer_bar.dart';
 
 part 'mobile_agent_board.dart';
 part 'mobile_file_editor.dart';
@@ -22,50 +23,6 @@ part 'mobile_graph_board.dart';
 part 'mobile_workbench_browser.dart';
 
 typedef _Data = Map<String, Object?>;
-
-Future<String?> pickMobileLaunch(
-  BuildContext context, {
-  bool terminal = true,
-}) => showPairingSheet<String>(
-  context: context,
-  builder: (context) {
-    final l = context.l10n;
-    return SafeArea(
-      top: false,
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          const PairingSheetGrab(),
-          PairingSheetHead(
-            title: l.chatLaunchAgent,
-            onClose: () => Navigator.pop(context),
-          ),
-          PairingSheetSubtitle(l.mobileLaunchHint),
-          for (final key in pairingLaunchOptions)
-            if (terminal || key != 'terminal')
-              ListTile(
-                leading: Icon(
-                  key == 'terminal' ? Icons.terminal : Icons.forum_outlined,
-                ),
-                title: Text(
-                  key == 'terminal'
-                      ? l.pairingNewTerminalHere
-                      : {
-                          'claude': l.agentCliFamilyClaude,
-                          'pi': l.agentCliFamilyPi,
-                          'omp': l.agentCliFamilyOhMyPi,
-                          'opencode': l.agentCliFamilyOpencode,
-                          'codex': l.agentCliFamilyCodex,
-                        }[key]!,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.pop(context, key),
-              ),
-        ],
-      ),
-    );
-  },
-);
 
 /// All operations from this route are pinned to the subscription it opened on.
 class MobileWorkbench extends StatefulWidget {
@@ -208,6 +165,14 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
           ],
         ),
         actions: [
+          if (_tab == 2)
+            IconButton(
+              tooltip: l.mobileTransferUpload,
+              icon: const Icon(Icons.upload_file),
+              onPressed: _acting
+                  ? null
+                  : () => unawaited(client.transfers.pick(widget.catalogId)),
+            ),
           IconButton(
             tooltip: l.mobileReload,
             icon: const Icon(Icons.refresh),
@@ -289,6 +254,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                   return Column(
                     children: [
                       PairingReconnectStrip(cubit: client),
+                      MobileTransferBar(cubit: client.transfers),
                       Expanded(
                         child: Center(child: Text(l.mobileOfflineReadOnly)),
                       ),
@@ -299,6 +265,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                 return Column(
                   children: [
                     if (_acting) const LinearProgressIndicator(),
+                    MobileTransferBar(cubit: client.transfers),
                     Expanded(
                       child: AbsorbPointer(
                         absorbing: _acting,
@@ -347,9 +314,9 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
             children: [
               ActionChip(
                 avatar: const Icon(Icons.add),
-                label: Text(l.chatLaunchAgent),
+                label: Text(l.newTabTitle),
                 onPressed: () async {
-                  final launch = await pickMobileLaunch(context);
+                  final launch = await showPairedNewTab(context, client);
                   if (!current || launch == null) return;
                   await perform(
                     () async => openPane(

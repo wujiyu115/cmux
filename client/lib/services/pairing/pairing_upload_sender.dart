@@ -91,6 +91,13 @@ class PairingUploadSender {
   /// chunks — a 4 MiB window on a slow link can park it for seconds.
   final _cancelled = Completer<void>();
 
+  bool _paused = false;
+  void pause() {
+    if (isCancelled) return;
+    _paused = true;
+    cancel();
+  }
+
   bool get isCancelled => _cancelled.isCompleted;
 
   /// Stops the upload at the next chunk boundary and tells the host to discard
@@ -110,10 +117,14 @@ class PairingUploadSender {
     void Function(int sent, int total)? onProgress,
   }) async {
     final total = source.length;
+    final file = source is FileUploadSource ? source : null;
+    await file?.verify();
     final begin = await _rpc('upload.begin', {
       'sub': sub,
       'filename': filename,
       'size': total,
+      if (file != null) 'resumeKey': file.resumeKey,
+      if (file?.fileTransfer == true) 'fileTransfer': true,
     });
     if (begin['ok'] != true) {
       throw PairingUploadException(begin['code'] as String? ?? 'write_failed');
@@ -121,6 +132,20 @@ class PairingUploadSender {
     final transferId = begin['transferId']! as int;
     final chunkSize = begin['chunkSize']! as int;
     final windowBytes = chunkSize * _windowChunks;
+    final offset = begin['offset'] as int? ?? 0;
+    if (chunkSize <= 0 ||
+        chunkSize > 1 << 20 ||
+        offset < 0 ||
+        offset > total ||
+        (offset > 0 && file == null)) {
+      unawaited(_abort(transferId));
+      throw const FormatException('Invalid upload checkpoint');
+    }
+    if (begin['landed'] case final String path) {
+      if (isCancelled) throw const PairingUploadCancelled();
+      onProgress?.call(total, total);
+      return path;
+    }
 
     // Cancelled during the begin round trip: the host has already created a
     // part-file, so tell it to drop that before sending a single chunk.
@@ -129,16 +154,34 @@ class PairingUploadSender {
       throw const PairingUploadCancelled();
     }
 
-    var sent = 0;
-    var acked = 0;
+    try {
+      await file?.seek(offset);
+    } on Object {
+      unawaited(_abort(transferId));
+      rethrow;
+    }
+    var sent = offset;
+    var acked = offset;
+    if (file != null) onProgress?.call(offset, total);
+    var disconnected = false;
     Completer<void>? waiter;
-    final ackSub = _acks.where((ack) => ack.transferId == transferId).listen((
-      ack,
-    ) {
-      if (ack.received > acked) acked = ack.received;
-      waiter?.complete();
-      waiter = null;
-    });
+    final ackSub = _acks
+        .where((ack) => ack.transferId == transferId)
+        .listen(
+          (ack) {
+            if (ack.received > acked && ack.received <= total) {
+              acked = ack.received;
+              if (file != null && acked < total) onProgress?.call(acked, total);
+            }
+            waiter?.complete();
+            waiter = null;
+          },
+          onDone: () {
+            disconnected = true;
+            waiter?.complete();
+            waiter = null;
+          },
+        );
     try {
       var index = 0;
       while (sent < total) {
@@ -149,6 +192,7 @@ class PairingUploadSender {
         // Bound what is in flight. Dart's WebSocket buffers without limit, so
         // without this every chunk of a large video lands in memory at once.
         while (sent - acked >= windowBytes) {
+          if (disconnected) throw StateError('Disconnected');
           final gate = Completer<void>();
           waiter = gate;
           try {
@@ -174,11 +218,13 @@ class PairingUploadSender {
         // here and let the host's `received != declaredSize` check reject the
         // commit rather than landing a truncated file.
         if (bytes.isEmpty) break;
+        if (disconnected) throw StateError('Disconnected');
         _send(PairingCodec.encodeUpload(transferId, index, bytes));
         sent += bytes.length;
-        onProgress?.call(sent, total);
+        if (file == null) onProgress?.call(sent, total);
         index++;
       }
+      await file?.verify();
       final commit = await _rpc('upload.commit', {'transferId': transferId});
       if (commit['ok'] != true) {
         throw PairingUploadException(
@@ -193,7 +239,14 @@ class PairingUploadSender {
       // that would be an arbitrary-path delete primitive this protocol does not
       // have.
       if (isCancelled) throw const PairingUploadCancelled();
+      if (file != null) onProgress?.call(total, total);
       return commit['path']! as String;
+    } on PairingUploadCancelled {
+      rethrow;
+    } on Object {
+      if (file != null) _paused = true;
+      unawaited(_abort(transferId));
+      rethrow;
     } finally {
       await ackSub.cancel();
     }
@@ -203,8 +256,11 @@ class PairingUploadSender {
   /// already moved on, and the host answers `ok` even for an id it has never
   /// heard of, so there is nothing to react to.
   Future<void> _abort(int transferId) async {
+    final method = _paused ? 'upload.pause' : 'upload.abort';
     try {
-      await _rpc('upload.abort', {'transferId': transferId});
+      await _rpc(method, {
+        'transferId': transferId,
+      });
     } on Object {
       // The connection may already be gone; the host drops the transfer when it
       // closes anyway.

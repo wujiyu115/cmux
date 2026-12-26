@@ -676,6 +676,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get workbenchStripNewMenuTooltip => '新建';
 
   @override
+  String get newTabTitle => '新建标签页';
+
+  @override
+  String get newTabSearch => '搜索智能体或终端';
+
+  @override
+  String get newTabPlainShell => '普通终端';
+
+  @override
+  String get newTabNoMatches => '没有匹配的选项';
+
+  @override
+  String get newTabFollowHost => '跟随电脑';
+
+  @override
+  String get newTabSaveFailed => '未能保存新建标签页偏好，本次选择仍然有效。';
+
+  @override
   String get homeWorkspaceOpenWorkspaceInNewTab => '在新标签页中打开';
 
   @override
@@ -3030,6 +3048,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shortcutsTerminalZoomPane => '切换窗格最大化';
 
   @override
+  String get shortcutsTerminalToggleView => '切换终端与聊天视图';
+
+  @override
   String get shortcutsTerminalEqualizePanes => '均分窗格';
 
   @override
@@ -3901,6 +3922,167 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatPaneAgentStarting => '智能体已启动，等它写下第一句话…';
+
+  @override
+  String get mobileChatAdd => '添加到消息';
+
+  @override
+  String get mobileTransferUpload => '上传文件';
+
+  @override
+  String get mobileTransferDownload => '下载到本机';
+
+  @override
+  String get mobileTransferPick => '选择要上传的文件';
+
+  @override
+  String get mobileTransferHint => '单个文件最大 16 GiB。暂停或断线后保留进度 30 分钟，恢复连接后继续传输。';
+
+  @override
+  String get mobileTransferSaving => '正在保存到本机…';
+
+  @override
+  String get mobileTransferOffline => '连接中断，已保留进度，恢复连接后继续';
+
+  @override
+  String get mobileTransferPaused => '已暂停';
+
+  @override
+  String get mobileTransferPausing => '正在暂停…';
+
+  @override
+  String mobileTransferRunning(String action) {
+    return '正在$action';
+  }
+
+  @override
+  String get mobileTransferUploadAction => '上传';
+
+  @override
+  String get mobileTransferDownloadAction => '下载';
+
+  @override
+  String get mobileTransferPause => '暂停传输';
+
+  @override
+  String get mobileTransferResume => '继续传输';
+
+  @override
+  String get mobileTransferCancel => '取消传输';
+
+  @override
+  String get mobileTransferDismiss => '关闭';
+
+  @override
+  String mobileTransferComplete(String name, String size) {
+    return '已传输 $name，共 $size';
+  }
+
+  @override
+  String mobileTransferSaved(String path) {
+    return '保存位置：$path';
+  }
+
+  @override
+  String get mobileTransferFailed => '传输失败，请重试。';
+
+  @override
+  String get mobileAgentSettings => '代理与模型';
+
+  @override
+  String get mobileAgentLabel => '代理';
+
+  @override
+  String get mobileAgentEffort => '推理强度';
+
+  @override
+  String mobileEffortName(String level) {
+    String _temp0 = intl.Intl.selectLogic(level, {
+      'off': '关闭',
+      'minimal': '最低',
+      'low': '低',
+      'medium': '中',
+      'high': '高',
+      'xhigh': '极高',
+      'max': '最高',
+      'other': '$level',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get mobileAgentDone => '完成';
+
+  @override
+  String get mobileAgentSession => '切换到已打开的会话';
+
+  @override
+  String get mobileAgentNew => '在当前目录新开代理会话';
+
+  @override
+  String get mobileAgentSwitchHint => '每个会话保留自己的历史和草稿。切换后，原来的任务会继续运行。';
+
+  @override
+  String get mobileAgentBusy => '本轮结束后可以更换模型和推理强度。';
+
+  @override
+  String get mobileAgentPending => '正在等待代理确认…';
+
+  @override
+  String get mobileAgentUnconfirmed => '代理尚未确认更改，请核对当前设置。';
+
+  @override
+  String get mobileAgentDefault => '默认';
+
+  @override
+  String get mobileAgentCommandSource => '代理命令';
+
+  @override
+  String get mobileAgentAdapterSource => '内置适配器';
+
+  @override
+  String get mobileAgentLocalSource => '应用操作';
+
+  @override
+  String get mobileChatPhoto => '照片';
+
+  @override
+  String get mobileChatWorkspaceFiles => '工作区文件';
+
+  @override
+  String get mobileChatSkills => '技能';
+
+  @override
+  String get mobileChatCommands => '命令';
+
+  @override
+  String get mobileChatJump => '回到最新消息';
+
+  @override
+  String get mobileChatWorking => '处理中…';
+
+  @override
+  String mobileChatElapsed(int seconds) {
+    return '已工作 $seconds 秒';
+  }
+
+  @override
+  String get mobileChatSessions => '切换会话';
+
+  @override
+  String get mobileChatModel => '选择模型';
+
+  @override
+  String get mobileChatEffort => '选择推理强度';
+
+  @override
+  String get mobileChatDraft => '随心输入';
+
+  @override
+  String get mobileChatFileLimit => '最多 8 个文件，合计 2 MiB';
+
+  @override
+  String get mobileChatAgentCommand => '插入智能体命令';
 
   @override
   String get chatPaneComposerHint => '给智能体发消息…';

@@ -295,9 +295,7 @@ class _ChatWorkspaceShell extends StatelessWidget {
                   subtitle: 'personal workspace / shell wrapper mode',
                   showNewChatButton: tabs.isNotEmpty,
                   newChatTooltip: context.l10n.workbenchStripNewMenuTooltip,
-                  newTerminalLabel: context.l10n.workspaceTerminalNewSession,
-                  // "新建即终端": the + button opens a terminal only (compose
-                  // landing is being retired — see Phase 5).
+                  newTerminalLabel: context.l10n.newTabTitle,
                   onNewConversation: null,
                   onNewTerminal: routeActive
                       ? (anchor) => unawaited(
@@ -310,8 +308,7 @@ class _ChatWorkspaceShell extends StatelessWidget {
                           ),
                         )
                       : null,
-                  // "+" opens the workspace's configured default terminal
-                  // directly; the caret beside it opens the launch menu above.
+                  // The adjacent caret keeps the shell, SSH and worktree menu.
                   onNewTerminalDefault: routeActive
                       ? () => unawaited(
                           openWorkspaceDefaultTerminal(
@@ -319,6 +316,7 @@ class _ChatWorkspaceShell extends StatelessWidget {
                             workspace,
                             tabScopeId: tabScopeId,
                             worktreePath: cwd,
+                            chooseTab: true,
                           ),
                         )
                       : null,

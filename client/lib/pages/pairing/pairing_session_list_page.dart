@@ -10,7 +10,7 @@ import '../../utils/ui/app_keys.dart';
 import 'mobile_chrome.dart';
 import 'pairing_delete_sheet.dart';
 import 'pairing_reconnect_strip.dart';
-import 'mobile_workbench.dart';
+import 'paired_new_tab.dart';
 import 'pairing_new_group_sheet.dart';
 import 'pairing_new_workspace_sheet.dart';
 import 'pairing_tablet_layout.dart';
@@ -463,7 +463,7 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
       selectedCatalogId: state.activeCatalogId,
       onOpenNode: cubit.activateAndOpen,
       onNewChat: () async {
-        final launch = await pickMobileLaunch(context, terminal: false);
+        final launch = await showPairedNewTab(context, cubit);
         if (!context.mounted || launch == null) return;
         final ok = await cubit.launchPane(ws.workspaceId, launch);
         if (!ok && context.mounted) {

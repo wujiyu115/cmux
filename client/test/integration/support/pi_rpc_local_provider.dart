@@ -61,20 +61,21 @@ class PiRpcLocalProvider {
             'authHeader': true,
             'compat': {'supportsUsageInStreaming': false},
             'models': [
-              {
-                'id': 'stub',
-                'name': 'TeamPilot Stub',
-                'reasoning': false,
-                'input': ['text'],
-                'cost': {
-                  'input': 0,
-                  'output': 0,
-                  'cacheRead': 0,
-                  'cacheWrite': 0,
+              for (final id in ['stub', 'alternate'])
+                {
+                  'id': id,
+                  'name': 'TeamPilot $id',
+                  'reasoning': false,
+                  'input': ['text'],
+                  'cost': {
+                    'input': 0,
+                    'output': 0,
+                    'cacheRead': 0,
+                    'cacheWrite': 0,
+                  },
+                  'contextWindow': 128000,
+                  'maxTokens': 1024,
                 },
-                'contextWindow': 128000,
-                'maxTokens': 1024,
-              },
             ],
           },
         },
@@ -90,6 +91,7 @@ import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 export default function (pi: ExtensionAPI) {
+  pi.registerCommand('probe-live', { description: 'Local probe', handler: async () => {} });
   pi.registerTool({
     name: "ask_probe",
     label: "Ask Probe",

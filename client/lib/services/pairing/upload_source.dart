@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:uuid/uuid.dart';
+
 /// A byte source the upload sender pulls from sequentially.
 ///
 /// Sequential-only on purpose: with no seeking a [FileUploadSource] never pays a
@@ -51,14 +53,45 @@ class MemoryUploadSource implements UploadSource {
 /// platforms — the plugin copies the picked asset into the app cache before
 /// returning — so this is what the phone uses for a gallery pick.
 class FileUploadSource implements UploadSource {
-  FileUploadSource._(this._file, this.length);
+  FileUploadSource._(
+    this._file,
+    this.length,
+    this._modified,
+    this.fileTransfer,
+  );
+  final String resumeKey = const Uuid().v4();
+  final DateTime _modified;
+  final bool fileTransfer;
+
+  Future<void> verify() async {
+    final stat = await _file.stat();
+    if (stat.type != FileSystemEntityType.file ||
+        stat.size != length ||
+        stat.modified != _modified) {
+      throw StateError('Upload source changed');
+    }
+  }
+
+  Future<void> seek(int offset) async {
+    RangeError.checkValueInInterval(offset, 0, length);
+    await verify();
+    final handle = _handle ??= await _file.open();
+    await handle.setPosition(offset);
+  }
 
   /// Stats the file so `upload.begin` can declare a size; the handle opens lazily
   /// on the first [read], so a source that is rejected by the local size check
   /// never opens one at all.
-  static Future<FileUploadSource> open(String path) async {
+  static Future<FileUploadSource> open(
+    String path, {
+    bool fileTransfer = false,
+  }) async {
     final file = File(path);
-    return FileUploadSource._(file, await file.length());
+    final stat = await file.stat();
+    if (stat.type != FileSystemEntityType.file) {
+      throw FileSystemException('Not a file', path);
+    }
+    return FileUploadSource._(file, stat.size, stat.modified, fileTransfer);
   }
 
   final File _file;

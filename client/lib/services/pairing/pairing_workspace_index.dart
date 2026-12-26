@@ -106,6 +106,14 @@ class PairingActivationRequest {
   final String? paneId;
 }
 
+/// Bare agent IDs keep the original chat behavior. Use a distinct ID for
+/// interactive CLI so an older host rejects it instead of opening a chat.
+bool isPairingLaunch(String id) =>
+    pairingLaunchOptions.contains(id) ||
+    (id.startsWith('cli:') &&
+        id != 'cli:terminal' &&
+        pairingLaunchOptions.contains(id.substring(4)));
+
 const pairingLaunchOptions = {
   'terminal',
   'claude',

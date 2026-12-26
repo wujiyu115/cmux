@@ -10,6 +10,7 @@ import 'pairing_offer.dart';
 import 'pairing_ports.dart';
 import 'pairing_rpc_handler.dart';
 import 'pairing_upload_target.dart';
+import 'pairing_upload_receiver.dart';
 import 'pairing_workspace_index.dart';
 import 'session_catalog.dart';
 import 'ws_transport.dart';
@@ -124,6 +125,7 @@ class LanPairingServer {
 
   HttpServer? _http;
   final _connections = <PairingConnection>{};
+  var _uploads = UploadCheckpoints();
 
   bool get isRunning => _http != null;
 
@@ -214,6 +216,7 @@ class LanPairingServer {
       catalog: _catalog,
       hostName: _hostName,
       uploadOpener: _uploadOpener,
+      checkpoints: _uploads,
       workspaceIndex: _workspaceIndex,
       activator: _activator,
       dirBrowser: _dirBrowser,
@@ -280,6 +283,8 @@ class LanPairingServer {
       connection.dispose();
     }
     _connections.clear();
+    await _uploads.dispose();
+    _uploads = UploadCheckpoints();
     offerWindow.close();
     await _http?.close(force: true);
     _http = null;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +76,61 @@ void main() {
       expect(frames.every((f) => f.transferId == 7), isTrue);
       expect(frames[0].bytes, hasLength(4));
       expect(frames[2].bytes, hasLength(2), reason: 'the tail is short');
+    },
+  );
+
+  test(
+    'file upload seeks to the host byte offset and never resends the prefix',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('tp-resume-source');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/large.bin');
+      await file.writeAsBytes([1, 2, 3, 4, 5, 6, 7, 8]);
+      final source = await FileUploadSource.open(file.path, fileTransfer: true);
+      addTearDown(source.close);
+      beginReply = {'ok': true, 'transferId': 9, 'chunkSize': 4, 'offset': 4};
+      final progress = <int>[];
+      await build(windowChunks: 1).upload(
+        sub: 4,
+        filename: 'large.bin',
+        source: source,
+        onProgress: (sent, total) => progress.add(sent),
+      );
+      expect(calls.first.params, containsPair('resumeKey', source.resumeKey));
+      expect(calls.first.params, containsPair('fileTransfer', true));
+      final resumed = uploads();
+      expect(resumed, hasLength(1));
+      expect(resumed.single.chunkIndex, 0);
+      expect(resumed.single.bytes, [5, 6, 7, 8]);
+      expect(progress.first, 4);
+      expect(progress.last, 8);
+    },
+  );
+
+  test(
+    'a reconciled landed checkpoint returns its path without chunks or commit',
+    () async {
+      beginReply = {
+        'ok': true,
+        'transferId': 9,
+        'chunkSize': 4,
+        'offset': 4,
+        'landed': '/host/downloads/large.bin',
+      };
+      final dir = await Directory.systemTemp.createTemp('tp-landed-source');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/large.bin');
+      await file.writeAsBytes([1, 2, 3, 4]);
+      final source = await FileUploadSource.open(file.path, fileTransfer: true);
+      addTearDown(source.close);
+      final path = await build().upload(
+        sub: 4,
+        filename: 'large.bin',
+        source: source,
+      );
+      expect(path, '/host/downloads/large.bin');
+      expect(uploads(), isEmpty);
+      expect(calls.map((c) => c.method), ['upload.begin']);
     },
   );
 
@@ -245,7 +301,11 @@ void main() {
         ),
       ),
     );
-    expect(calls.map((c) => c.method), ['upload.begin', 'upload.commit']);
+    expect(calls.map((c) => c.method), [
+      'upload.begin',
+      'upload.commit',
+      'upload.abort',
+    ]);
     expect(calls.first.params['size'], 10, reason: 'begin declares the stat');
     expect(
       uploads().fold<int>(0, (sum, f) => sum + f.bytes.length),
