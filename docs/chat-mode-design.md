@@ -34,11 +34,17 @@ The desktop terminal context menu opens a separate `TerminalCommandStore`. Each 
 
 ## Task templates
 
-`AgentGraphTemplateStore` keeps plaintext templates under a home-scoped preference prefix, isolated from the graph store. Templates keep only names, task titles, prompts, dependencies and summary/approval flags; panes, worktrees, attempts and runtime state are excluded. The store folds writes and limits 20 templates, 80-character names, 50 tasks and 8,000-character prompts. Malformed rows are skipped without discarding valid templates. Applying a template requires a paused graph with no in-flight workspace mutation, creates fresh task ids in topological order, and rolls back the added tasks in reverse if validation or insertion fails. Template management is desktop-only; the phone does not receive template definitions or write access.
+`AgentGraphTemplateStore` keeps existing plaintext templates private to the desktop home. `forWorkspace` opens a separate shared library keyed by home and workspace. Each library serializes writes, publishes a revision after successful mutations and holds at most 20 templates. Each template stores a name and up to 50 task definitions with titles, prompts, dependencies, summary and approval settings. Applying a template requires a paused graph without a workspace mutation. It appends tasks in dependency order with new IDs, rolls back inserted tasks on failure and leaves workers unassigned.
+
+The graph snapshot advertises `templateVersion: 1` and an opaque `templateTicket` for the current graph and shared library revisions. The paired `graphTemplates` action resolves both from the subscribed pane. `list` returns IDs, names, task counts and the current ticket on demand. `save` captures the graph on the desktop. `apply` and `delete` resolve an ID from this shared library. A stale ticket or lost subscription invalidates a mutation. Existing graph snapshots can show task prompt excerpts after application. Private templates are never copied to the shared library automatically.
 
 ## Graph timeline
 
-The desktop graph board computes dependency layers on expansion. It groups nodes whose predecessors have already appeared in earlier layers and displays recent attempts within each node. The view limits rendering to eight layers, eight tasks per layer and four attempts per task, with omission counts. It reads the current graph without polling. The scheduler still checks concurrency, worker availability, upstream success and approval independently.
+The graph board computes dependency layers on expansion. The desktop view limits rendering to eight layers, eight tasks per layer and four attempts per task, with omission counts. The paired view reuses the same renderer and derives display rows from the current snapshot on expansion. It reads at most 50 tasks, 49 dependencies per task and the last five attempts per task. It ignores prompt text, worker IDs, attempt details, approval tickets and worktree data. Opening the timeline makes no additional RPC calls.
+
+## Batch assignment
+
+The desktop can preview assignments while a graph is paused with no running tasks or workspace mutations. The user selects idle native panes. Tasks are grouped by dependency depth and assigned round-robin in selection order. Previously attempted, bound or isolated tasks are excluded. Confirmation rechecks task and pane identity, current availability, selection and dependencies. `assignNewTasks` updates the bindings and clears approvals synchronously before publishing one graph change. Dispatch still requires starting the graph and satisfying each approval gate.
 
 ## Collaboration boundaries
 

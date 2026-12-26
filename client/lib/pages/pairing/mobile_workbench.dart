@@ -9,6 +9,8 @@ import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/pairing/pairing_workspace_index.dart';
 import 'mirror_diff_page.dart';
+import 'mobile_graph_timeline.dart';
+import 'mobile_graph_templates.dart';
 import 'pairing_sheet_parts.dart';
 
 import 'pairing_reconnect_strip.dart';

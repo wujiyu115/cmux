@@ -5,6 +5,10 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:teampilot/services/chat/agent_graph_assignment.dart';
+import 'package:teampilot/services/chat/agent_graph_template_store.dart';
+import 'package:teampilot/services/pairing/pairing_graph_templates.dart';
 import 'package:teampilot/models/runtime_target.dart';
 import 'package:teampilot/services/chat/agent_graph.dart';
 import 'package:teampilot/services/chat/agent_task_board.dart';
@@ -127,19 +131,59 @@ void main() {
       'handshake',
     );
     final graph = board.graphFor('local');
-    final parents = [
+    final originalParents = [
       for (final key in ['a', 'b'])
         graph.add(title: 'parent-$key', prompt: 'probe', workerId: key)!,
     ];
     const checkPrompt = 'verify the two parents';
-    final check = graph.add(
+    final originalCheck = graph.add(
       title: 'verify',
       prompt: checkPrompt,
       workerId: 'verify',
-      dependsOn: parents,
+      dependsOn: originalParents,
       includeSummaries: true,
       requireApproval: true,
     )!;
+    SharedPreferences.setMockInitialValues({});
+    board.templateStore = AgentGraphTemplateStore(
+      await SharedPreferences.getInstance(),
+      'test',
+    );
+    final template = await board.templateStore!
+        .forWorkspace('local')
+        .save(name: 'Parallel check', tasks: graph.tasks);
+    for (final id in [originalCheck, ...originalParents]) {
+      expect(graph.remove(id), isTrue);
+    }
+    final listing = await pairingGraphTemplates(board, 'local', {
+      'op': 'list',
+    }, () => true);
+    final applied = await pairingGraphTemplates(board, 'local', {
+      'op': 'apply',
+      'ticket': listing['templateTicket'],
+      'id': template!.id,
+    }, () => true);
+    expect(applied['ok'], isTrue);
+    expect(graph.tasks.every((task) => task.workerId == null), isTrue);
+    final plan = buildAgentGraphAssignmentPlan(
+      graph: graph,
+      chats: workers,
+      selectedPaneIds: dirs.keys.toList(),
+    );
+    expect(
+      applyAgentGraphAssignmentPlan(
+        plan: plan,
+        graph: graph,
+        chats: workers,
+        selectedPaneIds: dirs.keys.toList(),
+      ),
+      isTrue,
+    );
+    expect(graph.stopped, isTrue);
+    expect(providers.values.every((p) => p.requests.isEmpty), isTrue);
+    final parents = graph.tasks.take(2).map((t) => t.id).toList();
+    final check = graph.tasks.last.id;
+    expect(graph.task(check)!.dependsOn, parents);
     expect(graph.task(check)!.title, 'verify');
     expect(graph.task(check)!.includeSummaries, isTrue);
     expect(graph.task(check)!.requireApproval, isTrue);

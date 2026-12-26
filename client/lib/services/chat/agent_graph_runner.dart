@@ -47,6 +47,7 @@ class AgentTaskGraph extends ChangeNotifier with AgentGraphWorkspaces {
             _tasks[task.id] = task;
           }
           _persistent = _restored = true;
+          _revision++;
           _refresh();
         }
       } on Object {
@@ -81,8 +82,13 @@ class AgentTaskGraph extends ChangeNotifier with AgentGraphWorkspaces {
     );
   }
 
+  // Used to reject a confirmation from an older graph snapshot.
+  int _revision = 0;
+  int get revision => _revision;
+
   @override
   void notifyListeners() {
+    _revision++;
     if (_persistent) _queueSave();
     super.notifyListeners();
   }
@@ -213,6 +219,45 @@ class AgentTaskGraph extends ChangeNotifier with AgentGraphWorkspaces {
     _refresh();
     notifyListeners();
     unawaited(_pump());
+  }
+
+  /// Commit a reviewed set of new bindings in one synchronous update. No
+  /// listener may start the graph between the first and the last assignment.
+  bool assignNewTasks(Map<String, String> byTask) {
+    if (_disposed ||
+        !stopped ||
+        running ||
+        workspaceMutation ||
+        byTask.isEmpty) {
+      return false;
+    }
+    for (final entry in byTask.entries) {
+      final task = _tasks[entry.key];
+      final worker = lookup(entry.value);
+      if (task == null ||
+          worker == null ||
+          task.workerId != null ||
+          task.attempts.isNotEmpty ||
+          task.settled ||
+          task.running ||
+          task.isolationSource != null ||
+          task.workspace != null ||
+          task.workspaceBusy ||
+          task.creatingWorkspace ||
+          task.workspaceError ||
+          !canAssignWorkspace(task, entry.value) ||
+          !AgentTaskBoard.available(worker.transcript.value)) {
+        return false;
+      }
+    }
+    for (final entry in byTask.entries) {
+      final task = _tasks[entry.key]!;
+      task.resetApproval();
+      task.workerId = entry.value;
+    }
+    _refresh();
+    notifyListeners();
+    return true;
   }
 
   /// Grants one dispatch on an explicitly selected live worker. Changing

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:teampilot/services/chat/agent_graph_template_store.dart';
 import 'package:teampilot/models/pane_mode.dart';
 import 'package:teampilot/models/runtime_target.dart';
 import 'package:teampilot/models/workspace_terminal_session_spec.dart';
@@ -72,6 +74,54 @@ void main() {
         mode: PaneMode.chat,
         chatAgentCommand: NativeChatCommand.codex.setting,
       );
+  test(
+    'template actions bind to the subscribed workspace and ignore injected definitions',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final templates = AgentGraphTemplateStore(
+        await SharedPreferences.getInstance(),
+        'local',
+      );
+      final board = registry.chatTranscripts.tasks..templateStore = templates;
+      final a = pane('one');
+      final b = pane('two');
+      board.graphFor('one').add(title: 'Current', prompt: 'original');
+      final state = await workbench.call(a.id, 'graph', {}, () => true);
+      expect(state['templateVersion'], 1);
+      final args = {
+        'op': 'save',
+        'ticket': state['templateTicket'],
+        'name': 'Plan',
+        'workspaceId': 'two',
+        'tasks': [
+          {'prompt': 'injected'},
+        ],
+        'workerId': b.id,
+      };
+      await expectLater(
+        workbench.call(a.id, 'graphTemplates', args, () => false),
+        throwsStateError,
+      );
+      expect(templates.forWorkspace('one').list(), isEmpty);
+      expect(
+        (await workbench.call(a.id, 'graphTemplates', args, () => true))['ok'],
+        isTrue,
+      );
+      expect(
+        templates.forWorkspace('one').list().single.tasks.single.prompt,
+        'original',
+      );
+      expect(templates.forWorkspace('two').list(), isEmpty);
+      expect(templates.list(), isEmpty);
+      final result = await workbench.call(b.id, 'graphTemplates', {
+        'op': 'list',
+        'workspaceId': 'one',
+      }, () => true);
+      expect(result['items'], isEmpty);
+      verifyZeroInteractions(launcher);
+    },
+  );
+
   test(
     'only subscribed workspace agents receive jobs and stale job controls are rejected',
     () async {

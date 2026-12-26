@@ -34,6 +34,8 @@ class _Mobile extends PairingClientCubit {
 
   Map<String, Object?> graph;
   final graphCalls = <Map<String, Object?>>[];
+  final templateCalls = <Map<String, Object?>>[];
+  Future<Map<String, Object?>> Function(Map<String, Object?>)? templates;
 
   @override
   Future<Map<String, Object?>> workbench(
@@ -42,6 +44,10 @@ class _Mobile extends PairingClientCubit {
     Map<String, Object?> args = const {},
   ]) async {
     expect(catalogId, 'ws:1');
+    if (action == 'graphTemplates') {
+      templateCalls.add(Map.of(args));
+      return templates!(args);
+    }
     if (action == 'graph') {
       graphCalls.add(Map<String, Object?>.of(args));
       return graph;
@@ -109,6 +115,73 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets(
+    'timeline is local and only expanded template controls fetch shared names',
+    (tester) async {
+      final client = _Mobile({
+        ..._snapshot(
+          tasks: [
+            {
+              'id': 't1',
+              'title': 'First task',
+              'prompt': 'do work',
+              'dependsOn': <String>[],
+              'workerId': null,
+              'status': 'ready',
+              'attempts': const [],
+            },
+          ],
+        ),
+        'templateVersion': 1,
+        'templateTicket': 'v1',
+        'workspaceMutation': false,
+      });
+      addTearDown(client.close);
+      client.templates = (args) async {
+        if (args['op'] == 'apply') {
+          client.graph = {...client.graph, 'templateTicket': 'v2'};
+          return {'ok': true};
+        }
+        return {
+          'ok': true,
+          'templateTicket': client.graph['templateTicket'],
+          'items': [
+            {'id': 'shared', 'name': 'Workspace plan', 'count': 1},
+          ],
+        };
+      };
+      await _pump(tester, client);
+      await _openGraph(tester);
+      expect(client.templateCalls, isEmpty);
+      await _tapVisible(tester, find.text('Execution timeline'));
+      expect(client.graphCalls, hasLength(1));
+      expect(client.templateCalls, isEmpty);
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('mobileGraphTemplateHeader')),
+      );
+      expect(find.text('Workspace plan'), findsOneWidget);
+      expect(client.templateCalls, [
+        {'op': 'list'},
+      ]);
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('mobileGraphTemplateApply:shared')),
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('mobileGraphTemplateConfirmApply')),
+      );
+      expect(client.templateCalls, [
+        {'op': 'list'},
+        {'op': 'apply', 'id': 'shared', 'ticket': 'v1'},
+        {'op': 'list'},
+      ]);
+      expect(client.graphCalls.map((a) => a['op']), ['state', 'state']);
+      expect(find.text('Workspace plan'), findsOneWidget);
+    },
+  );
+
   testWidgets('creates a gated task and approves one node', (tester) async {
     final client = _Mobile(
       _snapshot(

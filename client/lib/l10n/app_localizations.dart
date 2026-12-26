@@ -9678,6 +9678,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not start the side question. Check the new pane and avoid asking twice.'**
   String get chatSideQuestionFailed;
+
+  /// No description provided for @agentGraphAssignmentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign idle panes'**
+  String get agentGraphAssignmentTitle;
+
+  /// No description provided for @agentGraphAssignmentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose ready idle panes, then preview which unbound task goes to each.'**
+  String get agentGraphAssignmentHint;
+
+  /// No description provided for @agentGraphAssignmentOnlyAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'This only assigns tasks to panes. Nothing is retried, approved or run.'**
+  String get agentGraphAssignmentOnlyAssign;
+
+  /// No description provided for @agentGraphAssignmentSharedDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Panes may share the same working directory, so tasks on different panes can edit the same files.'**
+  String get agentGraphAssignmentSharedDirectory;
+
+  /// No description provided for @agentGraphAssignmentNoPanes.
+  ///
+  /// In en, this message translates to:
+  /// **'No ready idle panes in this workspace.'**
+  String get agentGraphAssignmentNoPanes;
+
+  /// No description provided for @agentGraphAssignmentPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignment preview'**
+  String get agentGraphAssignmentPreviewTitle;
+
+  /// No description provided for @agentGraphAssignmentPreviewRow.
+  ///
+  /// In en, this message translates to:
+  /// **'{task} → {pane}'**
+  String agentGraphAssignmentPreviewRow(Object pane, Object task);
+
+  /// No description provided for @agentGraphAssignmentPreviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one pane to preview assignments.'**
+  String get agentGraphAssignmentPreviewEmpty;
+
+  /// No description provided for @agentGraphAssignmentConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign tasks'**
+  String get agentGraphAssignmentConfirm;
+
+  /// No description provided for @agentGraphAssignmentRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate preview'**
+  String get agentGraphAssignmentRefresh;
+
+  /// No description provided for @agentGraphAssignmentStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The preview is no longer valid. Regenerate it before assigning.'**
+  String get agentGraphAssignmentStale;
+
+  /// No description provided for @agentGraphTemplateScopePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'This device · private'**
+  String get agentGraphTemplateScopePrivate;
+
+  /// No description provided for @agentGraphTemplateScopeWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'This workspace · paired'**
+  String get agentGraphTemplateScopeWorkspace;
+
+  /// No description provided for @agentGraphTemplateScopePrivateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'These templates stay on this device. Paired devices cannot see them.'**
+  String get agentGraphTemplateScopePrivateHint;
+
+  /// No description provided for @agentGraphTemplateScopeSharedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired devices can add, apply and delete templates in this workspace. To share a private template, apply it to a graph and save that graph here.'**
+  String get agentGraphTemplateScopeSharedHint;
+
+  /// No description provided for @agentGraphTemplateScopeSharedPlaintext.
+  ///
+  /// In en, this message translates to:
+  /// **'Template names, task titles and prompts are stored in plain text for this workspace, and paired devices can add, apply or delete them.'**
+  String get agentGraphTemplateScopeSharedPlaintext;
+
+  /// No description provided for @mobileGraphTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task templates'**
+  String get mobileGraphTemplateTitle;
+
+  /// No description provided for @mobileGraphTemplateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop version cannot manage task templates.'**
+  String get mobileGraphTemplateUnavailable;
+
+  /// No description provided for @mobileGraphTemplateLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading templates…'**
+  String get mobileGraphTemplateLoading;
+
+  /// No description provided for @mobileGraphTemplateEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved templates yet.'**
+  String get mobileGraphTemplateEmpty;
+
+  /// No description provided for @mobileGraphTemplateLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load templates.'**
+  String get mobileGraphTemplateLoadFailed;
+
+  /// No description provided for @mobileGraphTemplateStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The graph or template list changed. Refresh before continuing.'**
+  String get mobileGraphTemplateStale;
+
+  /// No description provided for @mobileGraphTemplateRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get mobileGraphTemplateRefresh;
+
+  /// No description provided for @mobileGraphTemplateRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh the task graph.'**
+  String get mobileGraphTemplateRefreshFailed;
+
+  /// No description provided for @mobileGraphTemplateNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Template name'**
+  String get mobileGraphTemplateNameHint;
+
+  /// No description provided for @mobileGraphTemplateSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save current graph'**
+  String get mobileGraphTemplateSave;
+
+  /// No description provided for @mobileGraphTemplateNeedTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a task before saving a template.'**
+  String get mobileGraphTemplateNeedTasks;
+
+  /// No description provided for @mobileGraphTemplateNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a template name.'**
+  String get mobileGraphTemplateNameRequired;
+
+  /// No description provided for @mobileGraphTemplateNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Template name is too long.'**
+  String get mobileGraphTemplateNameTooLong;
+
+  /// No description provided for @mobileGraphTemplateSaveNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer saves task titles and prompts in plain text. Paired devices can apply or delete these workspace templates.'**
+  String get mobileGraphTemplateSaveNotice;
+
+  /// No description provided for @mobileGraphTemplateSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the template.'**
+  String get mobileGraphTemplateSaveFailed;
+
+  /// No description provided for @mobileGraphTemplateSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Template saved.'**
+  String get mobileGraphTemplateSaved;
+
+  /// No description provided for @mobileGraphTemplateApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get mobileGraphTemplateApply;
+
+  /// No description provided for @mobileGraphTemplateDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get mobileGraphTemplateDelete;
+
+  /// No description provided for @mobileGraphTemplateApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Template applied.'**
+  String get mobileGraphTemplateApplied;
+
+  /// No description provided for @mobileGraphTemplateApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply the template.'**
+  String get mobileGraphTemplateApplyFailed;
+
+  /// No description provided for @mobileGraphTemplateDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Template deleted.'**
+  String get mobileGraphTemplateDeleted;
+
+  /// No description provided for @mobileGraphTemplateDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the template.'**
+  String get mobileGraphTemplateDeleteFailed;
+
+  /// No description provided for @mobileGraphTemplateNeedPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause scheduling before applying a template.'**
+  String get mobileGraphTemplateNeedPaused;
+
+  /// No description provided for @mobileGraphTemplateWorkspaceBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'A work tree operation is still running. Try again when it finishes.'**
+  String get mobileGraphTemplateWorkspaceBusy;
+
+  /// No description provided for @mobileGraphTemplateTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying would exceed the 50-task limit.'**
+  String get mobileGraphTemplateTooMany;
+
+  /// No description provided for @mobileGraphTemplateApplyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply template?'**
+  String get mobileGraphTemplateApplyConfirmTitle;
+
+  /// No description provided for @mobileGraphTemplateApplyConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This adds tasks to the current graph. Assign panes before starting the graph.'**
+  String get mobileGraphTemplateApplyConfirmBody;
+
+  /// No description provided for @mobileGraphTemplateDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template?'**
+  String get mobileGraphTemplateDeleteConfirmTitle;
+
+  /// No description provided for @mobileGraphTemplateDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This template is removed from this computer. This cannot be undone.'**
+  String get mobileGraphTemplateDeleteConfirmBody;
+
+  /// No description provided for @mobileGraphTemplateCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get mobileGraphTemplateCancel;
+
+  /// No description provided for @mobileGraphTemplateConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get mobileGraphTemplateConfirm;
+
+  /// No description provided for @mobileGraphTemplateTaskUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'tasks'**
+  String get mobileGraphTemplateTaskUnit;
 }
 
 class _AppLocalizationsDelegate

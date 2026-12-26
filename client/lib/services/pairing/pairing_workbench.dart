@@ -17,6 +17,7 @@ import '../terminal/workspace_terminal_registry.dart';
 import '../workbench/workbench_shell_launcher.dart';
 import 'pairing_workbench_files.dart';
 import 'pairing_graph.dart';
+import 'pairing_graph_templates.dart';
 import 'pairing_workspace_index.dart';
 import 'session_catalog.dart';
 
@@ -128,6 +129,15 @@ class PairingWorkbench {
         }
         group.renamePane(paneId, name);
         return {};
+      case 'graphTemplates':
+        final response = await pairingGraphTemplates(
+          tasks,
+          group.workspaceId,
+          params,
+          valid,
+        );
+        check();
+        return response;
       case 'graph':
         return pairingGraphCall(group, transcripts, params);
       case 'board':

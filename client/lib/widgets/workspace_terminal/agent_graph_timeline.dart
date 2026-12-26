@@ -297,9 +297,20 @@ class AgentGraphTimelineSection extends StatefulWidget {
     required this.tasks,
     this.limits = const AgentGraphTimelineLimits(),
     this.initiallyExpanded = false,
-  });
+  }) : snapshotBuilder = null;
+
+  /// Builds the snapshot lazily, so while collapsed the caller does no parsing
+  /// or dependency work at all.
+  const AgentGraphTimelineSection.lazy({
+    super.key,
+    required AgentGraphTimelineSnapshot Function() buildSnapshot,
+    this.limits = const AgentGraphTimelineLimits(),
+    this.initiallyExpanded = false,
+  }) : tasks = const [],
+       snapshotBuilder = buildSnapshot;
 
   final List<AgentGraphTask> tasks;
+  final AgentGraphTimelineSnapshot Function()? snapshotBuilder;
   final AgentGraphTimelineLimits limits;
   final bool initiallyExpanded;
 
@@ -343,10 +354,9 @@ class _AgentGraphTimelineSectionState extends State<AgentGraphTimelineSection> {
 
   Widget _timeline(BuildContext context) {
     final l = context.l10n;
-    final snapshot = buildAgentGraphTimeline(
-      widget.tasks,
-      limits: widget.limits,
-    );
+    final snapshot =
+        widget.snapshotBuilder?.call() ??
+        buildAgentGraphTimeline(widget.tasks, limits: widget.limits);
     if (snapshot.empty) {
       return Padding(
         padding: const EdgeInsets.only(top: 4),

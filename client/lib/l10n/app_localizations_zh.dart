@@ -5098,4 +5098,155 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatSideQuestionFailed => '无法发起旁问，请检查新窗格，避免重复提问。';
+
+  @override
+  String get agentGraphAssignmentTitle => '批量分配空闲窗格';
+
+  @override
+  String get agentGraphAssignmentHint => '选择就绪空闲窗格，预览每个未绑定任务分到的窗格。';
+
+  @override
+  String get agentGraphAssignmentOnlyAssign => '这里只分配任务到窗格，不会重试、批准或执行。';
+
+  @override
+  String get agentGraphAssignmentSharedDirectory =>
+      '多个窗格可能共享同一工作目录，不同窗格的任务可能修改同一批文件。';
+
+  @override
+  String get agentGraphAssignmentNoPanes => '当前工作区没有就绪且空闲的窗格。';
+
+  @override
+  String get agentGraphAssignmentPreviewTitle => '分配预览';
+
+  @override
+  String agentGraphAssignmentPreviewRow(Object pane, Object task) {
+    return '$task → $pane';
+  }
+
+  @override
+  String get agentGraphAssignmentPreviewEmpty => '请至少选择一个窗格以预览分配。';
+
+  @override
+  String get agentGraphAssignmentConfirm => '确认分配';
+
+  @override
+  String get agentGraphAssignmentRefresh => '重新生成预览';
+
+  @override
+  String get agentGraphAssignmentStale => '预览已过期，请重新生成后再分配。';
+
+  @override
+  String get agentGraphTemplateScopePrivate => '本机 · 私有';
+
+  @override
+  String get agentGraphTemplateScopeWorkspace => '本工作区 · 配对可用';
+
+  @override
+  String get agentGraphTemplateScopePrivateHint => '这些模板只保存在本机，配对设备看不到。';
+
+  @override
+  String get agentGraphTemplateScopeSharedHint =>
+      '配对设备可以新增、应用和删除本工作区的模板。要共享私有模板，请先将其应用到任务图，再到这里保存任务图。';
+
+  @override
+  String get agentGraphTemplateScopeSharedPlaintext =>
+      '模板名称、任务标题和提示词会以明文保存在本工作区，配对设备可以新增、应用或删除。';
+
+  @override
+  String get mobileGraphTemplateTitle => '任务模板';
+
+  @override
+  String get mobileGraphTemplateUnavailable => '此电脑版本无法管理任务模板。';
+
+  @override
+  String get mobileGraphTemplateLoading => '正在加载模板…';
+
+  @override
+  String get mobileGraphTemplateEmpty => '还没有保存的模板。';
+
+  @override
+  String get mobileGraphTemplateLoadFailed => '无法加载模板。';
+
+  @override
+  String get mobileGraphTemplateStale => '任务图或模板列表已变化，请刷新后再继续。';
+
+  @override
+  String get mobileGraphTemplateRefresh => '刷新';
+
+  @override
+  String get mobileGraphTemplateRefreshFailed => '无法刷新任务图。';
+
+  @override
+  String get mobileGraphTemplateNameHint => '模板名称';
+
+  @override
+  String get mobileGraphTemplateSave => '保存当前图';
+
+  @override
+  String get mobileGraphTemplateNeedTasks => '任务图为空，没有可保存的内容。';
+
+  @override
+  String get mobileGraphTemplateNameRequired => '请输入模板名称。';
+
+  @override
+  String get mobileGraphTemplateNameTooLong => '模板名称过长。';
+
+  @override
+  String get mobileGraphTemplateSaveNotice =>
+      '电脑会以明文保存任务标题和提示词。配对设备可以应用或删除本工作区的模板。';
+
+  @override
+  String get mobileGraphTemplateSaveFailed => '保存模板失败。';
+
+  @override
+  String get mobileGraphTemplateSaved => '模板已保存。';
+
+  @override
+  String get mobileGraphTemplateApply => '应用';
+
+  @override
+  String get mobileGraphTemplateDelete => '删除';
+
+  @override
+  String get mobileGraphTemplateApplied => '模板已应用。';
+
+  @override
+  String get mobileGraphTemplateApplyFailed => '应用模板失败。';
+
+  @override
+  String get mobileGraphTemplateDeleted => '模板已删除。';
+
+  @override
+  String get mobileGraphTemplateDeleteFailed => '删除模板失败。';
+
+  @override
+  String get mobileGraphTemplateNeedPaused => '应用模板前需要先暂停调度。';
+
+  @override
+  String get mobileGraphTemplateWorkspaceBusy => '工作树操作尚未结束，请完成后再试。';
+
+  @override
+  String get mobileGraphTemplateTooMany => '应用后会超过 50 个任务上限。';
+
+  @override
+  String get mobileGraphTemplateApplyConfirmTitle => '应用模板？';
+
+  @override
+  String get mobileGraphTemplateApplyConfirmBody =>
+      '模板中的任务会作为未绑定任务追加到当前任务图，需要之后为每个任务指派窗格。';
+
+  @override
+  String get mobileGraphTemplateDeleteConfirmTitle => '删除模板？';
+
+  @override
+  String get mobileGraphTemplateDeleteConfirmBody => '该模板会从这台电脑上删除，无法恢复。';
+
+  @override
+  String get mobileGraphTemplateCancel => '取消';
+
+  @override
+  String get mobileGraphTemplateConfirm => '确认';
+
+  @override
+  String get mobileGraphTemplateTaskUnit => '个任务';
 }

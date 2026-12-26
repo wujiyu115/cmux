@@ -6,6 +6,7 @@ import '../chat/agent_workspace.dart';
 import '../chat/chat_transcript_registry.dart';
 import '../terminal/workspace_terminal_registry.dart';
 import 'pairing_workbench_files.dart';
+import 'pairing_graph_templates.dart';
 
 /// Task graph actions for the paired phone, bound to the panes already open in
 /// [group]. Workers are only those panes, so the phone never names a shell,
@@ -23,12 +24,23 @@ Map<String, Object?> pairingGraphCall(
   };
   final workers = _workers(group, transcripts);
   final existing = transcripts.tasks.graphOf(group.workspaceId);
-  if (op == 'state') {
-    return existing == null ? _view(null, workers) : _view(existing, workers);
+  Map<String, Object?> snapshot(AgentTaskGraph? graph) {
+    final root = transcripts.tasks.templateStore;
+    final id = group.workspaceId;
+    return {
+      ..._view(graph, workers),
+      if (root != null && id.trim().isNotEmpty) ...{
+        'templateVersion': 1,
+        'templateTicket': graphTemplateTicket(graph, root.forWorkspace(id)),
+        'workspaceMutation': graph?.workspaceMutation ?? false,
+      },
+    };
   }
+
+  if (op == 'state') return snapshot(existing);
   final graph = existing ?? transcripts.tasks.graphFor(group.workspaceId);
   Map<String, Object?> reply({bool ok = true, String? error}) => {
-    ..._view(graph, workers),
+    ...snapshot(graph),
     'ok': ok,
     if (error != null) 'error': error,
   };
@@ -128,7 +140,7 @@ Map<String, String> _workers(
 Map<String, Object?> _view(AgentTaskGraph? graph, Map<String, String> workers) {
   final tasks = graph?.tasks ?? const <AgentGraphTask>[];
   final stopped = graph == null || graph.stopped;
-  final running = stopped ? 0 : graph.runningCount;
+  final running = graph?.runningCount ?? 0;
   return {
     'ok': true,
     'concurrency': graph?.maxConcurrency ?? 2,
@@ -160,7 +172,7 @@ Map<String, Object?> _task(AgentGraphTask task, Map<String, String> workers) =>
       'id': task.id,
       'title': _scrub(task.title, 120),
       'prompt': _scrub(task.prompt, 400),
-      'dependsOn': task.dependsOn.take(32).toList(),
+      'dependsOn': task.dependsOn.take(49).toList(),
       'workerId': workers.containsKey(task.workerId) ? task.workerId : null,
       'status': task.status.name,
       'includeSummaries': task.includeSummaries,

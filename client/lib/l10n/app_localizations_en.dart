@@ -5300,4 +5300,170 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chatSideQuestionFailed =>
       'Could not start the side question. Check the new pane and avoid asking twice.';
+
+  @override
+  String get agentGraphAssignmentTitle => 'Assign idle panes';
+
+  @override
+  String get agentGraphAssignmentHint =>
+      'Choose ready idle panes, then preview which unbound task goes to each.';
+
+  @override
+  String get agentGraphAssignmentOnlyAssign =>
+      'This only assigns tasks to panes. Nothing is retried, approved or run.';
+
+  @override
+  String get agentGraphAssignmentSharedDirectory =>
+      'Panes may share the same working directory, so tasks on different panes can edit the same files.';
+
+  @override
+  String get agentGraphAssignmentNoPanes =>
+      'No ready idle panes in this workspace.';
+
+  @override
+  String get agentGraphAssignmentPreviewTitle => 'Assignment preview';
+
+  @override
+  String agentGraphAssignmentPreviewRow(Object pane, Object task) {
+    return '$task → $pane';
+  }
+
+  @override
+  String get agentGraphAssignmentPreviewEmpty =>
+      'Select at least one pane to preview assignments.';
+
+  @override
+  String get agentGraphAssignmentConfirm => 'Assign tasks';
+
+  @override
+  String get agentGraphAssignmentRefresh => 'Regenerate preview';
+
+  @override
+  String get agentGraphAssignmentStale =>
+      'The preview is no longer valid. Regenerate it before assigning.';
+
+  @override
+  String get agentGraphTemplateScopePrivate => 'This device · private';
+
+  @override
+  String get agentGraphTemplateScopeWorkspace => 'This workspace · paired';
+
+  @override
+  String get agentGraphTemplateScopePrivateHint =>
+      'These templates stay on this device. Paired devices cannot see them.';
+
+  @override
+  String get agentGraphTemplateScopeSharedHint =>
+      'Paired devices can add, apply and delete templates in this workspace. To share a private template, apply it to a graph and save that graph here.';
+
+  @override
+  String get agentGraphTemplateScopeSharedPlaintext =>
+      'Template names, task titles and prompts are stored in plain text for this workspace, and paired devices can add, apply or delete them.';
+
+  @override
+  String get mobileGraphTemplateTitle => 'Task templates';
+
+  @override
+  String get mobileGraphTemplateUnavailable =>
+      'This desktop version cannot manage task templates.';
+
+  @override
+  String get mobileGraphTemplateLoading => 'Loading templates…';
+
+  @override
+  String get mobileGraphTemplateEmpty => 'No saved templates yet.';
+
+  @override
+  String get mobileGraphTemplateLoadFailed => 'Could not load templates.';
+
+  @override
+  String get mobileGraphTemplateStale =>
+      'The graph or template list changed. Refresh before continuing.';
+
+  @override
+  String get mobileGraphTemplateRefresh => 'Refresh';
+
+  @override
+  String get mobileGraphTemplateRefreshFailed =>
+      'Could not refresh the task graph.';
+
+  @override
+  String get mobileGraphTemplateNameHint => 'Template name';
+
+  @override
+  String get mobileGraphTemplateSave => 'Save current graph';
+
+  @override
+  String get mobileGraphTemplateNeedTasks =>
+      'Add a task before saving a template.';
+
+  @override
+  String get mobileGraphTemplateNameRequired => 'Enter a template name.';
+
+  @override
+  String get mobileGraphTemplateNameTooLong => 'Template name is too long.';
+
+  @override
+  String get mobileGraphTemplateSaveNotice =>
+      'The computer saves task titles and prompts in plain text. Paired devices can apply or delete these workspace templates.';
+
+  @override
+  String get mobileGraphTemplateSaveFailed => 'Could not save the template.';
+
+  @override
+  String get mobileGraphTemplateSaved => 'Template saved.';
+
+  @override
+  String get mobileGraphTemplateApply => 'Apply';
+
+  @override
+  String get mobileGraphTemplateDelete => 'Delete';
+
+  @override
+  String get mobileGraphTemplateApplied => 'Template applied.';
+
+  @override
+  String get mobileGraphTemplateApplyFailed => 'Could not apply the template.';
+
+  @override
+  String get mobileGraphTemplateDeleted => 'Template deleted.';
+
+  @override
+  String get mobileGraphTemplateDeleteFailed =>
+      'Could not delete the template.';
+
+  @override
+  String get mobileGraphTemplateNeedPaused =>
+      'Pause scheduling before applying a template.';
+
+  @override
+  String get mobileGraphTemplateWorkspaceBusy =>
+      'A work tree operation is still running. Try again when it finishes.';
+
+  @override
+  String get mobileGraphTemplateTooMany =>
+      'Applying would exceed the 50-task limit.';
+
+  @override
+  String get mobileGraphTemplateApplyConfirmTitle => 'Apply template?';
+
+  @override
+  String get mobileGraphTemplateApplyConfirmBody =>
+      'This adds tasks to the current graph. Assign panes before starting the graph.';
+
+  @override
+  String get mobileGraphTemplateDeleteConfirmTitle => 'Delete template?';
+
+  @override
+  String get mobileGraphTemplateDeleteConfirmBody =>
+      'This template is removed from this computer. This cannot be undone.';
+
+  @override
+  String get mobileGraphTemplateCancel => 'Cancel';
+
+  @override
+  String get mobileGraphTemplateConfirm => 'Confirm';
+
+  @override
+  String get mobileGraphTemplateTaskUnit => 'tasks';
 }

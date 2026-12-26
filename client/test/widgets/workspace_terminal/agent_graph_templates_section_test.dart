@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -30,19 +31,48 @@ class _MutatingGraph extends AgentTaskGraph {
   bool get workspaceMutation => true;
 }
 
+/// Revision notifier double: the store bumps it on every successful write or
+/// delete, paired devices do the same through the shared workspace store.
+class _Revision extends ValueNotifier<int> {
+  _Revision() : super(0);
+
+  void bump() => value = value + 1;
+
+  /// Re-notifies with the same value, like a redundant store broadcast.
+  void renotify() => notifyListeners();
+}
+
 /// In-memory store double: the persistence side is covered by the store's own
 /// tests, here it only needs deterministic success/failure/pending control.
 class _FakeStore extends Mock implements AgentGraphTemplateStore {
   final List<AgentGraphTemplate> templates = [];
+  final _Revision revisionNotifier = _Revision();
+  final Map<String, _FakeStore> workspaces = {};
+  final List<String> forWorkspaceCalls = [];
   int saveCalls = 0;
   int deleteCalls = 0;
+  int listCalls = 0;
   bool failSave = false;
   bool failDelete = false;
   Completer<AgentGraphTemplate?>? pendingSave;
   int _seq = 0;
 
   @override
-  List<AgentGraphTemplate> list() => [...templates];
+  ValueListenable<int> get revision => revisionNotifier;
+
+  @override
+  AgentGraphTemplateStore forWorkspace(String workspaceId) {
+    forWorkspaceCalls.add(workspaceId);
+    return workspaces.putIfAbsent(workspaceId, _FakeStore.new);
+  }
+
+  _FakeStore workspace(String id) => workspaces[id]!;
+
+  @override
+  List<AgentGraphTemplate> list() {
+    listCalls++;
+    return [...templates];
+  }
 
   @override
   Future<AgentGraphTemplate?> save({
@@ -55,7 +85,10 @@ class _FakeStore extends Mock implements AgentGraphTemplateStore {
     if (pendingSave case final pending?) {
       final result = await pending.future;
       if (active?.call() == false) return null;
-      if (result != null) templates.add(result);
+      if (result != null) {
+        templates.add(result);
+        revisionNotifier.bump();
+      }
       return result;
     }
     if (failSave) return null;
@@ -71,6 +104,7 @@ class _FakeStore extends Mock implements AgentGraphTemplateStore {
         ),
     ]);
     templates.add(template);
+    revisionNotifier.bump();
     return template;
   }
 
@@ -80,6 +114,7 @@ class _FakeStore extends Mock implements AgentGraphTemplateStore {
     if (failDelete) return false;
     if (active?.call() == false) return false;
     templates.removeWhere((template) => template.id == id);
+    revisionNotifier.bump();
     return true;
   }
 }
@@ -107,6 +142,9 @@ const _saveKey = ValueKey('agentGraphTemplateSave');
 const _noticeKey = ValueKey('agentGraphTemplateNotice');
 const _emptyKey = ValueKey('agentGraphTemplateEmpty');
 const _plaintextKey = ValueKey('agentGraphTemplatePlaintext');
+const _scopeHintKey = ValueKey('agentGraphTemplateScopeHint');
+const _privateScopeKey = ValueKey('agentGraphTemplateScopePrivate');
+const _workspaceScopeKey = ValueKey('agentGraphTemplateScopeWorkspace');
 ValueKey<String> _applyKey(String id) =>
     ValueKey('agentGraphTemplateApply-$id');
 ValueKey<String> _deleteKey(String id) =>
@@ -121,6 +159,25 @@ Widget _app(AgentTaskGraph graph, AgentGraphTemplateStore store) => MaterialApp(
   home: Scaffold(
     body: SingleChildScrollView(
       child: AgentGraphTemplatesSection(graph: graph, store: store),
+    ),
+  ),
+);
+
+/// A very narrow host, to prove the scope switcher wraps instead of overflowing.
+Widget _narrowApp(
+  AgentTaskGraph graph,
+  AgentGraphTemplateStore store,
+  double width,
+) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  locale: const Locale('en'),
+  home: Scaffold(
+    body: SingleChildScrollView(
+      child: SizedBox(
+        width: width,
+        child: AgentGraphTemplatesSection(graph: graph, store: store),
+      ),
     ),
   ),
 );
@@ -407,5 +464,342 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(store.templates, isEmpty);
+  });
+
+  group('template scope', () {
+    testWidgets('defaults to the private scope without touching workspace', (
+      tester,
+    ) async {
+      _tallSurface(tester);
+      final store = _FakeStore()
+        ..templates.add(_template('tpl', 'Private flow', [_task('a')]));
+      await tester.pumpWidget(_app(_graph(), store));
+
+      expect(store.forWorkspaceCalls, isEmpty);
+      expect(store.workspaces, isEmpty);
+      expect(find.text('Private flow'), findsOneWidget);
+      expect(
+        find.text(
+          _l10nString(tester, (l) => l.agentGraphTemplateScopePrivateHint),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(_l10nString(tester, (l) => l.agentGraphTemplatePlaintext)),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TpButton>(find.byKey(_privateScopeKey)).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<TpButton>(find.byKey(_workspaceScopeKey)).onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('switches to the workspace scope and creates its store once', (
+      tester,
+    ) async {
+      _tallSurface(tester);
+      final store = _FakeStore()
+        ..templates.add(_template('tpl', 'Private flow', [_task('a')]));
+      final shared = store.workspaces.putIfAbsent('work', _FakeStore.new)
+        ..templates.add(_template('shared', 'Shared flow', [_task('a')]));
+      await tester.pumpWidget(_app(_graph(), store));
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+
+      expect(store.forWorkspaceCalls, ['work']);
+      // Private templates are never copied into the shared scope.
+      expect(shared.templates, hasLength(1));
+      expect(find.text('Shared flow'), findsOneWidget);
+      expect(find.text('Private flow'), findsNothing);
+      expect(
+        find.text(
+          _l10nString(tester, (l) => l.agentGraphTemplateScopeSharedHint),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          _l10nString(tester, (l) => l.agentGraphTemplateScopeSharedPlaintext),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(_l10nString(tester, (l) => l.agentGraphTemplatePlaintext)),
+        findsNothing,
+      );
+
+      // Switching back and forth reuses the same workspace store.
+      await tester.tap(find.byKey(_privateScopeKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Private flow'), findsOneWidget);
+      expect(find.text('Shared flow'), findsNothing);
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+      expect(store.forWorkspaceCalls, ['work']);
+      expect(find.text('Shared flow'), findsOneWidget);
+    });
+
+    testWidgets('saves into the workspace store only in the shared scope', (
+      tester,
+    ) async {
+      _tallSurface(tester);
+      final graph = _graph()
+        ..add(title: 'Rename', prompt: 'Rename things')
+        ..add(title: 'Verify', prompt: 'Verify things');
+      final store = _FakeStore();
+      final shared = store.workspaces.putIfAbsent('work', _FakeStore.new);
+      await tester.pumpWidget(_app(graph, store));
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_nameKey), 'Shared flow');
+      await tester.tap(find.byKey(_saveKey));
+      await tester.pumpAndSettle();
+
+      expect(store.saveCalls, 0);
+      expect(store.templates, isEmpty);
+      expect(shared.saveCalls, 1);
+      expect(shared.templates.single.name, 'Shared flow');
+      expect(shared.templates.single.tasks, hasLength(2));
+      expect(find.text('Shared flow'), findsOneWidget);
+      expect(find.byKey(_emptyKey), findsNothing);
+
+      // Back in private scope the shared template is invisible and only the
+      // private store receives new saves.
+      await tester.tap(find.byKey(_privateScopeKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Shared flow'), findsNothing);
+      expect(find.byKey(_emptyKey), findsOneWidget);
+      await tester.enterText(find.byKey(_nameKey), 'Private flow');
+      await tester.tap(find.byKey(_saveKey));
+      await tester.pumpAndSettle();
+      expect(store.templates.single.name, 'Private flow');
+      expect(shared.templates, hasLength(1));
+    });
+
+    testWidgets('applies and deletes workspace templates in the shared scope', (
+      tester,
+    ) async {
+      _tallSurface(tester);
+      final graph = _graph();
+      final store = _FakeStore();
+      final shared = store.workspaces.putIfAbsent('work', _FakeStore.new);
+      shared.templates.add(
+        _template('shared', 'Shared flow', [
+          _task('a'),
+          _task('b', dependsOn: const ['a']),
+        ]),
+      );
+      await tester.pumpWidget(_app(graph, store));
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_applyKey('shared')));
+      await tester.pumpAndSettle();
+
+      expect(graph.tasks, hasLength(2));
+      expect(graph.stopped, isTrue);
+      expect(
+        find.text(_l10nString(tester, (l) => l.agentGraphTemplateApplied)),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(_deleteKey('shared')));
+      await tester.pumpAndSettle();
+
+      expect(store.deleteCalls, 0);
+      expect(shared.deleteCalls, 1);
+      expect(shared.templates, isEmpty);
+      expect(find.byKey(_emptyKey), findsOneWidget);
+    });
+
+    testWidgets('switching scope clears input and notice', (tester) async {
+      _tallSurface(tester);
+      final graph = _graph()..add(title: 'Rename', prompt: 'Rename things');
+      final store = _FakeStore()..failSave = true;
+      await tester.pumpWidget(_app(graph, store));
+
+      await tester.enterText(find.byKey(_nameKey), 'Keep me?');
+      await tester.tap(find.byKey(_saveKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_noticeKey), findsOneWidget);
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(_noticeKey), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        isEmpty,
+      );
+    });
+
+    testWidgets('drops a stale save after switching scope', (tester) async {
+      _tallSurface(tester);
+      final graph = _graph()..add(title: 'Rename', prompt: 'Rename things');
+      final store = _FakeStore()
+        ..pendingSave = Completer<AgentGraphTemplate?>()
+        ..templates.add(_template('tpl', 'Private flow', [_task('a')]));
+      final shared = store.workspaces.putIfAbsent('work', _FakeStore.new);
+      await tester.pumpWidget(_app(graph, store));
+
+      await tester.enterText(find.byKey(_nameKey), 'Private save');
+      await tester.tap(find.byKey(_saveKey));
+      await tester.pump();
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pump();
+      store.pendingSave!.complete(
+        _template('tpl2', 'Private save', [_task('a')]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // The stale result neither landed in either store nor refreshed the list
+      // shown for the shared scope.
+      expect(store.templates, hasLength(1));
+      expect(shared.templates, isEmpty);
+      expect(find.text('Private save'), findsNothing);
+      expect(find.byKey(_emptyKey), findsOneWidget);
+      expect(
+        tester.widget<TpButton>(find.byKey(_saveKey)).onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('refreshes when the workspace store revision changes', (
+      tester,
+    ) async {
+      _tallSurface(tester);
+      final store = _FakeStore();
+      final shared = store.workspaces.putIfAbsent('work', _FakeStore.new);
+      await tester.pumpWidget(_app(_graph(), store));
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_emptyKey), findsOneWidget);
+
+      // A paired device saved a template into the shared workspace store.
+      shared.templates.add(_template('remote', 'From phone', [_task('a')]));
+      final before = shared.listCalls;
+      shared.revisionNotifier.bump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('From phone'), findsOneWidget);
+      expect(shared.listCalls, before + 1);
+
+      // A redundant broadcast with an unchanged revision does not re-read.
+      shared.revisionNotifier.renotify();
+      await tester.pumpAndSettle();
+      expect(shared.listCalls, before + 1);
+
+      // A paired device deleted it again.
+      shared.templates.clear();
+      shared.revisionNotifier.bump();
+      await tester.pumpAndSettle();
+      expect(find.text('From phone'), findsNothing);
+      expect(find.byKey(_emptyKey), findsOneWidget);
+
+      // Private writes never refresh the shared list.
+      final privateListCalls = store.listCalls;
+      store.revisionNotifier.bump();
+      await tester.pumpAndSettle();
+      expect(store.listCalls, privateListCalls);
+      expect(shared.listCalls, before + 2);
+    });
+
+    testWidgets('detaches the revision listener on scope switch and dispose', (
+      tester,
+    ) async {
+      _tallSurface(tester);
+      final store = _FakeStore();
+      final shared = store.workspaces.putIfAbsent('work', _FakeStore.new)
+        ..templates.add(_template('tpl', 'Shared flow', [_task('a')]));
+      await tester.pumpWidget(_app(_graph(), store));
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_privateScopeKey));
+      await tester.pumpAndSettle();
+
+      // Back in the private scope the workspace store is no longer watched.
+      final sharedListCalls = shared.listCalls;
+      shared.templates.add(_template('tpl2', 'Late phone', [_task('a')]));
+      shared.revisionNotifier.bump();
+      await tester.pumpAndSettle();
+      expect(shared.listCalls, sharedListCalls);
+      expect(find.text('Late phone'), findsNothing);
+
+      // Dispose leaves no listener behind: notifying is harmless afterwards.
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      shared.revisionNotifier.bump();
+      store.revisionNotifier.bump();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('follows the graph workspace and clears pending state', (
+      tester,
+    ) async {
+      _tallSurface(tester);
+      final store = _FakeStore();
+      final first = store.workspaces.putIfAbsent('work', _FakeStore.new)
+        ..templates.add(_template('one', 'First workspace', [_task('a')]));
+      final second = store.workspaces.putIfAbsent('other', _FakeStore.new)
+        ..templates.add(_template('two', 'Second workspace', [_task('a')]));
+      final graph = _graph()..add(title: 'Rename', prompt: 'Rename things');
+      await tester.pumpWidget(_app(graph, store));
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_nameKey), 'Unsaved');
+      expect(find.text('First workspace'), findsOneWidget);
+
+      final other = AgentTaskGraph(workspaceId: 'other', lookup: _noChat);
+      await tester.pumpWidget(_app(other, store));
+      await tester.pumpAndSettle();
+
+      expect(store.forWorkspaceCalls, ['work', 'other']);
+      expect(find.text('Second workspace'), findsOneWidget);
+      expect(find.text('First workspace'), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        isEmpty,
+      );
+      expect(first.templates, hasLength(1));
+      expect(second.templates, hasLength(1));
+    });
+
+    testWidgets('lays out the scope switcher on a narrow screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = _FakeStore()
+        ..templates.add(_template('tpl', 'Private flow', [_task('a')]));
+      await tester.pumpWidget(_narrowApp(_graph(), store, 280));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_privateScopeKey), findsOneWidget);
+      expect(find.byKey(_workspaceScopeKey), findsOneWidget);
+      expect(find.byKey(_scopeHintKey), findsOneWidget);
+      expect(find.byKey(_saveKey), findsOneWidget);
+      expect(find.byKey(_applyKey('tpl')), findsOneWidget);
+
+      await tester.tap(find.byKey(_workspaceScopeKey));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_emptyKey), findsOneWidget);
+      expect(find.byKey(_scopeHintKey), findsOneWidget);
+    });
   });
 }
