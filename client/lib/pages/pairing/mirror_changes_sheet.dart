@@ -118,10 +118,8 @@ class _MirrorChangesSheetState extends State<_MirrorChangesSheet> {
       child: ListView.builder(
         padding: const EdgeInsets.only(bottom: 12),
         itemCount: changes.files.length,
-        itemBuilder: (context, index) => _ChangeRow(
-          file: changes.files[index],
-          cubit: widget.cubit,
-        ),
+        itemBuilder: (context, index) =>
+            _ChangeRow(file: changes.files[index], cubit: widget.cubit),
       ),
     );
   }
@@ -243,7 +241,11 @@ class _Badge extends StatelessWidget {
 /// asked) and shows a bare icon — deliberately not `0`, which would claim the
 /// repo is clean when nothing was actually read.
 class MirrorChangesAction extends StatelessWidget {
-  const MirrorChangesAction({super.key, required this.count, required this.onTap});
+  const MirrorChangesAction({
+    super.key,
+    required this.count,
+    required this.onTap,
+  });
 
   final int? count;
   final VoidCallback onTap;

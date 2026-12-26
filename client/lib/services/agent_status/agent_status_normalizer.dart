@@ -2,6 +2,7 @@ import '../../models/cli_tool.dart';
 import 'agent_attention_state.dart';
 import 'agent_status_event.dart';
 import 'agent_status_tool_input.dart';
+import 'agent_turn_outcome.dart';
 
 /// Maps raw CLI hook / plugin JSON to a normalized [AgentStatusEvent].
 ///
@@ -12,7 +13,8 @@ import 'agent_status_tool_input.dart';
 /// - AskUserQuestion PreToolUse / PermissionRequest → waiting
 /// - non-AskUserQuestion PreToolUse / PostToolUse / PostToolUseFailure /
 ///   UserPromptSubmit → working
-/// - Stop / StopFailure → done
+/// - Stop / StopFailure → done (the turn result rides `outcome`: cancel wins
+///   over failure, unknown payloads stay completed)
 /// - SubagentStart / SubagentStop → null (do not mark primary done)
 class AgentStatusNormalizer {
   const AgentStatusNormalizer._();
@@ -53,6 +55,7 @@ class AgentStatusNormalizer {
       AgentSeatAttention state, {
       bool explicit = false,
       bool interrupted = false,
+      AgentTurnOutcome? outcome,
     }) => AgentStatusEvent(
       state: state,
       toolName: toolName,
@@ -63,12 +66,20 @@ class AgentStatusNormalizer {
       toolAgentType: toolAgentType,
       hasExplicitPrompt: explicit,
       interrupted: interrupted,
+      turnOutcome: outcome,
     );
 
     // Claude reports a cancelled turn as a Stop hook carrying `is_interrupt`
     // (same signal Orca reads at agent-hook-listener.ts:2666). Distinguishes
     // "interrupted" from "finished" for downstream notifications.
     final isInterrupt = body['is_interrupt'] == true;
+    final stopOutcome = _resolveTurnOutcome(
+      body,
+      eventName: eventName,
+      isInterrupt: isInterrupt,
+    );
+    final stopInterrupted =
+        isInterrupt || stopOutcome == AgentTurnOutcome.cancelled;
 
     return switch (eventName) {
       'PermissionRequest' => build(AgentSeatAttention.waiting),
@@ -77,10 +88,38 @@ class AgentStatusNormalizer {
       'PostToolUse' ||
       'PostToolUseFailure' => build(AgentSeatAttention.working),
       'UserPromptSubmit' => build(AgentSeatAttention.working, explicit: true),
-      'Stop' ||
-      'StopFailure' => build(AgentSeatAttention.done, interrupted: isInterrupt),
+      'Stop' || 'StopFailure' => build(
+        AgentSeatAttention.done,
+        interrupted: stopInterrupted,
+        outcome: stopOutcome,
+      ),
       _ => null,
     };
+  }
+
+  /// Turn result for a terminal event.
+  ///
+  /// Precedence: an explicit cancel always wins (a turn cancelled while waiting
+  /// for a retry is a cancel, not a failure), then an explicit result word from
+  /// the hook (`turn_outcome`, then `stop_reason`), then Claude's `StopFailure`
+  /// event name, then completed — payloads without any result field keep the
+  /// legacy "Stop means finished" reading.
+  static AgentTurnOutcome _resolveTurnOutcome(
+    Map<String, Object?> body, {
+    required String eventName,
+    required bool isInterrupt,
+  }) {
+    if (isInterrupt) return AgentTurnOutcome.cancelled;
+    final explicit = parseAgentTurnOutcome(
+      body['turn_outcome'] ?? body['turnOutcome'] ?? body['outcome'],
+    );
+    if (explicit == AgentTurnOutcome.cancelled) {
+      return AgentTurnOutcome.cancelled;
+    }
+    if (eventName == 'StopFailure') return AgentTurnOutcome.failed;
+    if (explicit != null) return explicit;
+    return parseAgentTurnOutcome(body['stop_reason'] ?? body['stopReason']) ??
+        AgentTurnOutcome.completed;
   }
 
   static AgentStatusEvent? _normalizeOpenCode(Map<String, Object?> body) {

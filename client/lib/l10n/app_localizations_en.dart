@@ -3450,6 +3450,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mobileResumePane => 'Resume last pane';
 
   @override
+  String get mobileTerminalEnter => 'Enter';
+
+  @override
+  String get mobilePinned => 'Pinned';
+
+  @override
+  String get mobilePinWorkspace => 'Pin on this device';
+
+  @override
+  String get mobileUnpinWorkspace => 'Unpin on this device';
+
+  @override
+  String get mobilePinFailed => 'Could not save pinned workspaces.';
+
+  @override
   String get mobileOfflineReadOnly => 'Offline · Read only';
 
   @override
@@ -4331,4 +4346,813 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatModeToTerminal => 'Show the terminal';
+
+  @override
+  String get chatWorkflowProgress => 'Run progress';
+
+  @override
+  String get chatWorkflowTool => 'Tool';
+
+  @override
+  String chatWorkflowStoppedCount(int count) {
+    return '$count stopped';
+  }
+
+  @override
+  String get chatWorkflowSubagents => 'Subagents';
+
+  @override
+  String get chatWorkflowSubagent => 'Subagent';
+
+  @override
+  String chatWorkflowRunningCount(int count) {
+    return '$count running';
+  }
+
+  @override
+  String chatWorkflowCompletedCount(int count) {
+    return '$count done';
+  }
+
+  @override
+  String chatWorkflowFailedCount(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String get chatWorkflowStarting => 'Starting';
+
+  @override
+  String get chatWorkflowRunning => 'Working';
+
+  @override
+  String get chatWorkflowCompleted => 'Done';
+
+  @override
+  String get chatWorkflowFailed => 'Failed';
+
+  @override
+  String get chatWorkflowStopped => 'Stopped';
+
+  @override
+  String chatWorkflowLastTool(String tool) {
+    return 'Last: $tool';
+  }
+
+  @override
+  String chatWorkflowToolUses(int count) {
+    return '$count tool calls';
+  }
+
+  @override
+  String chatWorkflowTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String chatWorkflowSeconds(int count) {
+    return '${count}s';
+  }
+
+  @override
+  String get chatWorkflowNoDetail => 'No details yet';
+
+  @override
+  String get chatImageThumbnailOpen => 'Open image';
+
+  @override
+  String get chatImageGalleryMore => 'More images';
+
+  @override
+  String get chatImageViewerClose => 'Close';
+
+  @override
+  String get chatImageViewerLoading => 'Loading image…';
+
+  @override
+  String get chatImageViewerFailed => 'Could not display this image.';
+
+  @override
+  String get chatImageViewerRetry => 'Retry';
+
+  @override
+  String get chatImageViewerZoomHint => 'Scroll or pinch to zoom, drag to pan';
+
+  @override
+  String get chatTurnChangesChecking => 'Checking changes…';
+
+  @override
+  String get chatTurnChangesEmpty => 'No file changes';
+
+  @override
+  String get chatTurnChangesFailed => 'Couldn\'t check changes';
+
+  @override
+  String get chatTurnChangesHide => 'Hide';
+
+  @override
+  String chatTurnChangesMore(int count) {
+    return '+$count more';
+  }
+
+  @override
+  String get chatTurnChangesOpen => 'Source Control';
+
+  @override
+  String get chatTurnChangesPartial => 'Partially staged';
+
+  @override
+  String get chatTurnChangesRefresh => 'Refresh';
+
+  @override
+  String get chatTurnChangesRetry => 'Retry';
+
+  @override
+  String get chatTurnChangesShow => 'Show';
+
+  @override
+  String get chatTurnChangesSlow => 'Still checking…';
+
+  @override
+  String get chatTurnChangesStaged => 'Staged';
+
+  @override
+  String chatTurnChangesStagedCount(int count) {
+    return '$count staged';
+  }
+
+  @override
+  String get chatTurnChangesSubmodule => 'Submodule';
+
+  @override
+  String chatTurnChangesSubmoduleCount(int count) {
+    return '$count submodules';
+  }
+
+  @override
+  String chatTurnChangesTurnCount(int count) {
+    return '$count changed in this turn';
+  }
+
+  @override
+  String get chatTurnChangesUnstaged => 'Unstaged';
+
+  @override
+  String chatTurnChangesUnstagedCount(int count) {
+    return '$count unstaged';
+  }
+
+  @override
+  String get chatTurnChangesUntracked => 'Untracked';
+
+  @override
+  String chatTurnChangesUntrackedCount(int count) {
+    return '$count untracked';
+  }
+
+  @override
+  String chatTurnChangesWorktreeCount(int count) {
+    return '$count changed in the work tree';
+  }
+
+  @override
+  String get chatTurnChangesWorktreeHint =>
+      'Only the work tree is compared here, so other tasks may have changed these files too.';
+
+  @override
+  String get chatPendingTitle => 'Pending requests';
+
+  @override
+  String get chatWorktreeChanges => 'Review work tree changes';
+
+  @override
+  String get chatPiSteer => 'Steer now';
+
+  @override
+  String get chatPiSteerHint => 'Send the draft into the running turn';
+
+  @override
+  String get chatPiFollowUp => 'Follow up';
+
+  @override
+  String get chatPiFollowUpHint => 'Queue the draft for the next turn';
+
+  @override
+  String get chatPiPendingSteers => 'pending steers';
+
+  @override
+  String get chatPiPendingFollowUps => 'follow-ups queued';
+
+  @override
+  String get chatPiPhaseStarting =>
+      'Pi accepted the message. Waiting for it to start…';
+
+  @override
+  String get chatPiPhaseUnconfirmed =>
+      'Pi accepted the message, but no run was detected. Check the conversation before resending.';
+
+  @override
+  String chatPiNumberedOption(String key, String option) {
+    return '$key · $option';
+  }
+
+  @override
+  String get chatPiPhaseRetry => 'Retrying';
+
+  @override
+  String get chatPiPhaseCompacting => 'Compacting context';
+
+  @override
+  String get agentActivityInbox => 'Activity';
+
+  @override
+  String get agentActivityRunning => 'Running';
+
+  @override
+  String get agentActivityCompleted => 'Completed';
+
+  @override
+  String get agentActivityFailed => 'Failed';
+
+  @override
+  String get agentActivityCancelled => 'Cancelled';
+
+  @override
+  String get agentActivityUnconfirmed => 'Unconfirmed';
+
+  @override
+  String agentActivityMore(int count) {
+    return '+$count more';
+  }
+
+  @override
+  String get chatImageAnnotate => 'Annotate';
+
+  @override
+  String get chatAnnotationTitle => 'Annotate screenshot';
+
+  @override
+  String get chatAnnotationClose => 'Close';
+
+  @override
+  String get chatAnnotationUndo => 'Undo';
+
+  @override
+  String get chatAnnotationConfirm => 'Add to message';
+
+  @override
+  String get chatAnnotationDrawHint => 'Drag on the image to draw a box';
+
+  @override
+  String chatAnnotationNoteLabel(int number) {
+    return 'Box $number';
+  }
+
+  @override
+  String get chatAnnotationNoteHint => 'Note for this box';
+
+  @override
+  String get chatAnnotationDelete => 'Delete box';
+
+  @override
+  String get chatAnnotationFailed => 'Could not create the annotated image.';
+
+  @override
+  String get chatAnnotationFull => 'Could not add the image to the draft.';
+
+  @override
+  String get chatAnnotationLimit => 'Too many boxes on this image.';
+
+  @override
+  String get chatComposerAssistTemplatesToggle => 'Prompt templates';
+
+  @override
+  String get chatComposerAssistTemplateNew => 'New template';
+
+  @override
+  String get chatComposerAssistClose => 'Close';
+
+  @override
+  String get chatComposerAssistTemplatesEmpty => 'No prompt templates yet';
+
+  @override
+  String get chatComposerAssistTemplateInsert => 'Insert into draft';
+
+  @override
+  String get chatComposerAssistTemplateDelete => 'Delete template';
+
+  @override
+  String get chatComposerAssistTemplateScopeWorkspace => 'Workspace';
+
+  @override
+  String get chatComposerAssistTemplateScopeGlobal => 'Global';
+
+  @override
+  String get chatComposerAssistTemplateIncomplete =>
+      'Title and text are both required';
+
+  @override
+  String get chatComposerAssistTemplateTitle => 'Template title';
+
+  @override
+  String get chatComposerAssistTemplateBody => 'Template text';
+
+  @override
+  String get chatComposerAssistTemplateCancel => 'Cancel';
+
+  @override
+  String get chatComposerAssistTemplateSave => 'Save';
+
+  @override
+  String get chatPiFork => 'Branch into a new chat';
+
+  @override
+  String get chatPiQueueDraft => 'Add to editable queue';
+
+  @override
+  String get chatPiStopCurrent => 'Stop this turn and keep the Pi queue';
+
+  @override
+  String get chatPiStopRecover =>
+      'Stop and move Pi\'s queued text to paused drafts';
+
+  @override
+  String get agentGraphTitle => 'Task dependencies';
+
+  @override
+  String get agentGraphTaskTitle => 'Task title';
+
+  @override
+  String get agentGraphTaskPrompt => 'Task prompt';
+
+  @override
+  String get agentGraphDependsOn => 'Depends on';
+
+  @override
+  String get agentGraphWorker => 'Worker pane';
+
+  @override
+  String get agentGraphAdd => 'Add task';
+
+  @override
+  String get agentGraphConcurrency => 'Max parallel tasks';
+
+  @override
+  String get agentGraphStart => 'Run graph';
+
+  @override
+  String get agentGraphPause => 'Stop scheduling';
+
+  @override
+  String get agentGraphRelease => 'Release listeners';
+
+  @override
+  String get agentGraphBlocked => 'Waiting for dependencies';
+
+  @override
+  String get agentGraphReady => 'Ready';
+
+  @override
+  String get agentGraphRunning => 'Running';
+
+  @override
+  String get agentGraphCompleted => 'Completed';
+
+  @override
+  String get agentGraphFailed => 'Failed';
+
+  @override
+  String get agentGraphCancelled => 'Cancelled';
+
+  @override
+  String get agentGraphUnconfirmed => 'Unconfirmed';
+
+  @override
+  String get agentGraphRetry => 'Retry';
+
+  @override
+  String get agentGraphCancel => 'Cancel';
+
+  @override
+  String get agentGraphRemove => 'Remove';
+
+  @override
+  String get agentGraphEmpty => 'No tasks yet';
+
+  @override
+  String get agentGraphInvalid => 'Check the title, prompt and dependencies';
+
+  @override
+  String agentGraphAttempt(int number) {
+    return 'Attempt $number';
+  }
+
+  @override
+  String get agentPrecheckSkip => 'Skip when nothing changed';
+
+  @override
+  String get agentPrecheckPause => 'Pause after a failure';
+
+  @override
+  String get mobileGraphTab => 'Task graph';
+
+  @override
+  String get mobileGraphUnsupported =>
+      'This desktop version has no task graph. Update TeamPilot on the desktop.';
+
+  @override
+  String mobileGraphSummary(int running, int total) {
+    return '$running running · $total tasks';
+  }
+
+  @override
+  String get mobileGraphPaused => 'Scheduling paused';
+
+  @override
+  String get mobileGraphActive => 'Scheduling active';
+
+  @override
+  String get mobileGraphCreate => 'New task';
+
+  @override
+  String get mobileGraphTasks => 'Tasks';
+
+  @override
+  String get agentFailedNotificationTitle => 'Agent failed';
+
+  @override
+  String get agentFailedNotificationBody =>
+      'The agent\'s turn failed. Open the session for details.';
+
+  @override
+  String get chatOutboxTitle => 'Queued messages';
+
+  @override
+  String get chatOutboxPaused => 'Paused';
+
+  @override
+  String get chatOutboxPause => 'Pause';
+
+  @override
+  String get chatOutboxResume => 'Resume';
+
+  @override
+  String get chatOutboxSendAll => 'Merge & send';
+
+  @override
+  String chatOutboxItemLabel(int index) {
+    return 'Queued message $index';
+  }
+
+  @override
+  String get chatOutboxSteerHint => 'Send this queued message now';
+
+  @override
+  String get chatOutboxEditHint => 'Edit queued message';
+
+  @override
+  String get chatOutboxMoveUpHint => 'Move up';
+
+  @override
+  String get chatOutboxMoveDownHint => 'Move down';
+
+  @override
+  String get chatOutboxRemoveHint => 'Remove from queue';
+
+  @override
+  String get chatOutboxSave => 'Save';
+
+  @override
+  String get chatOutboxCancel => 'Cancel';
+
+  @override
+  String get chatReviewTitle => 'Diff annotations';
+
+  @override
+  String get chatReviewSideLeft => 'Left';
+
+  @override
+  String get chatReviewSideRight => 'Right';
+
+  @override
+  String get chatReviewSelectHint =>
+      'Tap a line, tap another to select a range';
+
+  @override
+  String get chatReviewCommentHint => 'What should the agent change?';
+
+  @override
+  String get chatReviewAddNote => 'Add note';
+
+  @override
+  String get chatReviewDraftLabel => 'Editable draft sent to the agent';
+
+  @override
+  String get chatReviewSendToChat => 'Send to chat';
+
+  @override
+  String get chatReviewNoTarget => 'No chat pane available';
+
+  @override
+  String get chatReviewSent => 'Draft placed in the chat composer';
+
+  @override
+  String get chatReviewSendFailed => 'Could not deliver draft';
+
+  @override
+  String get chatReviewStaleChanged =>
+      'Anchor lines changed since annotating; note rejected';
+
+  @override
+  String get chatReviewStaleRemoved =>
+      'Anchor lines are gone from the diff; note rejected';
+
+  @override
+  String get chatSelectionAdd => 'Add selection to chat draft';
+
+  @override
+  String get chatSelectionEmpty => 'Selection is empty';
+
+  @override
+  String get chatSelectionNoTarget =>
+      'No chat draft available in this workspace';
+
+  @override
+  String get chatSelectionInserted => 'Selection added to chat draft';
+
+  @override
+  String get chatPiSleepOn =>
+      'Sleep this Pi session after 30 minutes in the background';
+
+  @override
+  String get chatPiSleepOff => 'Keep this Pi session awake';
+
+  @override
+  String get agentGraphIncludeSummaries => 'Pass dependency summaries';
+
+  @override
+  String get agentGraphRequireApproval => 'Approve before dispatch';
+
+  @override
+  String get agentGraphSummariesTag => 'Summaries';
+
+  @override
+  String get agentGraphApprovalTag => 'Needs approval';
+
+  @override
+  String get agentGraphAwaitingApproval => 'Awaiting approval';
+
+  @override
+  String get agentGraphApprove => 'Approve';
+
+  @override
+  String get agentGraphPersist => 'Persist this graph locally';
+
+  @override
+  String get agentGraphPersistNotice =>
+      'Prompts and required result summaries are saved in plain text on this machine.';
+
+  @override
+  String get agentGraphPersistUnavailable =>
+      'Local persistence is unavailable.';
+
+  @override
+  String get agentGraphSaveFailed => 'Could not save the graph locally.';
+
+  @override
+  String get agentGraphRestored =>
+      'Graph restored and paused. Assign panes before running. Check interrupted tasks and retry them manually.';
+
+  @override
+  String get agentScheduleGitGuard => 'Only send when Git HEAD changes';
+
+  @override
+  String get agentScheduleGitGuardHint =>
+      'Local repositories only. The first check records HEAD and skips the run. Later checks dispatch only when HEAD changes. Success updates the saved commit. Git errors skip the run.';
+
+  @override
+  String get mobileGraphIncludeSummaries =>
+      'Include excerpts from dependency replies in this task';
+
+  @override
+  String get mobileGraphRequireApproval => 'Require approval before dispatch';
+
+  @override
+  String get mobileGraphSharesSummary => 'Includes dependency replies';
+
+  @override
+  String get mobileGraphNeedsApproval => 'Approval required';
+
+  @override
+  String get mobileGraphAwaitingApproval => 'Waiting for approval';
+
+  @override
+  String get mobileGraphApprove => 'Approve';
+
+  @override
+  String get mobileGraphNeedsWorker => 'Assign a pane';
+
+  @override
+  String get mobileGraphRestored =>
+      'Restored from this computer. Scheduling is paused — assign a pane to each task and retry any unconfirmed task.';
+
+  @override
+  String get mobileGraphPersistentOn =>
+      'Saved on this computer: prompts and needed result summaries are stored as plain text.';
+
+  @override
+  String get mobileGraphPersistentOff => 'Not saved on this computer.';
+
+  @override
+  String get mobileGraphPersistenceUnavailable =>
+      'This desktop version cannot save task graphs.';
+
+  @override
+  String get mobileGraphSaveFailed => 'Could not save the task graph.';
+
+  @override
+  String get agentWorkspaceTitle => 'Isolated worktree';
+
+  @override
+  String get agentWorkspaceCreate => 'Create worktree and Pi pane';
+
+  @override
+  String get agentWorkspaceCreateHint =>
+      'Creates a new worktree from the committed HEAD only, keeps the original pane open, and keeps the new worktree until you remove it.';
+
+  @override
+  String get agentWorkspaceBusy => 'Working…';
+
+  @override
+  String get agentWorkspaceRetry => 'Retry';
+
+  @override
+  String get agentWorkspaceRefresh => 'Refresh preflight';
+
+  @override
+  String get agentWorkspaceFailed => 'Worktree operation failed.';
+
+  @override
+  String get agentWorkspaceBranch => 'Branch';
+
+  @override
+  String get agentWorkspacePath => 'Path';
+
+  @override
+  String get agentWorkspaceTargetBranch => 'Target branch';
+
+  @override
+  String get agentWorkspaceTarget => 'Target';
+
+  @override
+  String get agentWorkspaceSource => 'Source';
+
+  @override
+  String get agentWorkspaceCommitted => 'Committed files';
+
+  @override
+  String get agentWorkspacePending => 'Uncommitted files';
+
+  @override
+  String get agentWorkspaceConflicts => 'Conflicts';
+
+  @override
+  String get agentWorkspaceTruncated => 'File list truncated.';
+
+  @override
+  String get agentWorkspaceDirtyReminder =>
+      'Uncommitted changes remain. Commit or discard them before fast-forward.';
+
+  @override
+  String get agentWorkspaceMerge => 'Fast-forward target branch';
+
+  @override
+  String get agentWorkspaceMergeConfirmTitle => 'Confirm fast-forward';
+
+  @override
+  String get agentWorkspaceMergeConfirm => 'Fast-forward';
+
+  @override
+  String get agentWorkspaceCancel => 'Cancel';
+
+  @override
+  String get agentWorkspaceMergeBlocked =>
+      'Fast-forward is only available when the graph is paused, the task is completed, both trees are clean and the merge is a fast-forward. Otherwise only preflight is allowed.';
+
+  @override
+  String get mobileWorkspacePreview =>
+      'Worktree snapshot cached on this computer (read-only)';
+
+  @override
+  String get mobileWorkspaceBusy => 'Refreshing the snapshot on this computer…';
+
+  @override
+  String get mobileWorkspaceError =>
+      'Could not read the worktree on this computer';
+
+  @override
+  String mobileWorkspaceBranch(String branch, String target) {
+    return 'Branch $branch → $target';
+  }
+
+  @override
+  String mobileWorkspaceBranchOnly(String branch) {
+    return 'Branch $branch';
+  }
+
+  @override
+  String get mobileWorkspaceMergeUnchanged => 'Nothing to merge';
+
+  @override
+  String get mobileWorkspaceMergeFastForward => 'Can fast-forward';
+
+  @override
+  String get mobileWorkspaceMergeClean => 'Merges without conflicts';
+
+  @override
+  String get mobileWorkspaceMergeConflict => 'Merge conflicts';
+
+  @override
+  String get mobileWorkspaceMergeUnavailable => 'Merge state unavailable';
+
+  @override
+  String mobileWorkspaceCommitted(int count) {
+    return 'Committed: $count';
+  }
+
+  @override
+  String mobileWorkspacePending(int count) {
+    return 'Pending: $count';
+  }
+
+  @override
+  String mobileWorkspaceConflicts(int count) {
+    return 'Conflicts: $count';
+  }
+
+  @override
+  String get mobileWorkspaceSourceDirty =>
+      'Source checkout has uncommitted changes';
+
+  @override
+  String get mobileWorkspaceTruncated => 'The computer truncated the file list';
+
+  @override
+  String get chatPiForkHistory => 'Branch from a message';
+
+  @override
+  String get chatPiForkHistoryTitle => 'Choose a message to branch from';
+
+  @override
+  String get chatPiForkHistoryHint =>
+      'The new branch keeps the conversation up to the message you pick.';
+
+  @override
+  String get chatPiForkHistoryEmpty => 'No user messages to branch from yet.';
+
+  @override
+  String get chatPiForkHistoryFailed => 'Could not load the message history.';
+
+  @override
+  String get chatPiForkHistoryPick => 'Branch here';
+
+  @override
+  String get chatPiForkHistoryCancel => 'Cancel';
+
+  @override
+  String get agentGraphTemplates => 'Task templates';
+
+  @override
+  String get agentGraphTemplateName => 'Template name';
+
+  @override
+  String get agentGraphTemplateSave => 'Save as template';
+
+  @override
+  String get agentGraphTemplatePlaintext =>
+      'Template names, task titles and prompts are saved in plain text on this machine.';
+
+  @override
+  String get agentGraphTemplateInvalid =>
+      'Enter a template name and add at least one task first.';
+
+  @override
+  String get agentGraphTemplateSaveFailed =>
+      'Could not save the template locally.';
+
+  @override
+  String get agentGraphTemplateEmpty => 'No saved templates yet';
+
+  @override
+  String get agentGraphTemplateApply => 'Apply to graph';
+
+  @override
+  String get agentGraphTemplateApplied => 'Template tasks added to the graph';
+
+  @override
+  String get agentGraphTemplateApplyFailed =>
+      'Could not apply the template. Pause the graph and wait for workspace changes to finish.';
+
+  @override
+  String get agentGraphTemplateDelete => 'Delete template';
 }

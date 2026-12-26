@@ -11,6 +11,7 @@ import '../../pages/home_workspace/home_workspace_route.dart';
 import '../../router/app_router.dart';
 import '../../utils/logging/logger.dart';
 import '../agent_status/agent_attention_state.dart';
+import '../agent_status/agent_turn_outcome.dart';
 import 'desktop_system_notifier.dart';
 import 'notification_recorder.dart';
 
@@ -27,11 +28,19 @@ class AgentAttentionNotifyContext {
     required this.titles,
     required this.bodies,
     this.notifyWhileWatching = true,
+    this.failedTitle = '',
+    this.failedBody = '',
   });
 
   final bool enabled;
   final Map<AgentNoticeKind, String> titles;
   final Map<AgentNoticeKind, String> bodies;
+
+  /// Copy for a `done` edge whose turn failed. Kept beside the kind maps rather
+  /// than as a new [AgentNoticeKind] member, so existing exhaustive switches
+  /// over the kind vocabulary stay source-compatible.
+  final String failedTitle;
+  final String failedBody;
 
   /// When false, a seat the user is already watching (app focused + foreground
   /// seat) is skipped. Mirrors `SessionPreferences.notifyWhileWatching`.
@@ -204,10 +213,7 @@ class AgentAttentionNotificationService {
 
       final kind = switch (current) {
         AgentSeatAttention.waiting => AgentNoticeKind.waiting,
-        AgentSeatAttention.done =>
-          (entry.value.lastEvent?.interrupted ?? false)
-              ? AgentNoticeKind.interrupted
-              : AgentNoticeKind.done,
+        AgentSeatAttention.done => _doneKind(entry.value),
         AgentSeatAttention.working => null,
       };
       if (kind == null) continue;
@@ -219,6 +225,7 @@ class AgentAttentionNotificationService {
           sessionId: seat.$1,
           memberId: seat.$2,
           kind: kind,
+          outcome: entry.value.lastEvent?.outcome,
           at: entry.value.updatedAt,
         ),
       );
@@ -228,18 +235,35 @@ class AgentAttentionNotificationService {
     return notices;
   }
 
+  /// A cancelled or failed turn rides the interrupted edge: both are "the turn
+  /// did not complete", and the exact result travels on [AgentNotice.outcome]
+  /// so copy and toast variant stay distinct.
+  static AgentNoticeKind _doneKind(AgentSeatAttentionEntry entry) =>
+      switch (entry.lastEvent?.outcome) {
+        null || AgentTurnOutcome.completed => AgentNoticeKind.done,
+        AgentTurnOutcome.cancelled ||
+        AgentTurnOutcome.failed => AgentNoticeKind.interrupted,
+      };
+
   void _emit(
     AgentNotice notice,
     AgentAttentionNotifyContext context,
     AgentNoticeAttribution? attribution,
   ) {
-    final fallbackTitle = context.titles[notice.kind] ?? '';
+    final failed = notice.outcome == AgentTurnOutcome.failed;
+    final failedTitle = context.failedTitle.trim();
+    final failedBody = context.failedBody.trim();
+    final fallbackTitle = failed && failedTitle.isNotEmpty
+        ? failedTitle
+        : (context.titles[notice.kind] ?? '');
     final title = (attribution?.title.trim().isNotEmpty ?? false)
         ? attribution!.title.trim()
         : fallbackTitle;
     // Body carries which workspace/directory the agent is in, then the
-    // CLI-neutral lifecycle line ("done" / "waiting" / "interrupted").
-    final kindBody = context.bodies[notice.kind] ?? '';
+    // CLI-neutral lifecycle line ("done" / "waiting" / "interrupted" / failed).
+    final kindBody = failed && failedBody.isNotEmpty
+        ? failedBody
+        : (context.bodies[notice.kind] ?? '');
     final workspaceLabel = attribution?.workspaceLabel.trim() ?? '';
     final body = workspaceLabel.isEmpty
         ? kindBody
@@ -263,9 +287,12 @@ class AgentAttentionNotificationService {
     _recorder()?.record(
       title: title,
       message: body,
-      variant: notice.kind == AgentNoticeKind.interrupted
-          ? TpToastVariant.warning
-          : TpToastVariant.success,
+      variant: switch (notice.kind) {
+        AgentNoticeKind.interrupted =>
+          failed ? TpToastVariant.error : TpToastVariant.warning,
+        AgentNoticeKind.done ||
+        AgentNoticeKind.waiting => TpToastVariant.success,
+      },
       payload: payload,
       source: AppNotificationSource.cli,
     );
@@ -309,6 +336,8 @@ class AgentAttentionNotificationService {
         AgentNoticeKind.interrupted: l10n.agentInterruptedNotificationBody,
         AgentNoticeKind.waiting: l10n.agentWaitingNotificationBody,
       },
+      failedTitle: l10n.agentFailedNotificationTitle,
+      failedBody: l10n.agentFailedNotificationBody,
     );
   }
 }
@@ -320,12 +349,17 @@ class AgentNotice {
     required this.sessionId,
     required this.memberId,
     required this.kind,
+    this.outcome,
     required this.at,
   });
 
   final String sessionId;
   final String memberId;
   final AgentNoticeKind kind;
+
+  /// Resolved turn result for a `done` edge ([AgentTurnOutcome.failed] picks
+  /// the failure copy and error toast variant). Never carries hook text.
+  final AgentTurnOutcome? outcome;
 
   /// When the seat reached this attention, from `AgentSeatAttentionEntry`.
   final DateTime at;

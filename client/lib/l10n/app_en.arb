@@ -1587,6 +1587,11 @@
   "mobilePaneActions": "Pane actions",
   "mobileSwitchPane": "Switch pane",
   "mobileResumePane": "Resume last pane",
+  "mobileTerminalEnter": "Enter",
+  "mobilePinned": "Pinned",
+  "mobilePinWorkspace": "Pin on this device",
+  "mobileUnpinWorkspace": "Unpin on this device",
+  "mobilePinFailed": "Could not save pinned workspaces.",
   "mobileOfflineReadOnly": "Offline · Read only",
   "pairingReconnected": "Reconnected to the desktop.",
   "pairingFailed": "Pairing failed.",
@@ -1929,5 +1934,427 @@
   "chatPaneApproveChanges": "Allow these file changes once?",
   "chatPaneSendFailed": "Could not send the request. Check the connection and try again.",
   "chatModeToChat": "Show conversation",
-  "chatModeToTerminal": "Show the terminal"
+  "chatModeToTerminal": "Show the terminal",
+  "chatWorkflowProgress": "Run progress",
+  "chatWorkflowTool": "Tool",
+  "chatWorkflowStoppedCount": "{count} stopped",
+  "@chatWorkflowStoppedCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "chatWorkflowSubagents": "Subagents",
+  "chatWorkflowSubagent": "Subagent",
+  "chatWorkflowRunningCount": "{count} running",
+  "@chatWorkflowRunningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatWorkflowCompletedCount": "{count} done",
+  "@chatWorkflowCompletedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatWorkflowFailedCount": "{count} failed",
+  "@chatWorkflowFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatWorkflowStarting": "Starting",
+  "chatWorkflowRunning": "Working",
+  "chatWorkflowCompleted": "Done",
+  "chatWorkflowFailed": "Failed",
+  "chatWorkflowStopped": "Stopped",
+  "chatWorkflowLastTool": "Last: {tool}",
+  "@chatWorkflowLastTool": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "chatWorkflowToolUses": "{count} tool calls",
+  "@chatWorkflowToolUses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatWorkflowTokens": "{count} tokens",
+  "@chatWorkflowTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatWorkflowSeconds": "{count}s",
+  "@chatWorkflowSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatWorkflowNoDetail": "No details yet",
+  "chatImageThumbnailOpen": "Open image",
+  "chatImageGalleryMore": "More images",
+  "chatImageViewerClose": "Close",
+  "chatImageViewerLoading": "Loading image…",
+  "chatImageViewerFailed": "Could not display this image.",
+  "chatImageViewerRetry": "Retry",
+  "chatImageViewerZoomHint": "Scroll or pinch to zoom, drag to pan",
+  "chatTurnChangesChecking": "Checking changes…",
+  "chatTurnChangesEmpty": "No file changes",
+  "chatTurnChangesFailed": "Couldn't check changes",
+  "chatTurnChangesHide": "Hide",
+  "chatTurnChangesMore": "+{count} more",
+  "chatTurnChangesOpen": "Source Control",
+  "chatTurnChangesPartial": "Partially staged",
+  "chatTurnChangesRefresh": "Refresh",
+  "chatTurnChangesRetry": "Retry",
+  "chatTurnChangesShow": "Show",
+  "chatTurnChangesSlow": "Still checking…",
+  "chatTurnChangesStaged": "Staged",
+  "chatTurnChangesStagedCount": "{count} staged",
+  "chatTurnChangesSubmodule": "Submodule",
+  "chatTurnChangesSubmoduleCount": "{count} submodules",
+  "chatTurnChangesTurnCount": "{count} changed in this turn",
+  "chatTurnChangesUnstaged": "Unstaged",
+  "chatTurnChangesUnstagedCount": "{count} unstaged",
+  "chatTurnChangesUntracked": "Untracked",
+  "chatTurnChangesUntrackedCount": "{count} untracked",
+  "chatTurnChangesWorktreeCount": "{count} changed in the work tree",
+  "chatTurnChangesWorktreeHint": "Only the work tree is compared here, so other tasks may have changed these files too.",
+  "@chatTurnChangesMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesStagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesSubmoduleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesTurnCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesUnstagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesUntrackedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesWorktreeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatPendingTitle": "Pending requests",
+  "chatWorktreeChanges": "Review work tree changes",
+  "chatPiSteer": "Steer now",
+  "chatPiSteerHint": "Send the draft into the running turn",
+  "chatPiFollowUp": "Follow up",
+  "chatPiFollowUpHint": "Queue the draft for the next turn",
+  "chatPiPendingSteers": "pending steers",
+  "chatPiPendingFollowUps": "follow-ups queued",
+  "chatPiPhaseStarting": "Pi accepted the message. Waiting for it to start…",
+  "chatPiPhaseUnconfirmed": "Pi accepted the message, but no run was detected. Check the conversation before resending.",
+  "chatPiNumberedOption": "{key} · {option}",
+  "@chatPiNumberedOption": {
+    "placeholders": {"key": {"type": "String"}, "option": {"type": "String"}}
+  },
+  "chatPiPhaseRetry": "Retrying",
+  "chatPiPhaseCompacting": "Compacting context",
+  "agentActivityInbox": "Activity",
+  "agentActivityRunning": "Running",
+  "agentActivityCompleted": "Completed",
+  "agentActivityFailed": "Failed",
+  "agentActivityCancelled": "Cancelled",
+  "agentActivityUnconfirmed": "Unconfirmed",
+  "agentActivityMore": "+{count} more",
+  "@agentActivityMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatImageAnnotate": "Annotate",
+  "chatAnnotationTitle": "Annotate screenshot",
+  "chatAnnotationClose": "Close",
+  "chatAnnotationUndo": "Undo",
+  "chatAnnotationConfirm": "Add to message",
+  "chatAnnotationDrawHint": "Drag on the image to draw a box",
+  "chatAnnotationNoteLabel": "Box {number}",
+  "@chatAnnotationNoteLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "chatAnnotationNoteHint": "Note for this box",
+  "chatAnnotationDelete": "Delete box",
+  "chatAnnotationFailed": "Could not create the annotated image.",
+  "chatAnnotationFull": "Could not add the image to the draft.",
+  "chatAnnotationLimit": "Too many boxes on this image.",
+  "chatComposerAssistTemplatesToggle": "Prompt templates",
+  "chatComposerAssistTemplateNew": "New template",
+  "chatComposerAssistClose": "Close",
+  "chatComposerAssistTemplatesEmpty": "No prompt templates yet",
+  "chatComposerAssistTemplateInsert": "Insert into draft",
+  "chatComposerAssistTemplateDelete": "Delete template",
+  "chatComposerAssistTemplateScopeWorkspace": "Workspace",
+  "chatComposerAssistTemplateScopeGlobal": "Global",
+  "chatComposerAssistTemplateIncomplete": "Title and text are both required",
+  "chatComposerAssistTemplateTitle": "Template title",
+  "chatComposerAssistTemplateBody": "Template text",
+  "chatComposerAssistTemplateCancel": "Cancel",
+  "chatComposerAssistTemplateSave": "Save",
+  "chatPiFork": "Branch into a new chat",
+  "chatPiQueueDraft": "Add to editable queue",
+  "chatPiStopCurrent": "Stop this turn and keep the Pi queue",
+  "chatPiStopRecover": "Stop and move Pi's queued text to paused drafts",
+  "agentGraphTitle": "Task dependencies",
+  "agentGraphTaskTitle": "Task title",
+  "agentGraphTaskPrompt": "Task prompt",
+  "agentGraphDependsOn": "Depends on",
+  "agentGraphWorker": "Worker pane",
+  "agentGraphAdd": "Add task",
+  "agentGraphConcurrency": "Max parallel tasks",
+  "agentGraphStart": "Run graph",
+  "agentGraphPause": "Stop scheduling",
+  "agentGraphRelease": "Release listeners",
+  "agentGraphBlocked": "Waiting for dependencies",
+  "agentGraphReady": "Ready",
+  "agentGraphRunning": "Running",
+  "agentGraphCompleted": "Completed",
+  "agentGraphFailed": "Failed",
+  "agentGraphCancelled": "Cancelled",
+  "agentGraphUnconfirmed": "Unconfirmed",
+  "agentGraphRetry": "Retry",
+  "agentGraphCancel": "Cancel",
+  "agentGraphRemove": "Remove",
+  "agentGraphEmpty": "No tasks yet",
+  "agentGraphInvalid": "Check the title, prompt and dependencies",
+  "agentGraphAttempt": "Attempt {number}",
+  "@agentGraphAttempt": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "agentPrecheckSkip": "Skip when nothing changed",
+  "agentPrecheckPause": "Pause after a failure",
+  "mobileGraphTab": "Task graph",
+  "mobileGraphUnsupported": "This desktop version has no task graph. Update TeamPilot on the desktop.",
+  "mobileGraphSummary": "{running} running · {total} tasks",
+  "@mobileGraphSummary": {
+    "placeholders": {
+      "running": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileGraphPaused": "Scheduling paused",
+  "mobileGraphActive": "Scheduling active",
+  "mobileGraphCreate": "New task",
+  "mobileGraphTasks": "Tasks",
+  "agentFailedNotificationTitle": "Agent failed",
+  "agentFailedNotificationBody": "The agent's turn failed. Open the session for details.",
+  "chatOutboxTitle": "Queued messages",
+  "chatOutboxPaused": "Paused",
+  "chatOutboxPause": "Pause",
+  "chatOutboxResume": "Resume",
+  "chatOutboxSendAll": "Merge & send",
+  "chatOutboxItemLabel": "Queued message {index}",
+  "@chatOutboxItemLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "chatOutboxSteerHint": "Send this queued message now",
+  "chatOutboxEditHint": "Edit queued message",
+  "chatOutboxMoveUpHint": "Move up",
+  "chatOutboxMoveDownHint": "Move down",
+  "chatOutboxRemoveHint": "Remove from queue",
+  "chatOutboxSave": "Save",
+  "chatOutboxCancel": "Cancel",
+  "chatReviewTitle": "Diff annotations",
+  "chatReviewSideLeft": "Left",
+  "chatReviewSideRight": "Right",
+  "chatReviewSelectHint": "Tap a line, tap another to select a range",
+  "chatReviewCommentHint": "What should the agent change?",
+  "chatReviewAddNote": "Add note",
+  "chatReviewDraftLabel": "Editable draft sent to the agent",
+  "chatReviewSendToChat": "Send to chat",
+  "chatReviewNoTarget": "No chat pane available",
+  "chatReviewSent": "Draft placed in the chat composer",
+  "chatReviewSendFailed": "Could not deliver draft",
+  "chatReviewStaleChanged": "Anchor lines changed since annotating; note rejected",
+  "chatReviewStaleRemoved": "Anchor lines are gone from the diff; note rejected",
+  "chatSelectionAdd": "Add selection to chat draft",
+  "chatSelectionEmpty": "Selection is empty",
+  "chatSelectionNoTarget": "No chat draft available in this workspace",
+  "chatSelectionInserted": "Selection added to chat draft",
+  "chatPiSleepOn": "Sleep this Pi session after 30 minutes in the background",
+  "chatPiSleepOff": "Keep this Pi session awake",
+  "agentGraphIncludeSummaries": "Pass dependency summaries",
+  "agentGraphRequireApproval": "Approve before dispatch",
+  "agentGraphSummariesTag": "Summaries",
+  "agentGraphApprovalTag": "Needs approval",
+  "agentGraphAwaitingApproval": "Awaiting approval",
+  "agentGraphApprove": "Approve",
+  "agentGraphPersist": "Persist this graph locally",
+  "agentGraphPersistNotice": "Prompts and required result summaries are saved in plain text on this machine.",
+  "agentGraphPersistUnavailable": "Local persistence is unavailable.",
+  "agentGraphSaveFailed": "Could not save the graph locally.",
+  "agentGraphRestored": "Graph restored and paused. Assign panes before running. Check interrupted tasks and retry them manually.",
+  "agentScheduleGitGuard": "Only send when Git HEAD changes",
+  "agentScheduleGitGuardHint": "Local repositories only. The first check records HEAD and skips the run. Later checks dispatch only when HEAD changes. Success updates the saved commit. Git errors skip the run.",
+  "mobileGraphIncludeSummaries": "Include excerpts from dependency replies in this task",
+  "mobileGraphRequireApproval": "Require approval before dispatch",
+  "mobileGraphSharesSummary": "Includes dependency replies",
+  "mobileGraphNeedsApproval": "Approval required",
+  "mobileGraphAwaitingApproval": "Waiting for approval",
+  "mobileGraphApprove": "Approve",
+  "mobileGraphNeedsWorker": "Assign a pane",
+  "mobileGraphRestored": "Restored from this computer. Scheduling is paused — assign a pane to each task and retry any unconfirmed task.",
+  "mobileGraphPersistentOn": "Saved on this computer: prompts and needed result summaries are stored as plain text.",
+  "mobileGraphPersistentOff": "Not saved on this computer.",
+  "mobileGraphPersistenceUnavailable": "This desktop version cannot save task graphs.",
+  "mobileGraphSaveFailed": "Could not save the task graph.",
+  "agentWorkspaceTitle": "Isolated worktree",
+  "agentWorkspaceCreate": "Create worktree and Pi pane",
+  "agentWorkspaceCreateHint": "Creates a new worktree from the committed HEAD only, keeps the original pane open, and keeps the new worktree until you remove it.",
+  "agentWorkspaceBusy": "Working…",
+  "agentWorkspaceRetry": "Retry",
+  "agentWorkspaceRefresh": "Refresh preflight",
+  "agentWorkspaceFailed": "Worktree operation failed.",
+  "agentWorkspaceBranch": "Branch",
+  "agentWorkspacePath": "Path",
+  "agentWorkspaceTargetBranch": "Target branch",
+  "agentWorkspaceTarget": "Target",
+  "agentWorkspaceSource": "Source",
+  "agentWorkspaceCommitted": "Committed files",
+  "agentWorkspacePending": "Uncommitted files",
+  "agentWorkspaceConflicts": "Conflicts",
+  "agentWorkspaceTruncated": "File list truncated.",
+  "agentWorkspaceDirtyReminder": "Uncommitted changes remain. Commit or discard them before fast-forward.",
+  "agentWorkspaceMerge": "Fast-forward target branch",
+  "agentWorkspaceMergeConfirmTitle": "Confirm fast-forward",
+  "agentWorkspaceMergeConfirm": "Fast-forward",
+  "agentWorkspaceCancel": "Cancel",
+  "agentWorkspaceMergeBlocked": "Fast-forward is only available when the graph is paused, the task is completed, both trees are clean and the merge is a fast-forward. Otherwise only preflight is allowed.",
+  "mobileWorkspacePreview": "Worktree snapshot cached on this computer (read-only)",
+  "mobileWorkspaceBusy": "Refreshing the snapshot on this computer…",
+  "mobileWorkspaceError": "Could not read the worktree on this computer",
+  "mobileWorkspaceBranch": "Branch {branch} → {target}",
+  "@mobileWorkspaceBranch": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileWorkspaceBranchOnly": "Branch {branch}",
+  "@mobileWorkspaceBranchOnly": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileWorkspaceMergeUnchanged": "Nothing to merge",
+  "mobileWorkspaceMergeFastForward": "Can fast-forward",
+  "mobileWorkspaceMergeClean": "Merges without conflicts",
+  "mobileWorkspaceMergeConflict": "Merge conflicts",
+  "mobileWorkspaceMergeUnavailable": "Merge state unavailable",
+  "mobileWorkspaceCommitted": "Committed: {count}",
+  "@mobileWorkspaceCommitted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileWorkspacePending": "Pending: {count}",
+  "@mobileWorkspacePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileWorkspaceConflicts": "Conflicts: {count}",
+  "@mobileWorkspaceConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileWorkspaceSourceDirty": "Source checkout has uncommitted changes",
+  "mobileWorkspaceTruncated": "The computer truncated the file list",
+  "chatPiForkHistory": "Branch from a message",
+  "chatPiForkHistoryTitle": "Choose a message to branch from",
+  "chatPiForkHistoryHint": "The new branch keeps the conversation up to the message you pick.",
+  "chatPiForkHistoryEmpty": "No user messages to branch from yet.",
+  "chatPiForkHistoryFailed": "Could not load the message history.",
+  "chatPiForkHistoryPick": "Branch here",
+  "chatPiForkHistoryCancel": "Cancel",
+  "agentGraphTemplates": "Task templates",
+  "agentGraphTemplateName": "Template name",
+  "agentGraphTemplateSave": "Save as template",
+  "agentGraphTemplatePlaintext": "Template names, task titles and prompts are saved in plain text on this machine.",
+  "agentGraphTemplateInvalid": "Enter a template name and add at least one task first.",
+  "agentGraphTemplateSaveFailed": "Could not save the template locally.",
+  "agentGraphTemplateEmpty": "No saved templates yet",
+  "agentGraphTemplateApply": "Apply to graph",
+  "agentGraphTemplateApplied": "Template tasks added to the graph",
+  "agentGraphTemplateApplyFailed": "Could not apply the template. Pause the graph and wait for workspace changes to finish.",
+  "agentGraphTemplateDelete": "Delete template"
 }

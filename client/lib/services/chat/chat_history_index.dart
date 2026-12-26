@@ -32,7 +32,7 @@ class ChatHistoryIndex {
     RuntimeTarget target,
     AgentCliSessionService service,
     String directory,
-  ) => jsonEncode([target.id, service.profileScope, directory]);
+  ) => jsonEncode([target.id, service.historyScope(target), directory]);
 
   Database _open() {
     final db = sqlite3.open(path);

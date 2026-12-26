@@ -4,6 +4,8 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../../../l10n/l10n_extensions.dart';
+import 'chat_inline_image.dart';
+import 'chat_markdown_safety.dart';
 
 class ChatMarkdown extends StatelessWidget {
   const ChatMarkdown({super.key, required this.source, required this.style});
@@ -15,14 +17,15 @@ class ChatMarkdown extends StatelessWidget {
   );
   @override
   Widget build(BuildContext context) {
-    if (!_markup.hasMatch(source)) return SelectableText(source, style: style);
+    final text = ChatMarkdownSafety.sanitize(source);
+    if (!_markup.hasMatch(text)) return SelectableText(text, style: style);
     final code = style.copyWith(
       fontFamily: context.tpFonts.monoFontFamily,
       fontFamilyFallback: context.tpFonts.monoFontFamilyFallback,
     );
     return SelectionArea(
       child: MarkdownBody(
-        data: source,
+        data: text,
         softLineBreak: true,
         styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
           p: style,
@@ -40,8 +43,15 @@ class ChatMarkdown extends StatelessWidget {
           h3: style.copyWith(fontWeight: FontWeight.bold),
         ),
         // Agent-generated markup must not fetch URLs or read local files.
-        imageBuilder: (uri, title, alt) =>
-            Text(alt ?? title ?? uri.toString(), style: style),
+        imageBuilder: (uri, title, alt) {
+          if (uri.scheme == 'data') {
+            return ChatInlineImage(
+              data: uri.toString(),
+              label: alt ?? title ?? '',
+            );
+          }
+          return Text(alt ?? title ?? uri.toString(), style: style);
+        },
         builders: {'pre': _CodeBlock(code)},
       ),
     );

@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'chat_workflow.dart';
+
+export 'chat_workflow.dart';
+
 /// What a rendered conversation row represents.
 ///
 /// The set is deliberately small: it is what a terminal-backed transcript can
@@ -176,8 +180,8 @@ class ChatTranscriptSnapshot {
 
   bool get isAvailable => unavailable == null;
 
-  Map<String, Object?> toJson() => {
-    'rows': [for (final row in rows) row.toJson()],
+  Map<String, Object?> toJson({bool includeRows = true}) => {
+    if (includeRows) 'rows': [for (final row in rows) row.toJson()],
     if (unavailable != null) 'unavailable': unavailable!.name,
     if (sessionId != null) 'sessionId': sessionId,
     if (family != null) 'family': family,
@@ -227,6 +231,16 @@ class ChatControls {
     this.commands = const [],
     this.dialog,
     this.error,
+    this.workflow,
+    this.turnOutcome,
+    this.outbox = const [],
+    this.outboxRevision = 0,
+    this.outboxPaused = false,
+    this.outboxSending = false,
+    this.outboxSupported = false,
+    this.piPhase,
+    this.pendingSteers = 0,
+    this.pendingFollowUps = 0,
   });
 
   final List<String> efforts;
@@ -242,6 +256,18 @@ class ChatControls {
   final List<String> commands;
   final Map<String, Object?>? dialog;
   final String? error;
+
+  /// Delegated subagent tasks of the current turn (Claude only). Bounded:
+  /// counts, phase per task and a short summary — never the raw stream.
+  final ChatWorkflowState? workflow;
+
+  /// Native Pi recovery activity while busy. Not a request for permission.
+  final String? piPhase;
+  final String? turnOutcome;
+  final List<String> outbox;
+  final int outboxRevision;
+  final bool outboxPaused, outboxSending, outboxSupported;
+  final int pendingSteers, pendingFollowUps;
 
   factory ChatControls.fromJson(Map<String, Object?> data) => ChatControls(
     efforts:
@@ -260,6 +286,23 @@ class ChatControls {
         (data['commands'] as List?)?.whereType<String>().toList() ?? const [],
     dialog: (data['dialog'] as Map?)?.cast<String, Object?>(),
     error: data['error'] as String?,
+    workflow: ChatWorkflowState.fromJson(data['workflow']),
+    turnOutcome: data['turnOutcome'] as String?,
+    outbox:
+        (data['outbox'] as List?)?.whereType<String>().toList(
+          growable: false,
+        ) ??
+        const [],
+    outboxRevision: data['outboxRevision'] as int? ?? 0,
+    outboxPaused: data['outboxPaused'] == true,
+    outboxSending: data['outboxSending'] == true,
+    outboxSupported: data['outboxRevision'] is int,
+    piPhase: data['piPhase'] as String?,
+    pendingSteers: ((data['pendingSteers'] as num?)?.toInt() ?? 0).clamp(0, 16),
+    pendingFollowUps: ((data['pendingFollowUps'] as num?)?.toInt() ?? 0).clamp(
+      0,
+      16,
+    ),
   );
 
   Map<String, Object?> toJson() => {
@@ -277,5 +320,14 @@ class ChatControls {
     'commands': commands,
     'dialog': dialog,
     'error': error,
+    if (workflow case final state?) 'workflow': state.toJson(),
+    if (turnOutcome != null) 'turnOutcome': turnOutcome,
+    if (outboxSupported) 'outboxRevision': outboxRevision,
+    if (outbox.isNotEmpty) 'outbox': outbox,
+    if (outboxPaused) 'outboxPaused': true,
+    if (outboxSending) 'outboxSending': true,
+    if (piPhase != null) 'piPhase': piPhase,
+    if (pendingSteers > 0) 'pendingSteers': pendingSteers,
+    if (pendingFollowUps > 0) 'pendingFollowUps': pendingFollowUps,
   };
 }

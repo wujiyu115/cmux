@@ -176,15 +176,19 @@ class MobileToolbarCubit extends Cubit<MobileToolbarState> {
 
   void toggleChatMode() => emit(state.copyWith(chatMode: !state.chatMode));
 
+  /// The fixed Enter button submits exactly once and consumes one-shot modifiers.
+  void enter() {
+    _clearModifiers();
+    sendText('', submit: true);
+  }
+
   /// Sends composer text as PTY input.
   ///
   /// Like [_paste] and unlike [tapKey], this is raw text: modifiers neither
   /// apply nor get consumed, and it earns no usage count. Newlines become CR so
   /// every line actually runs.
   ///
-  /// Empty text with [submit] sends a bare CR — the sixteen key groups contain
-  /// no Enter, so this is the only Enter the mobile UI has that does not depend
-  /// on the soft keyboard. Empty text without [submit] sends nothing.
+  /// Empty text with [submit] sends a bare CR. Otherwise it sends nothing.
   void sendText(String text, {required bool submit}) {
     if (text.isEmpty) {
       if (submit) _sendInput(List.unmodifiable(const [0x0d]));
@@ -330,7 +334,9 @@ class MobileToolbarCubit extends Cubit<MobileToolbarState> {
     // minute test timeout. Nothing can change the counts between this write
     // firing and close(), so the in-flight write already carries the final
     // state and losing the await costs no data.
-    _pendingUsageSave = _repository.save(state.prefs).catchError(_reportFailure);
+    _pendingUsageSave = _repository
+        .save(state.prefs)
+        .catchError(_reportFailure);
   }
 
   void _reportFailure(Object error, StackTrace stackTrace) {

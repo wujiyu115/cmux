@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../../../l10n/l10n_extensions.dart';
@@ -9,12 +10,14 @@ class ChatAgentControls extends StatelessWidget {
   const ChatAgentControls({
     super.key,
     required this.controls,
+    this.piOptionKeys = false,
     required this.busy,
     required this.onAction,
     required this.onCommand,
     required this.foreground,
   });
   final ChatControls controls;
+  final bool piOptionKeys;
   final bool busy;
   final Color foreground;
   final void Function(String action, String value, String? id) onAction;
@@ -72,6 +75,8 @@ class ChatAgentControls extends StatelessWidget {
             _AgentDialog(
               key: ValueKey(dialog['id']),
               dialog: dialog,
+              optionKeys:
+                  piOptionKeys && controls.ready && dialog['approval'] == null,
               foreground: foreground,
               onAction: onAction,
             )
@@ -140,10 +145,12 @@ class _AgentDialog extends StatefulWidget {
   const _AgentDialog({
     super.key,
     required this.dialog,
+    required this.optionKeys,
     required this.foreground,
     required this.onAction,
   });
   final Map<String, Object?> dialog;
+  final bool optionKeys;
   final Color foreground;
   final void Function(String action, String value, String? id) onAction;
   @override
@@ -171,7 +178,11 @@ class _AgentDialogState extends State<_AgentDialog> {
       value ?? '',
       d['id'] as String,
     );
-    return ConstrainedBox(
+    final options = method == 'select'
+        ? (d['options'] as List).whereType<String>().toList()
+        : const <String>[];
+    final numbered = widget.optionKeys && !customAnswer && options.isNotEmpty;
+    final body = ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 200),
       child: SingleChildScrollView(
         child: Column(
@@ -213,13 +224,16 @@ class _AgentDialogState extends State<_AgentDialog> {
                     method == 'confirm' ? l.chatPaneReject : l.chatPaneCancel,
                   ),
                 ),
-                if (method == 'select')
-                  for (final option
-                      in (d['options'] as List).whereType<String>())
-                    TpButton(
-                      onPressed: () => reply(option),
-                      child: Text(option, overflow: TextOverflow.ellipsis),
+                for (final (index, option) in options.indexed)
+                  TpButton(
+                    onPressed: () => reply(option),
+                    child: Text(
+                      numbered && index < 9
+                          ? l.chatPiNumberedOption('${index + 1}', option)
+                          : option,
+                      overflow: TextOverflow.ellipsis,
                     ),
+                  ),
                 if (method != 'select' || customAnswer)
                   TpButton(
                     onPressed: () =>
@@ -231,6 +245,24 @@ class _AgentDialogState extends State<_AgentDialog> {
           ],
         ),
       ),
+    );
+    if (!numbered) return body;
+    // Scope digits to this question. They never answer confirmations, fire
+    // while searching, or consume key repeats when the next question opens.
+    return CallbackShortcuts(
+      bindings: {
+        for (final (index, option) in options.take(9).indexed)
+          for (final first in [
+            LogicalKeyboardKey.digit1,
+            LogicalKeyboardKey.numpad1,
+          ])
+            SingleActivator(
+              LogicalKeyboardKey(first.keyId + index),
+              includeRepeats: false,
+            ): () =>
+                reply(option),
+      },
+      child: Focus(autofocus: true, child: body),
     );
   }
 }

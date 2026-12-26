@@ -28,6 +28,7 @@ import 'chat_workbench_context_menu.dart';
 
 class ChatWorkbenchRunningTerminal extends StatefulWidget {
   const ChatWorkbenchRunningTerminal({
+    required this.workspaceId,
     required this.session,
     required this.terminalTheme,
     required this.terminalController,
@@ -41,6 +42,7 @@ class ChatWorkbenchRunningTerminal extends StatefulWidget {
     super.key,
   });
 
+  final String workspaceId;
   final TerminalSession session;
   final TerminalTheme terminalTheme;
   final TerminalController terminalController;
@@ -128,6 +130,7 @@ class _ChatWorkbenchRunningTerminalState
         ),
         onDisconnect: widget.onDisconnect,
         onRestart: widget.onRestart,
+        workspaceId: widget.workspaceId,
       );
     } finally {
       if (mounted) _menuOpen.value = false;

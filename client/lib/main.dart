@@ -258,7 +258,9 @@ class _CleanupWindowListener extends WindowListener {
       await chatCubit.close();
     } finally {
       workspaceTerminalRegistry.disposeAll();
-      await workspaceTerminalRegistry.chatTranscripts.tasks.store?.flushed;
+      final tasks = workspaceTerminalRegistry.chatTranscripts.tasks;
+      await tasks.flushGraphs();
+      await tasks.store?.flushed;
       gitRepoStore.dispose();
       workspaceFileTreeStore.dispose();
       workspaceWorktreeRegistry.dispose();

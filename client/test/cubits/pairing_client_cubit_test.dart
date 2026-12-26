@@ -437,6 +437,57 @@ void main() {
       );
     });
 
+    test(
+      'workspace pins are local to a pairing, survive reconnect and serialize concurrent edits',
+      () async {
+        final settings = InMemoryPairingSettingsRepository();
+        final cubit = PairingClientCubit(
+          settings: settings,
+          clientFactory: () => _FakePairingClient(
+            workspaces: const [
+              PairingWorkspaceNode(workspaceId: 'a', title: 'A'),
+              PairingWorkspaceNode(workspaceId: 'b', title: 'B'),
+            ],
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit.beginPairing(_makeOffer());
+        await cubit.confirmPairing();
+        final initial = cubit.state.pairedDesktops.single;
+        expect(await cubit.toggleWorkspacePin('unknown'), isFalse);
+        expect(
+          await Future.wait([
+            cubit.toggleWorkspacePin('a'),
+            cubit.toggleWorkspacePin('b'),
+          ]),
+          [true, true],
+        );
+        final stored = (await settings.loadPairedDesktops()).single;
+        expect(PairedDesktop.fromJson(stored.toJson())!.pinnedWorkspaceIds, {
+          'a',
+          'b',
+        });
+        expect(
+          PairedDesktop.fromJson(initial.toJson())!.pinnedWorkspaceIds,
+          isEmpty,
+        );
+        await cubit.connectToDesktop(
+          const PairedDesktop(
+            id: 'other',
+            name: 'Other',
+            wsUrls: ['ws://other'],
+            hostPublicKeyB64: 'other-key',
+            deviceToken: 'other-token',
+          ),
+        );
+        expect(cubit.pinnedWorkspaceIds, isEmpty);
+        await cubit.connectToDesktop(initial);
+        expect(cubit.pinnedWorkspaceIds, {'a', 'b'});
+        await cubit.toggleWorkspacePin('b');
+        expect(cubit.pinnedWorkspaceIds, {'a'});
+      },
+    );
+
     test('both connect paths stamp lastConnectedAt', () async {
       final settings = InMemoryPairingSettingsRepository();
       final cubit = PairingClientCubit(

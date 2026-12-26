@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../models/runtime_target.dart';
 import '../../io/filesystem.dart';
 import '../../io/sftp_filesystem.dart';
 import '../../storage/runtime_context.dart';
@@ -390,8 +391,21 @@ class PiAgentCliSessionAdapter implements AgentCliSessionAdapter {
     final munged = piSessionDirName(query.directory);
     if (munged.isEmpty) return const [];
 
+    // The process environment belongs to the desktop. WSL and SSH resolve
+    // their own home and must never receive a desktop configuration path.
+    final rawRoot = query.context.target.kind == RuntimeKind.local
+        ? configRoot
+        : null;
+    final configured = rawRoot == null || rawRoot.isEmpty ? null : rawRoot;
+    final expanded = configured == null
+        ? null
+        : configured == '~'
+        ? query.context.home
+        : configured.startsWith('~/') || configured.startsWith(r'~\')
+        ? path.join(query.context.home, configured.substring(2))
+        : configured;
     final sessionsRoot = path.join(
-      configRoot ?? path.join(query.context.home, '.pi', 'agent'),
+      expanded ?? path.join(query.context.home, '.pi', 'agent'),
       'sessions',
     );
     var projectDirName = munged;

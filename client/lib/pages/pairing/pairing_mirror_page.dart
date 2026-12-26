@@ -15,6 +15,7 @@ import '../../cubits/mobile_toolbar_cubit.dart';
 import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/chat/chat_transcript_row.dart';
+import '../../services/chat/pi_branch.dart';
 import '../home_workspace/workspace/chat/chat_transcript_pane.dart';
 import '../../cubits/voice_input_cubit.dart';
 import '../../repositories/mobile_toolbar_repository.dart';
@@ -29,6 +30,7 @@ import '../../utils/ui/app_keys.dart';
 import 'mobile_toolbar/mobile_bottom_slot.dart';
 import 'mirror_actions_sheet.dart';
 import 'mobile_workbench.dart';
+import 'mirror_diff_page.dart';
 import 'pairing_reconnect_strip.dart';
 import 'mirror_changes_sheet.dart';
 import 'mirror_selection_bar.dart';
@@ -70,12 +72,72 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   /// read is a `git status` on the host, and between turns the answer does not
   /// change on its own.
   final _changeCount = ValueNotifier<int?>(null);
+  Timer? _changeDebounce;
+  int _changeTicket = 0;
+  bool _turnEnded = false;
+  bool _gitRunning = false;
+  bool _gitDirty = false;
+
+  void _queueChanges() {
+    _changeDebounce ??= Timer(const Duration(milliseconds: 220), () {
+      _changeDebounce = null;
+      if (mounted) unawaited(_refreshChangeCount());
+    });
+  }
+
+  /// Earlier Pi user messages the phone may fork from. Only the session id
+  /// travels: the host owns the directory, the target and the Pi child.
+  Future<List<PiForkMessage>?> _listForkMessages(
+    PairingClientCubit cubit,
+    String id,
+  ) async {
+    final sessionId = _chatRows.value.sessionId;
+    if (sessionId == null) return null;
+    final result = await cubit.workbench(id, 'forkMessages', {
+      'sessionId': sessionId,
+    });
+    if (!mounted || cubit.state.activeCatalogId != id) return null;
+    final items = result['messages'];
+    if (items is! List) return null;
+    return [
+      for (final item in items.whereType<Map>())
+        if (item['entryId'] is String)
+          PiForkMessage(
+            entryId: item['entryId'] as String,
+            text: '${item['text'] ?? ''}',
+          ),
+    ];
+  }
+
+  /// Forks the mirrored local Pi session at [entryId] and opens the new pane.
+  /// Same stale check as the whole-session clone: a mirror that moved to
+  /// another pane mid-call must not yank the phone somewhere else.
+  Future<bool> _forkFrom(
+    PairingClientCubit cubit,
+    String id,
+    String entryId,
+  ) async {
+    final sessionId = _chatRows.value.sessionId;
+    if (sessionId == null) return false;
+    final result = await cubit.workbench(id, 'fork', {
+      'sessionId': sessionId,
+      'entryId': entryId,
+    });
+    if (!mounted ||
+        cubit.state.activeCatalogId != id ||
+        result['catalogId'] is! String) {
+      return false;
+    }
+    await cubit.openSession(result['catalogId'] as String);
+    return cubit.state.activeCatalogId == result['catalogId'];
+  }
 
   /// Whether the mirrored pane is a conversation on the desktop, and its rows.
   /// Polled: the desktop can flip the pane at any moment, and one call answers
   /// both "which mode" and "what is in it".
   bool _chatActions = false;
   bool _workbench = false;
+  bool _composerSupport = false;
   bool _readingChat = false;
   final _chatMode = ValueNotifier<bool>(false);
   final _chatRows = ValueNotifier<ChatTranscriptSnapshot>(
@@ -164,7 +226,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
       );
     });
 
-    _changeHints = cubit.gitRefreshHints.listen((_) => _refreshChangeCount());
+    _changeHints = cubit.gitRefreshHints.listen((_) => _queueChanges());
     unawaited(_refreshChangeCount());
     _chatPoll = Timer.periodic(
       const Duration(milliseconds: 1000),
@@ -178,6 +240,10 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     super.didUpdateWidget(oldWidget);
     if (widget.generation == oldWidget.generation) return;
     final cubit = context.read<PairingClientCubit>();
+    _changeTicket++;
+    _gitRunning = _gitDirty = false;
+    _changeDebounce?.cancel();
+    _changeDebounce = null;
     final previousEngine = _engine;
     final previousController = _controller;
     unawaited(_hostOutput?.cancel());
@@ -211,11 +277,30 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
       if (!mounted || view == null || client.state.activeCatalogId != id) {
         return;
       }
-      if (_chatActions != view.actions || _workbench != view.workbench) {
+      if (_chatActions != view.actions ||
+          _workbench != view.workbench ||
+          _composerSupport != view.composer) {
         setState(() {
           _chatActions = view.actions;
           _workbench = view.workbench;
+          _composerSupport = view.composer;
         });
+      }
+      final old = _chatRows.value;
+      final next = view.transcript;
+      if (next != null && !identical(old, next)) {
+        if (next.busy ||
+            old.sessionId != next.sessionId ||
+            next.controls?.failed == true) {
+          if (_turnEnded) setState(() => _turnEnded = false);
+        } else if (old.busy ||
+            (old.rows.isNotEmpty &&
+                next.rows.length > old.rows.length &&
+                next.rows.last.kind == ChatTranscriptRowKind.assistant)) {
+          _turnEnded = true;
+          _changeCount.value = null;
+          _queueChanges();
+        }
       }
       _chatMode.value = view.isChat;
       _chatRows.value =
@@ -229,8 +314,20 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   }
 
   Future<void> _refreshChangeCount() async {
+    if (_gitRunning) {
+      _gitDirty = true;
+      return;
+    }
+    _gitRunning = true;
+    final ticket = ++_changeTicket;
     final changes = await context.read<PairingClientCubit>().gitChanges();
-    if (!mounted) return;
+    if (!mounted || ticket != _changeTicket) return;
+    _gitRunning = false;
+    if (_gitDirty) {
+      _gitDirty = false;
+      _queueChanges();
+      return;
+    }
     _changeCount.value = changes == null || !changes.isRepository
         ? null
         : changes.files.length;
@@ -382,6 +479,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     // path after this page is torn down, and that path must not be written into
     // an already-disposed controller — so cancel before _composerText.dispose().
     _uploadPaths?.cancel();
+    _changeDebounce?.cancel();
     _changeHints?.cancel();
     _chatPoll?.cancel();
     _chatMode.dispose();
@@ -488,8 +586,103 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                   valueListenable: _chatMode,
                   builder: (context, isChat, _) {
                     if (isChat) {
+                      final id = cubit.state.activeCatalogId;
+                      final assist = _composerSupport && !offline && id != null;
+                      // Forking stays host-side: the phone only ever learns
+                      // that this pane is a local Pi with a session id.
+                      final local =
+                          assist && _chatRows.value.controls?.remote != true;
+                      final forkable =
+                          local &&
+                          _chatRows.value.family == 'pi' &&
+                          _chatRows.value.sessionId != null;
                       return ChatTranscriptPane(
                         transcript: _chatRows,
+                        workspaceId: offline ? null : mirrorDraftScope(cubit),
+                        label: id,
+                        searchFiles: assist
+                            ? (q) async {
+                                final data = await cubit.workbench(
+                                  id,
+                                  'mentions',
+                                  {'query': q},
+                                );
+                                return (data['items'] as List)
+                                    .whereType<String>()
+                                    .toList();
+                              }
+                            : null,
+                        listTemplates: assist
+                            ? () async {
+                                final data = await cubit.workbench(
+                                  id,
+                                  'templates',
+                                );
+                                return [
+                                  for (final item
+                                      in (data['items'] as List)
+                                          .whereType<Map>())
+                                    item.cast<String, String>(),
+                                ];
+                              }
+                            : null,
+                        saveTemplate: assist
+                            ? (item) async =>
+                                  (await cubit.workbench(id, 'saveTemplate', {
+                                    'item': item,
+                                  }))['ok'] ==
+                                  true
+                            : null,
+                        fork: local
+                            ? () async {
+                                final result = await cubit.workbench(
+                                  id,
+                                  'fork',
+                                  {'sessionId': _chatRows.value.sessionId},
+                                );
+                                if (!mounted ||
+                                    cubit.state.activeCatalogId != id ||
+                                    result['catalogId'] is! String) {
+                                  return false;
+                                }
+                                await cubit.openSession(
+                                  result['catalogId'] as String,
+                                );
+                                return cubit.state.activeCatalogId ==
+                                    result['catalogId'];
+                              }
+                            : null,
+                        listForkMessages: forkable
+                            ? () => _listForkMessages(cubit, id)
+                            : null,
+                        forkFrom: forkable
+                            ? (entryId) => _forkFrom(cubit, id, entryId)
+                            : null,
+                        changes: ValueListenableBuilder<int?>(
+                          valueListenable: _changeCount,
+                          builder: (context, count, _) {
+                            if (offline ||
+                                !_turnEnded ||
+                                count == null ||
+                                count == 0) {
+                              return const SizedBox.shrink();
+                            }
+                            return Align(
+                              alignment: Alignment.centerLeft,
+                              child: ActionChip(
+                                avatar: const Icon(Icons.difference_outlined),
+                                label: Text(
+                                  context.l10n.chatTurnChangesWorktreeCount(
+                                    count,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onPressed: () =>
+                                    showMirrorChangesSheet(context, cubit),
+                              ),
+                            );
+                          },
+                        ),
                         canSend: !offline,
                         // The host built this pane as a conversation, so its
                         // agent is running even while the store still has no

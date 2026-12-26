@@ -15,6 +15,7 @@ class PairedDesktop {
     this.resumeSecret,
     this.lastConnectedAt,
     this.lastConnectedUrl,
+    this.pinnedWorkspaceIds = const {},
   });
 
   final String id;
@@ -35,6 +36,9 @@ class PairedDesktop {
   /// address — surfacing it sends the user chasing the wrong IP. Null for
   /// desktops paired before this field existed.
   final String? lastConnectedUrl;
+
+  /// Device-local favorites for this pairing. No workspace paths or titles.
+  final Set<String> pinnedWorkspaceIds;
 
   /// Address to show for this desktop: the one that last worked, else the first
   /// advertised candidate, else the bare id.
@@ -60,6 +64,7 @@ class PairedDesktop {
     String? resumeSecret,
     DateTime? lastConnectedAt,
     String? lastConnectedUrl,
+    Set<String>? pinnedWorkspaceIds,
   }) => PairedDesktop(
     id: id,
     name: name ?? this.name,
@@ -69,6 +74,7 @@ class PairedDesktop {
     resumeSecret: resumeSecret ?? this.resumeSecret,
     lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
     lastConnectedUrl: lastConnectedUrl ?? this.lastConnectedUrl,
+    pinnedWorkspaceIds: pinnedWorkspaceIds ?? this.pinnedWorkspaceIds,
   );
 
   Map<String, Object?> toJson() => {
@@ -81,6 +87,7 @@ class PairedDesktop {
     if (lastConnectedAt != null)
       'lastConnectedAt': lastConnectedAt!.millisecondsSinceEpoch,
     if (lastConnectedUrl != null) 'lastConnectedUrl': lastConnectedUrl,
+    if (pinnedWorkspaceIds.isNotEmpty) 'pins': pinnedWorkspaceIds.toList(),
   };
 
   static PairedDesktop? fromJson(Object? raw) {
@@ -88,6 +95,7 @@ class PairedDesktop {
     final id = raw['id'];
     final pk = raw['pk'];
     final token = raw['deviceToken'];
+    final pins = raw['pins'];
     if (id is! String || pk is! String || token is! String) return null;
     return PairedDesktop(
       id: id,
@@ -96,6 +104,11 @@ class PairedDesktop {
           (raw['wsUrls'] as List?)?.whereType<String>().toList() ?? const [],
       hostPublicKeyB64: pk,
       deviceToken: token,
+      pinnedWorkspaceIds: pins is List
+          ? Set<String>.unmodifiable(
+              pins.whereType<String>().where((id) => id.isNotEmpty),
+            )
+          : const {},
       resumeSecret: raw['resume'] is String ? raw['resume'] as String : null,
       lastConnectedAt: _readTimestamp(raw['lastConnectedAt']),
       lastConnectedUrl: raw['lastConnectedUrl'] is String

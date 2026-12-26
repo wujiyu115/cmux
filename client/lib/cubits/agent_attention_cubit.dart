@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../services/agent_status/agent_attention_state.dart';
 import '../services/agent_status/agent_status_event.dart';
+import '../services/agent_status/agent_turn_outcome.dart';
 import '../services/agent_status/claude_permission_sticky.dart';
 
 /// Orca-aligned TTL: drop seat attention with no refresh after this duration.
@@ -39,10 +40,8 @@ class AgentSeatAttentionEntry extends Equatable {
 
 /// Seat-keyed agent attention for History banner / sidebar consumers.
 class AgentAttentionState extends Equatable {
-  const AgentAttentionState({
-    this.seats = const {},
-    DateTime Function()? clock,
-  }) : _clock = clock;
+  const AgentAttentionState({this.seats = const {}, DateTime Function()? clock})
+    : _clock = clock;
 
   final Map<String, AgentSeatAttentionEntry> seats;
   final DateTime Function()? _clock;
@@ -105,8 +104,10 @@ class AgentAttentionState extends Equatable {
   }
 
   /// Aggregate status across all sessions in [sessionIds] (one workspace's
-  /// sessions), skipping stale seats. `done` seats interrupted at their Stop
-  /// hook count as [WorkspaceAgentStatus.interrupted].
+  /// sessions), skipping stale seats. A `done` seat whose turn did not complete
+  /// normally (cancelled at its Stop hook, or failed — see
+  /// [AgentTurnOutcome]) counts as [WorkspaceAgentStatus.interrupted]; use the
+  /// seat entry's `lastEvent.outcome` when the exact reason matters.
   WorkspaceAgentStatus workspaceAgentStatus(Set<String> sessionIds) {
     if (sessionIds.isEmpty) return WorkspaceAgentStatus.none;
     final now = _now;
@@ -124,10 +125,11 @@ class AgentAttentionState extends Equatable {
         case AgentSeatAttention.working:
           seenWorking = true;
         case AgentSeatAttention.done:
-          if (e.value.lastEvent?.interrupted ?? false) {
-            seenInterrupted = true;
-          } else {
+          final outcome = e.value.lastEvent?.outcome;
+          if (outcome == null || outcome == AgentTurnOutcome.completed) {
             seenDone = true;
+          } else {
+            seenInterrupted = true;
           }
       }
     }
@@ -137,9 +139,8 @@ class AgentAttentionState extends Equatable {
     return WorkspaceAgentStatus.none;
   }
 
-  AgentAttentionState copyWith({
-    Map<String, AgentSeatAttentionEntry>? seats,
-  }) => AgentAttentionState(seats: seats ?? this.seats, clock: _clock);
+  AgentAttentionState copyWith({Map<String, AgentSeatAttentionEntry>? seats}) =>
+      AgentAttentionState(seats: seats ?? this.seats, clock: _clock);
 
   /// Drop entries older than [agentAttentionStaleAfter].
   AgentAttentionState pruned([DateTime? now]) {

@@ -1,5 +1,41 @@
 # Chat mode / terminal mode
 
+## Pi queue ownership and background sessions
+
+`PiOutboxController` owns editable, in-memory text drafts on the desktop. Each mutation checks a revision. Mirrors may reuse unchanged items only against the corresponding baseline. One acknowledged dispatch removes the sent item. Rejection or a lost connection keeps unsent text paused. Pi owns messages after `steer` or `follow_up` succeeds. `stopRecover` asks Pi for the remaining texts with `clear_queue`, pauses them in the outbox and only then aborts the same active turn. A late clear can return text but cannot cancel a subsequent run.
+
+`turnOutcome` records the settled result separately from UI notices. A missing assistant result, failed provider response or cancellation cannot advance the outbox. The activity inbox observes transitions and expires finished entries after 20 minutes. The pairing feed carries catalog IDs, outcomes and timestamps. Message bodies stay behind the subscribed chat read.
+
+`PiIdle` is opt-in on each local desktop pane. A hidden pane needs a completed turn, no approvals or pending messages, no active graph assignment or schedule, and a fresh matching `get_state` with a nonempty session file. Active mirror reads keep it awake. The old process generation is invalidated before shutdown. A foreground pane or mirror read reopens the captured directory and profile with `--session`, verifies the ID, then restores history. Only persisted Pi state survives shutdown.
+
+## Local Pi worktrees
+
+`LocalAgentWorkspaces` resolves a live, local Pi pane within its workspace group. It creates a unique `teampilot/agent-*` branch and checkout under the native app data root. `WorkbenchShellLauncher` opens a separate native Pi pane with the original profile, a fixed working directory and no existing session ID. The graph clears the original binding while allocating. If creation succeeds but opening the pane fails, a retry checks and reuses that checkout. The original pane never receives an implicit fallback dispatch.
+
+`AgentGraphWorkspaces` schedules a read-only report after a settled run. Automatic checks share a serial queue, while independent Git reads inside one check may overlap. The inspector verifies both roots, branches, common Git directory and ancestry. It compares the recorded base to the task HEAD and reports uncommitted paths separately. A divergent branch uses `git merge-tree --write-tree` for preflight only. This command can add Git objects without updating the target checkout, index or branch. Each category retains up to 100 file names. The phone sees at most five validated relative names per category. The Git runner still buffers command output before parsing.
+
+`AgentFastForward` serializes merges and rechecks the reviewed pair of commits, branch identities and working tree status. Git receives the reviewed object ID with `--ff-only`, `--no-autostash` and `--no-overwrite-ignore`. Only an explicit desktop confirmation can initiate it. External Git clients do not share the application lock. The review snapshot and worktree operation handles are deliberately transient. Saved tasks cannot replay a merge or supply a path to Git after restart.
+
+## Pi history forks
+
+`listPiForkMessages` opens a separate local RPC child against the exact session id and reads Pi's `get_fork_messages` list. Only user-message `entryId` values can start a fork; the list is bounded to 200 items and 2,000 code units per item. `forkPiBranch` validates the selected id against that list, issues Pi `fork`, and requires a new persisted session that passes a fresh reopen check. The source session file is never written. A missing capability, unknown entry, extension cancellation, failed receipt, timeout, unchanged id or persistence probe failure returns no branch. The paired host limits mirror list text to 600 code units and accepts only the selected entry id; it does not accept a command, path or session id from the phone. The original whole-session `clone` path remains available for callers that do not choose a message. A side question during an active turn is not implemented.
+
+## Task templates
+
+`AgentGraphTemplateStore` keeps plaintext templates under a home-scoped preference prefix, isolated from the graph store. Templates keep only names, task titles, prompts, dependencies and summary/approval flags; panes, worktrees, attempts and runtime state are excluded. The store folds writes and limits 20 templates, 80-character names, 50 tasks and 8,000-character prompts. Malformed rows are skipped without discarding valid templates. Applying a template requires a paused graph with no in-flight workspace mutation, creates fresh task ids in topological order, and rolls back the added tasks in reverse if validation or insertion fails. Template management is desktop-only; the phone does not receive template definitions or write access.
+
+## Collaboration boundaries
+
+The desktop owns each workspace task graph. Dispatch checks worker identity and availability, then observes the attempt until settlement. Each node waits for successful dependencies and optional human approval. Changing the worker or dependencies invalidates approval. A retry needs a fresh approval. The paired phone sends the current node ticket and cannot enable local storage. The graph is limited to 50 nodes and one to eight concurrent attempts, with two by default. Users assign existing panes or explicitly provision local Pi worktrees before starting the graph.
+
+`AgentGraphStore` saves only explicitly enabled graphs. The local preferences key includes the home target and workspace. Writes coalesce for 180 ms and shutdown drains pending writes. Each snapshot keeps the graph definition, up to 12 attempts per node and only the result excerpts needed for requested handoffs. Worker bindings, approvals, raw errors and working directories are excluded. The graph loads on demand, always paused, with interrupted attempts marked unconfirmed. Invalid or cyclic snapshots cannot launch work.
+
+`graphResultSummary` selects the last new visible assistant reply. `graphDispatchPrompt` appends direct predecessors as reference data only when the task requests it. The limit is 1,200 UTF-16 code units per excerpt and 6,000 across excerpts. Tool output and reasoning rows are excluded. This is a bounded excerpt, with no extra summarization model call.
+
+Schedule prechecks compare user-message history, pause on failure or compare local Git HEAD at scheduled ticks. The first Git check establishes a baseline and skips dispatch. A confirmed success advances the recorded commit. Remote paths, malformed Git output and obsolete in-flight checks cannot release a task. Only fixed Git arguments are passed to the runner.
+
+Mentions share Quick Open's file index. The host checks relative path segments and rejects sensitive paths and links before returning up to 20 candidates. Prompt templates are stored in local preferences. Diff notes capture side, line range and context. Review and selection actions deliver editable drafts. Image annotation creates a separate PNG after confirmation.
+
 日期：2026-11 ｜ 参考实现：[stablyai/orca](https://github.com/stablyai/orca) `main`（MIT，仅静态阅读源码 + 官方文档，未运行）
 
 本文说明 Orca 的两类聊天和 TeamPilot 的实现。最新功能与验证情况见[开发进度](chat-progress.md)。
@@ -123,6 +159,30 @@ SSH 原生聊天在断开后按 2、5、12 秒的间隔重试，也可手动重�
 `PairingClientCubit` 在回到前台时合并重复的存活检查，健康连接不触发重新订阅。断线后第一次等待 160 毫秒，再按 0.8、1.8、4、8、15、30 秒退避。恢复原订阅后再异步刷新工作区和记录地址。若用户已离开窗格，则释放迟到的订阅。连接检查、重试与用户取消都校验客户端实例。
 
 手机和平板按窗格 ID 保持页面，连接代次变化时只替换终端引擎和输入输出绑定。订阅响应与首屏快照可能连续到达，客户端收到响应就建立单订阅队列，在页面开始监听前保留快照和增量。文件保存继续校验预览所属连接，断线前打开的编辑器保留文字，需要重新打开文件后再提交。
+
+### 2.8 配对聊天的版本校验
+
+手机首次 `chat.read` 读取完整快照，后续在同一连接、同一窗格提交 `ifRevision`。宿主在序列化前核对快照实例、窗格和版本，命中后仅返回 `unchanged`、`revision`、当前模式和能力字段。手机复用上一次的消息对象。切换模式时仍需更新工具栏，不能因记录未变而跳过。桌面与手机每条连接各保留一份不可变基线。发布者修改内容时必须生成新实例。
+
+双方支持增量时，手机在 `chat.read` 请求中带上 `delta: 1`。版本正确且尾部改动不超过 64 行时，宿主复用不变前缀，只传修改后的尾部和当前状态。增长的长消息可以只传新增文字。手机校验会话、基线版本、长度和行 ID，并以 128 行一页复用旧数据。重排、基线不符或任一端缺少支持时走完整快照。手机拒绝非法补丁并在下一次请求全量同步，期间保留原画面。订阅结束、关闭连接或记录消失时清空缓存。
+
+### 2.9 待处理、子任务与回合变更
+
+`ChatTranscriptRegistry` 监听原生聊天的可用对话框，仅在待处理窗格集合变化时通知。已认证的配对连接按 75 ms 合并推送 `chat.pending`，内容只有可用窗格的目录标识。用户点开后仍由实时对话框核对 `requestId`。Claude 的子任务审批也通过原控制通道处理，子任务会话不会取代父会话。
+
+`ChatWorkflowTracker` 按事件 ID 聚合 Claude 委派、工具进度、结束结果。`ChatWorkflowStrip` 在手机和桌面共享，展示有界摘要、阶段和实际完成数。`ChatTurnMonitor` 随工作区聊天读取器释放，异步读取回合前后的 Git 状态。并行任务和基线不足时使用工作树范围。手机复用当前订阅的 Git 变更面板。图片缓存和查找索引的具体限制、压力用例与验证范围见 [Orca 对标与集成方案](orca-integration-plan.md)。
+
+### 2.10 Pi 主力路径
+
+`PiRpcChat` 区分低层 `agent_end` 与会话真正空闲的 `agent_settled`。自动重试、上下文压缩恢复和排队任务期间继续显示忙碌，并显示当前阶段；`queue_update` 提供实际的待引导、待跟进数量。忙碌时可用独立的 `steer`、`follow_up` 命令提交纯文本，失败保留草稿；普通发送仍不会自动排队。进程断线清空队列阶段和临时工具进度。
+
+桌面和手机的交互发送通过 `dispatchConfirmed` 按命令和请求 ID 等待回执。Pi 在 8 秒内拒绝、断线或未确认时保留草稿，超时结果未知，不自动重发。手机宿主在回执后重新检查订阅、会话和窗格模式。定时任务和批量调度仍沿用同步分发。`handled` 只结束对应输入的等待，独立运行仍由 `agent_settled` 收尾。Pi 已接收但 5 秒没有运行事件时只补查一次 `get_state`，等待期间的迟到结果不能覆盖新回合。
+
+原生历史菜单通过 `pi --mode rpc --session <id>` 恢复。SSH 重连在握手前使用已保存且校验过字符的恢复 ID。先核对 `get_state` 中的会话 ID，空会话跳过 `get_messages`。其余会话从末尾构建最多 160 行，并将工具结果关联到更早的调用。历史加载期间，长度达到 65,536 个 UTF-16 码元的协议行在独立 isolate 解码，按流顺序交付。Pi 仍发送完整历史，长记录的接收和首次 JSON 解码仍占用与记录大小相关的内存。实时消息直接解析内存中的对象。
+
+桌面端只对当前可见、可操作的 Pi 普通选择题绑定数字键，回传原始选项和当前问题 ID。确认授权、自定义回答以及搜索期间不接管数字键。普通工具和混合任务共用「执行进度」标题，仅当所有 Pi 条目都有代理类型时使用「子代理」标题。摘要分开统计运行中、完成、失败和已停止。
+
+`PiToolProgress` 跟踪工具的启动、部分结果、结束及跨事件重复消息，按调用 ID 去重，限制最新条目；pi-subagents 结果列表与并行工具在能识别结构时分别展示。只转发有界标题和状态。工具事件格式以本机 Pi 1.8.0 文档和隔离真实进程验证为准，不读取用户真实会话。历史目录支持 `PI_CODING_AGENT_DIR` 环境变量及 `~/` 展开，供默认本地会话扫描使用，命名配置继续隔离。
 
 ## 3. 设计
 

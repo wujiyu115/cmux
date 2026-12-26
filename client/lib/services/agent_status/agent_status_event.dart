@@ -1,4 +1,5 @@
 import 'agent_attention_state.dart';
+import 'agent_turn_outcome.dart';
 
 /// Normalized agent-status signal from a CLI hook / plugin payload.
 class AgentStatusEvent {
@@ -12,6 +13,7 @@ class AgentStatusEvent {
     this.toolAgentType,
     this.hasExplicitPrompt = false,
     this.interrupted = false,
+    this.turnOutcome,
   });
 
   final AgentSeatAttention state;
@@ -41,6 +43,21 @@ class AgentStatusEvent {
   /// how to derive it (codex later reads its own cancel signal).
   final bool interrupted;
 
+  /// Explicit turn result reported with the terminal event (Pi 1.8.0
+  /// `turn_outcome`, Claude `StopFailure`). Null when the payload carried no
+  /// result — see [outcome] for the resolved value.
+  final AgentTurnOutcome? turnOutcome;
+
+  /// Resolved result for a `done` event; null for non-terminal states.
+  ///
+  /// Falls back to the legacy [interrupted] flag so payloads that only carried
+  /// `is_interrupt` keep reporting a completed/cancelled outcome.
+  AgentTurnOutcome? get outcome {
+    if (state != AgentSeatAttention.done) return null;
+    return turnOutcome ??
+        (interrupted ? AgentTurnOutcome.cancelled : AgentTurnOutcome.completed);
+  }
+
   AgentStatusEvent copyWith({
     AgentSeatAttention? state,
     String? toolName,
@@ -51,6 +68,7 @@ class AgentStatusEvent {
     String? toolAgentType,
     bool? hasExplicitPrompt,
     bool? interrupted,
+    AgentTurnOutcome? turnOutcome,
   }) => AgentStatusEvent(
     state: state ?? this.state,
     toolName: toolName ?? this.toolName,
@@ -61,6 +79,7 @@ class AgentStatusEvent {
     toolAgentType: toolAgentType ?? this.toolAgentType,
     hasExplicitPrompt: hasExplicitPrompt ?? this.hasExplicitPrompt,
     interrupted: interrupted ?? this.interrupted,
+    turnOutcome: turnOutcome ?? this.turnOutcome,
   );
 
   @override
@@ -75,7 +94,8 @@ class AgentStatusEvent {
           toolAgentId == other.toolAgentId &&
           toolAgentType == other.toolAgentType &&
           hasExplicitPrompt == other.hasExplicitPrompt &&
-          interrupted == other.interrupted;
+          interrupted == other.interrupted &&
+          turnOutcome == other.turnOutcome;
 
   @override
   int get hashCode => Object.hash(
@@ -88,5 +108,6 @@ class AgentStatusEvent {
     toolAgentType,
     hasExplicitPrompt,
     interrupted,
+    turnOutcome,
   );
 }

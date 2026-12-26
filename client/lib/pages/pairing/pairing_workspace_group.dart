@@ -26,11 +26,15 @@ class PairingWorkspaceGroup extends StatefulWidget {
     this.selectedCatalogId,
     this.search = '',
     this.offline = false,
+    this.pinned = false,
+    this.onPin,
   });
 
   final PairingWorkspaceNode workspace;
   final String search;
   final bool offline;
+  final bool pinned;
+  final VoidCallback? onPin;
   final String? activatingKey;
 
   /// Catalog id of the terminal the tablet sidebar's right pane is mirroring, if
@@ -49,7 +53,20 @@ class PairingWorkspaceGroup extends StatefulWidget {
   State<PairingWorkspaceGroup> createState() => _PairingWorkspaceGroupState();
 }
 
-class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup> {
+class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    final selected = widget.selectedCatalogId;
+    _expanded =
+        selected != null &&
+        widget.workspace.panes.any((p) => p.catalogId == selected);
+  }
+
   /// Collapsed on open, regardless of how many panes the workspace has.
   ///
   /// Auto-expanding every workspace with a live pane made the list unusable on a
@@ -69,11 +86,13 @@ class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup> {
     if (selected == null || selected == oldWidget.selectedCatalogId) return;
     if (widget.workspace.panes.any((pane) => pane.catalogId == selected)) {
       _expanded = true;
+      updateKeepAlive();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final workspace = widget.workspace;
     final liveCount = workspace.panes.where((n) => n.live).length;
 
@@ -97,7 +116,12 @@ class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup> {
               workspace: workspace,
               expanded: open,
               liveCount: liveCount,
-              onTap: () => setState(() => _expanded = !_expanded),
+              pinned: widget.pinned,
+              onPin: widget.onPin,
+              onTap: () {
+                setState(() => _expanded = !_expanded);
+                updateKeepAlive();
+              },
               onLongPress: () {
                 if (!widget.offline) widget.onDeleteWorkspace(workspace);
               },
@@ -127,6 +151,8 @@ class _Summary extends StatelessWidget {
     required this.workspace,
     required this.expanded,
     required this.liveCount,
+    required this.pinned,
+    required this.onPin,
     required this.onTap,
     required this.onLongPress,
   });
@@ -134,6 +160,8 @@ class _Summary extends StatelessWidget {
   final PairingWorkspaceNode workspace;
   final bool expanded;
   final int liveCount;
+  final bool pinned;
+  final VoidCallback? onPin;
   final VoidCallback onTap;
 
   /// Long-press opens the delete-workspace sheet; tap stays expand/collapse.
@@ -152,7 +180,7 @@ class _Summary extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          padding: const EdgeInsets.only(left: 12, right: 4),
           child: Row(
             children: [
               AnimatedRotation(
@@ -205,6 +233,22 @@ class _Summary extends StatelessWidget {
                   color: cs.onSurfaceVariant,
                 ),
               ),
+              if (onPin != null)
+                IconButton(
+                  tooltip: pinned
+                      ? context.l10n.mobileUnpinWorkspace
+                      : context.l10n.mobilePinWorkspace,
+                  onPressed: onPin,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 46,
+                  ),
+                  iconSize: 18,
+                  color: pinned ? cs.primary : cs.onSurfaceVariant,
+                  icon: Icon(
+                    pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                  ),
+                ),
             ],
           ),
         ),

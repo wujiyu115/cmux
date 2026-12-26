@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:synchronized/synchronized.dart';
 
 import '../repositories/pairing_settings_repository.dart';
+import '../services/chat/agent_activity.dart';
 import '../services/pairing/agent_notice_message.dart';
 import '../services/pairing/local_lan_ip.dart';
 import '../services/pairing/pairing_client.dart';
@@ -12,6 +14,14 @@ import '../services/pairing/pairing_git_view.dart';
 import '../services/pairing/pairing_offer.dart';
 import '../services/pairing/pairing_upload_sender.dart';
 import '../services/pairing/upload_source.dart';
+
+/// One inbox row on the phone: a live pane plus the fact reported about it.
+class PairingActivityItem {
+  const PairingActivityItem({required this.pane, required this.entry});
+
+  final PairingSessionNode pane;
+  final AgentActivityEntry entry;
+}
 
 /// Client-side pairing flow, mirroring orca's screens:
 /// idle → confirmAwaiting → confirmConnecting → connected → mirroring, with a
@@ -63,6 +73,8 @@ class PairingClientState extends Equatable {
     this.pairedDesktops = const [],
     this.sessions = const [],
     this.workspaces = const [],
+    this.pendingChats = const {},
+    this.activities = const [],
     this.groups = const [],
     this.targets = const [],
     this.logs = const [],
@@ -93,6 +105,52 @@ class PairingClientState extends Equatable {
 
   /// Full workspace tree (all workspaces, persisted sessions + live panes).
   final List<PairingWorkspaceNode> workspaces;
+  final Set<String> pendingChats;
+
+  /// Body-free host activity snapshot: running panes and recent outcomes.
+  final List<AgentActivityEntry> activities;
+
+  /// Live panes this phone can navigate to, keyed by catalog id.
+  Map<String, PairingSessionNode> get _livePanes => {
+    for (final ws in workspaces)
+      for (final pane in ws.panes)
+        if (pane.live && pane.catalogId != null) pane.catalogId!: pane,
+  };
+
+  /// Aggregated inbox for the activity list: running first, then recent
+  /// outcomes. Empty while reconnecting so a dropped socket leaves no ghosts.
+  List<PairingActivityItem> get activityFeed {
+    if (reconnecting || activities.isEmpty || workspaces.isEmpty) {
+      return const [];
+    }
+    final panes = _livePanes;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final items = <PairingActivityItem>[];
+    for (final entry in activities) {
+      final pane = panes[entry.id];
+      if (pane == null) continue;
+      if (entry.kind.isFinished &&
+          now - entry.atMs > agentActivityTtl.inMilliseconds) {
+        continue;
+      }
+      items.add(PairingActivityItem(pane: pane, entry: entry));
+    }
+    items.sort((a, b) {
+      final aDone = a.entry.kind.isFinished, bDone = b.entry.kind.isFinished;
+      if (aDone != bDone) return aDone ? 1 : -1;
+      return b.entry.atMs.compareTo(a.entry.atMs);
+    });
+    return items;
+  }
+
+  List<PairingSessionNode> get pendingPanes =>
+      pendingChats.isEmpty || reconnecting
+      ? const []
+      : [
+          for (final ws in workspaces)
+            for (final pane in ws.panes)
+              if (pane.live && pendingChats.contains(pane.catalogId)) pane,
+        ];
 
   /// The host's workspace groups, so the list can render folded by group.
   final List<PairingGroup> groups;
@@ -140,6 +198,8 @@ class PairingClientState extends Equatable {
     List<PairedDesktop>? pairedDesktops,
     List<PairingSessionSummary>? sessions,
     List<PairingWorkspaceNode>? workspaces,
+    Set<String>? pendingChats,
+    List<AgentActivityEntry>? activities,
     List<PairingGroup>? groups,
     List<PairingTarget>? targets,
     List<String>? logs,
@@ -164,6 +224,8 @@ class PairingClientState extends Equatable {
     pairedDesktops: pairedDesktops ?? this.pairedDesktops,
     sessions: sessions ?? this.sessions,
     workspaces: workspaces ?? this.workspaces,
+    pendingChats: pendingChats ?? this.pendingChats,
+    activities: activities ?? this.activities,
     groups: groups ?? this.groups,
     targets: targets ?? this.targets,
     logs: logs ?? this.logs,
@@ -192,6 +254,8 @@ class PairingClientState extends Equatable {
     pairedDesktops,
     sessions,
     workspaces,
+    pendingChats,
+    activities,
     groups,
     targets,
     logs,
@@ -254,6 +318,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   StreamSubscription<String>? _logSub;
   StreamSubscription<PairingStageEvent>? _stageSub;
   StreamSubscription<void>? _sessionsChangedSub;
+  StreamSubscription<Set<String>>? _pendingChatsSub;
+  StreamSubscription<List<AgentActivityEntry>>? _activitiesSub;
   StreamSubscription<PairingAgentNotice>? _agentNoticeSub;
   StreamSubscription<void>? _disconnectedSub;
   PairingSubscription? _activeSubscription;
@@ -508,6 +574,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
         reconnecting: true,
         clearActivatingKey: true,
         notice: PairingNotice.connectionLost,
+        activities: const [],
       ),
     );
     _scheduleReconnect();
@@ -1040,14 +1107,37 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     }
   }
 
-  Future<PairingGitChanges?> gitChanges() async {
+  PairingSubscription? _gitReader;
+  Future<PairingGitChanges?>? _gitRead;
+
+  Future<PairingGitChanges?> gitChanges() {
     final sub = _activeSubscription;
     final client = _client;
-    if (sub == null || client == null) return null;
+    if (sub == null || client == null || state.reconnecting) {
+      return Future.value();
+    }
+    final pending = _gitRead;
+    if (pending != null && identical(_gitReader, sub)) return pending;
+    _gitReader = sub;
+    return _gitRead = _readChanges(client, sub).whenComplete(() {
+      if (identical(_gitReader, sub)) {
+        _gitReader = null;
+        _gitRead = null;
+      }
+    });
+  }
+
+  Future<PairingGitChanges?> _readChanges(
+    PairingClient client,
+    PairingSubscription sub,
+  ) async {
     try {
-      return await client.gitChanges(sub.sub);
+      final result = await client.gitChanges(sub.sub);
+      return _current(client) && identical(_activeSubscription, sub)
+          ? result
+          : null;
     } on Object catch (e) {
-      _appendLog('git.changes failed: $e');
+      if (_current(client)) _appendLog('git.changes failed: $e');
       return null;
     }
   }
@@ -1114,6 +1204,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
         clearActiveCatalogId: true,
         clearError: true,
         reconnecting: false,
+        activities: const [],
       ),
     );
   }
@@ -1124,6 +1215,18 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     _chatFailureLogged = false;
     final client = _clientFactory();
     _client = client;
+    if (state.pendingChats.isNotEmpty) {
+      emit(state.copyWith(pendingChats: const {}));
+    }
+    if (state.activities.isNotEmpty) {
+      emit(state.copyWith(activities: const []));
+    }
+    _pendingChatsSub = client.pendingChats.listen((ids) {
+      if (_current(client)) emit(state.copyWith(pendingChats: ids));
+    });
+    _activitiesSub = client.activities.listen((entries) {
+      if (_current(client)) emit(state.copyWith(activities: entries));
+    });
     _logSub = client.log.listen(_appendLog);
     _stageSub = client.stages.listen(_onStageEvent);
     _sessionsChangedSub = client.sessionsChanged.listen(
@@ -1161,30 +1264,81 @@ class PairingClientCubit extends Cubit<PairingClientState> {
     );
   }
 
-  Future<void> _persistDesktop(PairedDesktop desktop) async {
-    final others = state.pairedDesktops
-        .where((d) => d.id != desktop.id)
-        .toList();
-    final updated = [...others, desktop];
+  // The route and favorites share a preferences record. Serialize read-modify-
+  // write so an overlapping reconnect cannot replace a newer pin selection.
+  final _desktopWrites = Lock();
+
+  PairedDesktop? _savedPairing(PairedDesktop? desktop) => desktop == null
+      ? null
+      : state.pairedDesktops
+            .where(
+              (d) =>
+                  d.id == desktop.id &&
+                  d.hostPublicKeyB64 == desktop.hostPublicKeyB64,
+            )
+            .firstOrNull;
+
+  Set<String> get pinnedWorkspaceIds =>
+      _savedPairing(_lastDesktop)?.pinnedWorkspaceIds ?? const {};
+
+  Future<bool> toggleWorkspacePin(String workspaceId) {
+    final desktop = _lastDesktop;
+    return _desktopWrites.synchronized(() async {
+      final saved = _savedPairing(desktop);
+      if (isClosed ||
+          saved == null ||
+          saved != _savedPairing(_lastDesktop) ||
+          !state.workspaces.any((w) => w.workspaceId == workspaceId)) {
+        return false;
+      }
+      final pins = {...saved.pinnedWorkspaceIds};
+      if (!pins.remove(workspaceId)) pins.add(workspaceId);
+      try {
+        await _saveDesktops([
+          for (final d in state.pairedDesktops)
+            if (d == saved)
+              d.copyWith(pinnedWorkspaceIds: Set.unmodifiable(pins))
+            else
+              d,
+        ]);
+        return true;
+      } on Object {
+        return false;
+      }
+    });
+  }
+
+  Future<void> _saveDesktops(List<PairedDesktop> updated) async {
     await _settings.savePairedDesktops(updated);
     if (!isClosed) emit(state.copyWith(pairedDesktops: updated));
   }
 
-  Future<void> removeDesktop(String id) async {
-    final updated = state.pairedDesktops.where((d) => d.id != id).toList();
-    await _settings.savePairedDesktops(updated);
-    emit(state.copyWith(pairedDesktops: updated));
-  }
+  Future<void> _persistDesktop(PairedDesktop desktop) =>
+      _desktopWrites.synchronized(
+        () => _saveDesktops([
+          ...state.pairedDesktops.where((d) => d.id != desktop.id),
+          desktop.copyWith(
+            pinnedWorkspaceIds: _savedPairing(desktop)?.pinnedWorkspaceIds,
+          ),
+        ]),
+      );
+
+  Future<void> removeDesktop(String id) => _desktopWrites.synchronized(
+    () => _saveDesktops(state.pairedDesktops.where((d) => d.id != id).toList()),
+  );
 
   /// Puts back a desktop the user just removed (undo toast on the hosts screen).
-  Future<void> restoreDesktop(PairedDesktop desktop) async {
-    if (state.pairedDesktops.any((d) => d.id == desktop.id)) return;
-    final updated = [...state.pairedDesktops, desktop];
-    await _settings.savePairedDesktops(updated);
-    emit(state.copyWith(pairedDesktops: updated));
-  }
+  Future<void> restoreDesktop(PairedDesktop desktop) =>
+      _desktopWrites.synchronized(() async {
+        if (state.pairedDesktops.any((d) => d.id == desktop.id)) return;
+        await _saveDesktops([...state.pairedDesktops, desktop]);
+      });
 
   void _disposeClientSync() {
+    _pendingChatsSub?.cancel();
+    _pendingChatsSub = null;
+    _activitiesSub?.cancel();
+    _activitiesSub = null;
     _logSub?.cancel();
     _logSub = null;
     _stageSub?.cancel();
@@ -1201,6 +1355,10 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   }
 
   Future<void> _disposeClient() async {
+    _pendingChatsSub?.cancel();
+    _pendingChatsSub = null;
+    _activitiesSub?.cancel();
+    _activitiesSub = null;
     _logSub?.cancel();
     _logSub = null;
     _stageSub?.cancel();

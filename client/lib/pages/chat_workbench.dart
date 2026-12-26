@@ -191,6 +191,7 @@ class _ChatWorkbenchState extends State<ChatWorkbench> {
       session.engine,
     );
     return ChatWorkbenchRunningTerminal(
+      workspaceId: widget.workspaceId,
       session: session,
       terminalTheme: terminalTheme,
       terminalController: _terminalController,

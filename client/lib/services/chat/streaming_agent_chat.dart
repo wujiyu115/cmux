@@ -64,6 +64,11 @@ abstract class StreamingAgentChat extends RpcChat {
   void send(String text);
   void stop();
   void select(String model);
+
+  /// Extra control state only some families publish (Claude's subagent
+  /// workflow). Null keeps the phone payload unchanged for everyone else.
+  @protected
+  ChatWorkflowState? get workflowState => null;
   @override
   bool act(String action, String value, {String? requestId}) {
     if (!connected || !ready) return false;
@@ -116,6 +121,7 @@ abstract class StreamingAgentChat extends RpcChat {
         commands: commands.toList(),
         dialog: _pending.values.firstOrNull?.dialog,
         error: error,
+        workflow: workflowState,
       ),
     );
   }

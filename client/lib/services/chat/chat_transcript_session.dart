@@ -9,6 +9,7 @@ import '../cli/sessions/opencode_store.dart';
 import '../storage/runtime_context.dart';
 import 'chat_transcript_parser.dart';
 import 'chat_transcript_row.dart';
+import 'chat_turn_monitor.dart';
 import 'pending_chat_prompt.dart';
 import 'rpc_chat.dart';
 
@@ -68,6 +69,19 @@ class ChatTranscriptSession {
   final bool expectOwnSession;
   final AgentCliFamily? expectedFamily;
   final RpcChat? rpc;
+  ChatTurnMonitor? _changes;
+  ChatTurnMonitor? get changes => _changes;
+
+  void trackChanges() {
+    if (_disposed) return;
+    _changes ??= ChatTurnMonitor(
+      transcript,
+      _target,
+      _directory,
+      _resolveContext,
+    );
+  }
+
   final AgentCliSessionRecord? resume;
 
   final Future<RuntimeContext> Function(RuntimeTarget target) _resolveContext;
@@ -132,6 +146,8 @@ class ChatTranscriptSession {
     _disposed = true;
     _timer?.cancel();
     _timer = null;
+    _changes?.dispose();
+    _changes = null;
     rpc?.dispose();
     _transcript.dispose();
   }

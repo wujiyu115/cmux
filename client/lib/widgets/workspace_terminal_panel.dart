@@ -24,6 +24,10 @@ import '../services/commands/command_bus.dart';
 import '../services/commands/content_find_command_registrar.dart';
 import '../services/chat/chat_history_scope.dart';
 import '../services/chat/workspace_chat_transcript.dart';
+import '../services/chat/chat_composer_services.dart';
+import '../services/chat/chat_selection.dart';
+import '../services/chat/pi_branch.dart';
+import '../services/chat/pi_rpc_chat.dart';
 import '../services/commands/terminal_split_command_registrar.dart';
 import '../services/cli/sessions/agent_cli_session_service.dart';
 import '../services/cli/sessions/agent_cli_sessions.dart';
@@ -49,9 +53,11 @@ import 'terminal/terminal_pane_keys.dart';
 import 'terminal/terminal_split_view.dart';
 import 'terminal_find_bar.dart';
 import '../pages/home_workspace/workspace/chat/chat_transcript_pane.dart';
+import '../pages/home_workspace/workspace/chat/chat_turn_changes_bar.dart';
 import 'workspace_terminal/workspace_terminal_body_kind.dart';
 import 'workspace_terminal/workspace_terminal_empty_pane.dart';
 import 'workspace_terminal/agent_board.dart';
+import 'workspace_terminal/pending_agents.dart';
 import 'workspace_terminal/agent_launcher.dart';
 import 'workspace_terminal/workspace_terminal_resume_menu.dart';
 import 'workspace_terminal/workspace_terminal_view.dart';
@@ -527,6 +533,12 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
           label: context.l10n.terminalOpenLink,
         ),
       if (linkUri != null) const TpActionMenuSpec.divider(),
+      if (hasSelection && ChatSelection.hasTargetsFor(widget.workspaceId))
+        TpActionMenuSpec.item(
+          value: 'addToChat',
+          icon: Icons.add_comment_outlined,
+          label: menuContext.l10n.chatSelectionAdd,
+        ),
       TpActionMenuSpec.item(
         value: 'copy',
         icon: Icons.content_copy,
@@ -610,6 +622,13 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
           target: entry.session.runtimeTarget,
           behavior: entry.session.pathDropBehavior,
         );
+      case 'addToChat':
+        await ChatSelection.addFromMenu(
+          context: menuContext,
+          workspaceId: widget.workspaceId,
+          text: entry.controller.readSelectionText() ?? '',
+          globalPosition: globalPosition,
+        );
       case 'copy':
         final text = entry.controller.readSelectionText();
         if (text != null && text.isNotEmpty) {
@@ -680,6 +699,10 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
         _group.toggleZoom();
         if (mounted) setState(() {});
       },
+      pendingAgents: PendingAgents(
+        group: _group,
+        registry: _registry.chatTranscripts,
+      ),
       onLaunchAgent: () async {
         final entry = _activeEntry;
         if (entry == null) return;
@@ -710,6 +733,38 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     );
   }
 
+  Future<bool> _openPiBranch({
+    required PiRpcChat rpc,
+    required WorkspaceTerminalEntry entry,
+    required String sourceSession,
+    required String? newId,
+    required bool Function() current,
+  }) async {
+    if (!current() ||
+        newId == null ||
+        newId == sourceSession ||
+        rpc.transcript.value.sessionId != sourceSession) {
+      return false;
+    }
+    final record = AgentCliSessionRecord(
+      family: AgentCliFamily.pi,
+      sessionId: newId,
+    );
+    if (!record.canResume) return false;
+    await _addEntry(
+      cwd: rpc.directory,
+      spec: entry.spec,
+      select: true,
+      resume: record,
+      launch: (
+        command: NativeChatCommand.pi.setting,
+        mode: PaneMode.chat,
+        profile: entry.profile,
+      ),
+    );
+    return true;
+  }
+
   /// A single reader and action handler are shared with the paired phone.
   Widget _buildChatPane(
     WorkspaceTerminalEntry entry, {
@@ -722,10 +777,107 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
       targetFor: _connector.runtimeTargetFor,
       reopenSsh: _connector.openSshSession,
     );
+    final changes = transcript.changes?.controller;
+    final target = _connector.runtimeTargetFor(entry.spec);
+    final templates = ChatComposerServices(widget.workspaceId);
+    final sessions = context.read<AgentCliSessionService>();
+    final rpc = transcript.rpc;
+    bool current() =>
+        mounted &&
+        _group.entryById(entry.id) == entry &&
+        _registry.chatTranscripts[entry.id] == transcript &&
+        entry.view == PaneMode.chat;
+    final piLocal = rpc is PiRpcChat && target.kind == RuntimeKind.local
+        ? rpc
+        : null;
+    bool canBranch() {
+      final value = piLocal!.transcript.value;
+      return current() &&
+          value.sessionId != null &&
+          value.controls?.ready == true &&
+          value.controls?.dialog == null &&
+          !value.busy;
+    }
+
+    Future<bool> openBranch(String? id) {
+      final value = piLocal!.transcript.value;
+      return _openPiBranch(
+        rpc: piLocal,
+        entry: entry,
+        sourceSession: value.sessionId!,
+        newId: id,
+        current: () => canBranch() && current(),
+      );
+    }
+
     return ColoredBox(
       color: background,
       child: ChatTranscriptPane(
         transcript: transcript.transcript,
+        idle: rpc is PiRpcChat ? rpc.idle : null,
+        workspaceId: widget.workspaceId,
+        label: entry.titleLabel,
+        searchFiles: (query) => ChatComposerServices.search(
+          sessions,
+          target,
+          rpc?.directory ?? paneSessionDirectory(entry, target),
+          query,
+          active: current,
+        ),
+        listTemplates: templates.templates,
+        saveTemplate: (item) => templates.save(item, active: current),
+        fork: piLocal != null
+            ? () async {
+                if (!canBranch()) return false;
+                final sid = piLocal.transcript.value.sessionId!;
+                final id = await clonePiBranch(
+                  target: target,
+                  directory: piLocal.directory,
+                  sessionId: sid,
+                  environment: entry.profile?.environment,
+                );
+                if (piLocal.transcript.value.sessionId != sid) return false;
+                return openBranch(id);
+              }
+            : null,
+        listForkMessages: piLocal != null
+            ? () async {
+                if (!canBranch()) return null;
+                final sid = piLocal.transcript.value.sessionId!;
+                final messages = await listPiForkMessages(
+                  target: target,
+                  directory: piLocal.directory,
+                  sessionId: sid,
+                  environment: entry.profile?.environment,
+                );
+                if (piLocal.transcript.value.sessionId != sid) return null;
+                return messages;
+              }
+            : null,
+        forkFrom: piLocal != null
+            ? (String entryId) async {
+                if (!canBranch()) return false;
+                final sid = piLocal.transcript.value.sessionId!;
+                final id = await forkPiBranch(
+                  target: target,
+                  directory: piLocal.directory,
+                  sessionId: sid,
+                  entryId: entryId,
+                  environment: entry.profile?.environment,
+                );
+                if (piLocal.transcript.value.sessionId != sid) return false;
+                return openBranch(id);
+              }
+            : null,
+        changes: changes == null
+            ? null
+            : ChatTurnChangesBar(
+                state: changes.state,
+                onRefresh: changes.refresh,
+                maxRows: 200,
+                foreground: foreground,
+                background: background,
+              ),
         key: ValueKey(entry.id),
         canSend: transcript.rpc != null || entry.session.transportReadyForIo,
         agentStarting:
@@ -795,7 +947,9 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
         select: true,
         resume: selected,
         launch: (
-          command: nativeCodex
+          command: selected.family == AgentCliFamily.pi
+              ? NativeChatCommand.pi.setting
+              : nativeCodex
               ? NativeChatCommand.codex.setting
               : service.resumeCommandFor(selected),
           mode: PaneMode.chat,

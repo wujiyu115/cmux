@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:teampilot/services/pairing/session_catalog.dart';
@@ -34,6 +35,23 @@ void main() {
   });
 
   group('SessionCatalog', () {
+    test(
+      'pending notices include only live catalog ids and no request bodies',
+      () {
+        final pending = ValueNotifier<Set<String>>({'a', 'gone'});
+        final catalog = SessionCatalog(pendingPanes: pending)
+          ..addSource(
+            () => [_pane('a', _FakeSession()), _pane('b', _FakeSession())],
+          );
+        addTearDown(catalog.dispose);
+        addTearDown(pending.dispose);
+        expect(catalog.pendingCatalogIds(), ['ws:a']);
+        pending.value = {'b'};
+        expect(catalog.pendingCatalogIds(), ['ws:b']);
+        pending.value = {};
+        expect(catalog.pendingCatalogIds(), isEmpty);
+      },
+    );
     test('list flattens all registered sources', () {
       final catalog = SessionCatalog()
         ..addSource(() => [_pane('p1', _FakeSession())])

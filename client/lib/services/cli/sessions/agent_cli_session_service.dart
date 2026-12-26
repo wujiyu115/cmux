@@ -24,12 +24,29 @@ class AgentCliSessionService {
   final Duration _timeout;
   final String profileScope;
 
+  /// Preserve the default index namespace unless the local Pi store changed.
+  /// A mixed default scan must also stay separate from a Pi-only profile.
+  String historyScope(RuntimeTarget target) {
+    if (profileScope.isNotEmpty || target.kind != RuntimeKind.local) {
+      return profileScope;
+    }
+    final root = _adapters
+        .whereType<PiAgentCliSessionAdapter>()
+        .firstOrNull
+        ?.configRoot;
+    return root == null || root.isEmpty
+        ? ''
+        : 'default:PI_CODING_AGENT_DIR=$root';
+  }
+
   /// Budget for spawn-per-op backends (WSL): every filesystem call pays a
   /// `wsl.exe` process spend that alone can run seconds on a loaded machine,
   /// so the local [timeout] would cut off every scan.
   final Duration _batchedTimeout;
 
-  static List<AgentCliSessionAdapter> defaultAgentCliSessionAdapters() => [
+  static List<AgentCliSessionAdapter> defaultAgentCliSessionAdapters({
+    Map<String, String> environment = const {},
+  }) => [
     const ClaudeStyleAgentCliSessionAdapter(
       family: AgentCliFamily.claude,
       homeDotDir: '.claude',
@@ -39,7 +56,9 @@ class AgentCliSessionService {
       homeDotDir: '.qoder',
     ),
     const OhMyPiAgentCliSessionAdapter(),
-    const PiAgentCliSessionAdapter(),
+    PiAgentCliSessionAdapter(
+      configRoot: environment['PI_CODING_AGENT_DIR']?.trim(),
+    ),
     const CodexAgentCliSessionAdapter(),
     const OpencodeAgentCliSessionAdapter(),
   ];

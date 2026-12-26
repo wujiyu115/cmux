@@ -3,12 +3,14 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
 import '../../services/chat/agent_task_board.dart';
+import '../../services/chat/agent_schedule_git.dart';
 import '../../services/chat/agent_usage.dart';
 import '../../services/chat/chat_transcript_registry.dart';
 import '../../services/chat/chat_transcript_row.dart';
 import '../../services/chat/rpc_chat.dart';
 import '../../services/terminal/workspace_terminal_registry.dart';
 import 'agent_content.dart';
+import 'agent_graph_board.dart';
 
 class AgentBoard extends StatefulWidget {
   const AgentBoard({super.key, required this.group, required this.registry});
@@ -96,6 +98,8 @@ class _AgentBoardState extends State<AgentBoard> {
               },
             ),
             for (final entry in chats.entries) _agent(entry.key, entry.value),
+            if (widget.group.workspaceId.isNotEmpty)
+              AgentGraphBoard(group: widget.group, registry: widget.registry),
             ListenableBuilder(
               listenable: tasks,
               builder: (context, _) => Column(
@@ -131,6 +135,45 @@ class _AgentBoardState extends State<AgentBoard> {
                               ),
                             ],
                           ),
+                          CheckboxListTile(
+                            dense: true,
+                            value:
+                                job.precheck == AgentPrecheck.skipWhenUnchanged,
+                            title: Text(l.agentPrecheckSkip),
+                            onChanged: (v) => tasks.setPrecheck(
+                              id,
+                              v == true
+                                  ? AgentPrecheck.skipWhenUnchanged
+                                  : AgentPrecheck.none,
+                            ),
+                          ),
+                          CheckboxListTile(
+                            dense: true,
+                            value: job.precheck == AgentPrecheck.pauseOnFailure,
+                            title: Text(l.agentPrecheckPause),
+                            onChanged: (v) => tasks.setPrecheck(
+                              id,
+                              v == true
+                                  ? AgentPrecheck.pauseOnFailure
+                                  : AgentPrecheck.none,
+                            ),
+                          ),
+                          if (AgentScheduleGit.instance.supports(
+                            job.chat.target,
+                          ))
+                            CheckboxListTile(
+                              dense: true,
+                              value:
+                                  job.precheck == AgentPrecheck.gitHeadChanged,
+                              title: Text(l.agentScheduleGitGuard),
+                              subtitle: Text(l.agentScheduleGitGuardHint),
+                              onChanged: (v) => tasks.setPrecheck(
+                                id,
+                                v == true
+                                    ? AgentPrecheck.gitHeadChanged
+                                    : AgentPrecheck.none,
+                              ),
+                            ),
                           for (final run in job.history)
                             Text(
                               '${run.at.toLocal().toString().split('.').first} · ${switch (run.status) {

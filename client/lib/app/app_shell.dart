@@ -105,7 +105,11 @@ import '../services/notification/seat_input_origin.dart';
 import '../services/notification/terminal_idle_notification_service.dart';
 import '../services/terminal/command_log_sink.dart';
 import '../services/chat/agent_schedule_restore.dart';
+import '../services/chat/agent_graph_store.dart';
+import '../services/chat/agent_graph_template_store.dart';
+import '../services/chat/local_agent_workspaces.dart';
 import '../services/chat/workspace_chat_transcript.dart';
+import '../services/chat/pi_rpc_chat.dart';
 import '../services/cli/sessions/agent_cli_session_service.dart';
 import '../services/session/session_lifecycle_service.dart';
 import '../services/ssh/ssh_client_factory.dart';
@@ -433,6 +437,9 @@ Future<AppShell> buildAppShell({
 
   final agentCliSessions = AgentCliSessionService(
     resolveContext: runtimeContextRegistry.forTarget,
+    adapters: AgentCliSessionService.defaultAgentCliSessionAdapters(
+      environment: Platform.environment,
+    ),
   );
 
   sessionLifecycleService = SessionLifecycleService(
@@ -829,12 +836,18 @@ Future<AppShell> buildAppShell({
       homeWorkspaceUiCache: homeWorkspaceUiCache,
       workspaces: chatCubit.state.workspaces,
     );
+    final agentHome = defaultTargetResolver().id;
+    workspaceTerminalRegistry.chatTranscripts.tasks.bindGraphStore(
+      AgentGraphStore(preferences, agentHome),
+    );
+    workspaceTerminalRegistry.chatTranscripts.tasks.templateStore =
+        AgentGraphTemplateStore(preferences, agentHome);
     await restoreAgentSchedules(
       registry: workspaceTerminalRegistry,
       connector: workspaceShellConnector,
       sessions: agentCliSessions,
       preferences: preferences,
-      home: defaultTargetResolver().id,
+      home: agentHome,
       workspaces: () => chatCubit.state.workspaces,
     );
     bootstrapCubit?.markAppReady(showOnboardingWizard: showOnboarding);
@@ -875,6 +888,14 @@ Future<AppShell> buildAppShell({
         sessionPreferencesCubit.state.preferences.chatAgentCommand,
   );
   workbenchShellLauncher = resolvedShellLauncher;
+  workspaceTerminalRegistry.chatTranscripts.tasks.workspaceOps =
+      LocalAgentWorkspaces(
+        registry: workspaceTerminalRegistry,
+        launcher: resolvedShellLauncher,
+        connector: workspaceShellConnector,
+        sessions: agentCliSessions,
+        nativeRoot: nativeAppDataPath,
+      );
   registerSessionCommands(
     commandBus,
     chatCubit,
@@ -915,8 +936,10 @@ Future<AppShell> buildAppShell({
     final hostStaticKey = pairingHostIdentity.key;
     final pairingSettings = SharedPrefsPairingSettingsRepository(preferences);
     final deviceRegistry = DeviceRegistry(pairingKeyStore);
-    final sessionCatalog = SessionCatalog()
-      ..addSource(() => _workspaceCatalogEntries(workspaceTerminalRegistry));
+    final sessionCatalog = SessionCatalog(
+      pendingPanes: workspaceTerminalRegistry.chatTranscripts.pendingPanes,
+      activity: workspaceTerminalRegistry.chatTranscripts.activity.entries,
+    )..addSource(() => _workspaceCatalogEntries(workspaceTerminalRegistry));
     // Push `session.changed` to mirrored phones whenever terminal panes open or
     // close. The registry lives for the app's lifetime, so this listener is
     // intentionally never detached.
@@ -1263,17 +1286,18 @@ Future<AppShell> buildAppShell({
           targetFor: workspaceShellConnector.runtimeTargetFor,
           reopenSsh: workspaceShellConnector.openSshSession,
         );
+        if (reader.rpc case final PiRpcChat pi) pi.idle?.mirrorOpened();
         return reader.transcript.value;
       },
       chatAction: (paneId, action, value, requestId) {
         final entry = workspaceTerminalRegistry.locatePane(paneId)?.$2;
-        return entry != null &&
-            workspaceTerminalRegistry.chatTranscripts.perform(
-              entry,
-              action,
-              value,
-              requestId: requestId,
-            );
+        if (entry == null) return false;
+        return workspaceTerminalRegistry.chatTranscripts.perform(
+          entry,
+          action,
+          value,
+          requestId: requestId,
+        );
       },
       paneMode: (paneId) =>
           workspaceTerminalRegistry.locatePane(paneId)?.$2.view ??

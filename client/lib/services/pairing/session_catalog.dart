@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
+import '../chat/agent_activity.dart';
 import '../terminal/terminal_session.dart';
 
 /// Descriptor of one mirrorable terminal, safe to send over the wire. Carries a
@@ -44,7 +47,40 @@ typedef SessionCatalogSource = List<SessionCatalogEntry> Function();
 /// [PairedSessionRef.catalogId] back to a live [TerminalSession]. Emits on
 /// [changes] when a registry signals churn.
 class SessionCatalog {
-  SessionCatalog();
+  SessionCatalog({this.pendingPanes, this.activity});
+
+  final ValueListenable<Set<String>>? pendingPanes;
+
+  /// Host inbox of running/finished panes, published as body-free events.
+  final ValueListenable<List<AgentActivityEntry>>? activity;
+
+  List<String> pendingCatalogIds() {
+    final pending = pendingPanes?.value;
+    if (pending == null || pending.isEmpty) return const [];
+    return [
+      for (final entry in list())
+        if (pending.contains(entry.ref.paneId)) entry.ref.catalogId,
+    ];
+  }
+
+  /// Bounded `activity.state` payload: only panes the phone can navigate to,
+  /// carrying id, kind and time — never titles or message text.
+  List<Map<String, Object?>> activityWire({int limit = 24}) {
+    final entries = activity?.value;
+    if (entries == null || entries.isEmpty) return const [];
+    final byPane = <String, String>{
+      for (final entry in list())
+        if (entry.ref.paneId.isNotEmpty) entry.ref.paneId: entry.ref.catalogId,
+    };
+    final wire = <Map<String, Object?>>[];
+    for (final entry in entries) {
+      final catalogId = byPane[entry.id];
+      if (catalogId == null) continue;
+      wire.add(entry.withId(catalogId).toWire());
+      if (wire.length >= limit) break;
+    }
+    return wire;
+  }
 
   final _sources = <SessionCatalogSource>[];
   final _changes = StreamController<void>.broadcast();

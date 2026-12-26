@@ -3331,6 +3331,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileResumePane => '继续上次的窗格';
 
   @override
+  String get mobileTerminalEnter => '回车';
+
+  @override
+  String get mobilePinned => '已置顶';
+
+  @override
+  String get mobilePinWorkspace => '在本机置顶';
+
+  @override
+  String get mobileUnpinWorkspace => '取消本机置顶';
+
+  @override
+  String get mobilePinFailed => '无法保存置顶工作区。';
+
+  @override
   String get mobileOfflineReadOnly => '连接中断，当前只读';
 
   @override
@@ -4167,4 +4182,785 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatModeToTerminal => '查看终端';
+
+  @override
+  String get chatWorkflowProgress => '执行进度';
+
+  @override
+  String get chatWorkflowTool => '工具';
+
+  @override
+  String chatWorkflowStoppedCount(int count) {
+    return '$count 个已停止';
+  }
+
+  @override
+  String get chatWorkflowSubagents => '子代理';
+
+  @override
+  String get chatWorkflowSubagent => '子代理';
+
+  @override
+  String chatWorkflowRunningCount(int count) {
+    return '$count 个运行中';
+  }
+
+  @override
+  String chatWorkflowCompletedCount(int count) {
+    return '$count 个已完成';
+  }
+
+  @override
+  String chatWorkflowFailedCount(int count) {
+    return '$count 个失败';
+  }
+
+  @override
+  String get chatWorkflowStarting => '启动中';
+
+  @override
+  String get chatWorkflowRunning => '执行中';
+
+  @override
+  String get chatWorkflowCompleted => '已完成';
+
+  @override
+  String get chatWorkflowFailed => '失败';
+
+  @override
+  String get chatWorkflowStopped => '已停止';
+
+  @override
+  String chatWorkflowLastTool(String tool) {
+    return '最近：$tool';
+  }
+
+  @override
+  String chatWorkflowToolUses(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatWorkflowTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String chatWorkflowSeconds(int count) {
+    return '$count 秒';
+  }
+
+  @override
+  String get chatWorkflowNoDetail => '暂无详情';
+
+  @override
+  String get chatImageThumbnailOpen => '查看图片';
+
+  @override
+  String get chatImageGalleryMore => '更多图片';
+
+  @override
+  String get chatImageViewerClose => '关闭';
+
+  @override
+  String get chatImageViewerLoading => '正在加载图片…';
+
+  @override
+  String get chatImageViewerFailed => '无法显示这张图片。';
+
+  @override
+  String get chatImageViewerRetry => '重试';
+
+  @override
+  String get chatImageViewerZoomHint => '滚轮或捏合缩放，拖动平移';
+
+  @override
+  String get chatTurnChangesChecking => '正在检查变更…';
+
+  @override
+  String get chatTurnChangesEmpty => '没有文件变更';
+
+  @override
+  String get chatTurnChangesFailed => '无法检查变更';
+
+  @override
+  String get chatTurnChangesHide => '收起';
+
+  @override
+  String chatTurnChangesMore(int count) {
+    return '还有 $count 个';
+  }
+
+  @override
+  String get chatTurnChangesOpen => '源代码管理';
+
+  @override
+  String get chatTurnChangesPartial => '部分暂存';
+
+  @override
+  String get chatTurnChangesRefresh => '刷新';
+
+  @override
+  String get chatTurnChangesRetry => '重试';
+
+  @override
+  String get chatTurnChangesShow => '展开';
+
+  @override
+  String get chatTurnChangesSlow => '仍在检查…';
+
+  @override
+  String get chatTurnChangesStaged => '已暂存';
+
+  @override
+  String chatTurnChangesStagedCount(int count) {
+    return '已暂存 $count';
+  }
+
+  @override
+  String get chatTurnChangesSubmodule => '子模块';
+
+  @override
+  String chatTurnChangesSubmoduleCount(int count) {
+    return '$count 个子模块';
+  }
+
+  @override
+  String chatTurnChangesTurnCount(int count) {
+    return '本轮改动 $count 个文件';
+  }
+
+  @override
+  String get chatTurnChangesUnstaged => '未暂存';
+
+  @override
+  String chatTurnChangesUnstagedCount(int count) {
+    return '未暂存 $count';
+  }
+
+  @override
+  String get chatTurnChangesUntracked => '未跟踪';
+
+  @override
+  String chatTurnChangesUntrackedCount(int count) {
+    return '未跟踪 $count';
+  }
+
+  @override
+  String chatTurnChangesWorktreeCount(int count) {
+    return '工作树改动 $count 个文件';
+  }
+
+  @override
+  String get chatTurnChangesWorktreeHint => '这里只比较了工作树，其他任务也可能改了这些文件。';
+
+  @override
+  String get chatPendingTitle => '待处理请求';
+
+  @override
+  String get chatWorktreeChanges => '查看工作树变更';
+
+  @override
+  String get chatPiSteer => '立即引导';
+
+  @override
+  String get chatPiSteerHint => '把草稿插入当前回合立即处理';
+
+  @override
+  String get chatPiFollowUp => '下一轮跟进';
+
+  @override
+  String get chatPiFollowUpHint => '把草稿排队，当前回合结束后发送';
+
+  @override
+  String get chatPiPendingSteers => '条待引导';
+
+  @override
+  String get chatPiPendingFollowUps => '条待跟进';
+
+  @override
+  String get chatPiPhaseStarting => 'Pi 已接收消息，等待开始运行…';
+
+  @override
+  String get chatPiPhaseUnconfirmed => 'Pi 已接收消息，但未检测到运行。请先核对会话，再决定是否重发。';
+
+  @override
+  String chatPiNumberedOption(String key, String option) {
+    return '$key · $option';
+  }
+
+  @override
+  String get chatPiPhaseRetry => '重试中';
+
+  @override
+  String get chatPiPhaseCompacting => '正在压缩上下文';
+
+  @override
+  String get agentActivityInbox => '活动';
+
+  @override
+  String get agentActivityRunning => '运行中';
+
+  @override
+  String get agentActivityCompleted => '已完成';
+
+  @override
+  String get agentActivityFailed => '失败';
+
+  @override
+  String get agentActivityCancelled => '已取消';
+
+  @override
+  String get agentActivityUnconfirmed => '未确认';
+
+  @override
+  String agentActivityMore(int count) {
+    return '还有 $count 项';
+  }
+
+  @override
+  String get chatImageAnnotate => '标注';
+
+  @override
+  String get chatAnnotationTitle => '标注截图';
+
+  @override
+  String get chatAnnotationClose => '关闭';
+
+  @override
+  String get chatAnnotationUndo => '撤销';
+
+  @override
+  String get chatAnnotationConfirm => '添加到消息';
+
+  @override
+  String get chatAnnotationDrawHint => '在图片上拖动即可画框';
+
+  @override
+  String chatAnnotationNoteLabel(int number) {
+    return '框 $number';
+  }
+
+  @override
+  String get chatAnnotationNoteHint => '这个框的备注';
+
+  @override
+  String get chatAnnotationDelete => '删除框';
+
+  @override
+  String get chatAnnotationFailed => '无法生成标注图片。';
+
+  @override
+  String get chatAnnotationFull => '无法把图片添加到草稿。';
+
+  @override
+  String get chatAnnotationLimit => '这张图片上的标注框太多了。';
+
+  @override
+  String get chatComposerAssistTemplatesToggle => '提示词模板';
+
+  @override
+  String get chatComposerAssistTemplateNew => '新建模板';
+
+  @override
+  String get chatComposerAssistClose => '关闭';
+
+  @override
+  String get chatComposerAssistTemplatesEmpty => '还没有提示词模板';
+
+  @override
+  String get chatComposerAssistTemplateInsert => '填入草稿';
+
+  @override
+  String get chatComposerAssistTemplateDelete => '删除模板';
+
+  @override
+  String get chatComposerAssistTemplateScopeWorkspace => '工作区';
+
+  @override
+  String get chatComposerAssistTemplateScopeGlobal => '全局';
+
+  @override
+  String get chatComposerAssistTemplateIncomplete => '标题和内容不能为空';
+
+  @override
+  String get chatComposerAssistTemplateTitle => '模板标题';
+
+  @override
+  String get chatComposerAssistTemplateBody => '模板内容';
+
+  @override
+  String get chatComposerAssistTemplateCancel => '取消';
+
+  @override
+  String get chatComposerAssistTemplateSave => '保存';
+
+  @override
+  String get chatPiFork => '从当前会话创建分支';
+
+  @override
+  String get chatPiQueueDraft => '加入可编辑待发队列';
+
+  @override
+  String get chatPiStopCurrent => '只停当前回合，保留 Pi 队列';
+
+  @override
+  String get chatPiStopRecover => '停止并将 Pi 队列取回为暂停的待发草稿';
+
+  @override
+  String get agentGraphTitle => '任务依赖';
+
+  @override
+  String get agentGraphTaskTitle => '任务标题';
+
+  @override
+  String get agentGraphTaskPrompt => '任务提示词';
+
+  @override
+  String get agentGraphDependsOn => '依赖任务';
+
+  @override
+  String get agentGraphWorker => '执行窗格';
+
+  @override
+  String get agentGraphAdd => '添加任务';
+
+  @override
+  String get agentGraphConcurrency => '最大并发任务';
+
+  @override
+  String get agentGraphStart => '运行任务图';
+
+  @override
+  String get agentGraphPause => '暂停调度';
+
+  @override
+  String get agentGraphRelease => '释放监听';
+
+  @override
+  String get agentGraphBlocked => '等待依赖';
+
+  @override
+  String get agentGraphReady => '就绪';
+
+  @override
+  String get agentGraphRunning => '运行中';
+
+  @override
+  String get agentGraphCompleted => '已完成';
+
+  @override
+  String get agentGraphFailed => '失败';
+
+  @override
+  String get agentGraphCancelled => '已取消';
+
+  @override
+  String get agentGraphUnconfirmed => '未确认';
+
+  @override
+  String get agentGraphRetry => '重试';
+
+  @override
+  String get agentGraphCancel => '取消';
+
+  @override
+  String get agentGraphRemove => '移除';
+
+  @override
+  String get agentGraphEmpty => '还没有任务';
+
+  @override
+  String get agentGraphInvalid => '请检查标题、提示词和依赖';
+
+  @override
+  String agentGraphAttempt(int number) {
+    return '第 $number 次';
+  }
+
+  @override
+  String get agentPrecheckSkip => '没有新输入时跳过';
+
+  @override
+  String get agentPrecheckPause => '失败后暂停';
+
+  @override
+  String get mobileGraphTab => '任务图';
+
+  @override
+  String get mobileGraphUnsupported => '当前桌面版本不支持任务图，请在桌面端更新 TeamPilot。';
+
+  @override
+  String mobileGraphSummary(int running, int total) {
+    return '运行中 $running · 共 $total 个任务';
+  }
+
+  @override
+  String get mobileGraphPaused => '调度已暂停';
+
+  @override
+  String get mobileGraphActive => '调度中';
+
+  @override
+  String get mobileGraphCreate => '新建任务';
+
+  @override
+  String get mobileGraphTasks => '任务';
+
+  @override
+  String get agentFailedNotificationTitle => 'Agent 执行失败';
+
+  @override
+  String get agentFailedNotificationBody => '该回合执行失败，打开会话查看详情。';
+
+  @override
+  String get chatOutboxTitle => '待发消息';
+
+  @override
+  String get chatOutboxPaused => '已暂停';
+
+  @override
+  String get chatOutboxPause => '暂停';
+
+  @override
+  String get chatOutboxResume => '继续';
+
+  @override
+  String get chatOutboxSendAll => '合并发送';
+
+  @override
+  String chatOutboxItemLabel(int index) {
+    return '待发消息 $index';
+  }
+
+  @override
+  String get chatOutboxSteerHint => '立即发送这条待发消息';
+
+  @override
+  String get chatOutboxEditHint => '编辑待发消息';
+
+  @override
+  String get chatOutboxMoveUpHint => '上移';
+
+  @override
+  String get chatOutboxMoveDownHint => '下移';
+
+  @override
+  String get chatOutboxRemoveHint => '移出队列';
+
+  @override
+  String get chatOutboxSave => '保存';
+
+  @override
+  String get chatOutboxCancel => '取消';
+
+  @override
+  String get chatReviewTitle => 'Diff 批注';
+
+  @override
+  String get chatReviewSideLeft => '左侧';
+
+  @override
+  String get chatReviewSideRight => '右侧';
+
+  @override
+  String get chatReviewSelectHint => '点击一行，再点另一行选择范围';
+
+  @override
+  String get chatReviewCommentHint => '希望 Agent 如何修改？';
+
+  @override
+  String get chatReviewAddNote => '添加批注';
+
+  @override
+  String get chatReviewDraftLabel => '发送给 Agent 的可编辑草稿';
+
+  @override
+  String get chatReviewSendToChat => '发送到聊天';
+
+  @override
+  String get chatReviewNoTarget => '没有可用的聊天窗格';
+
+  @override
+  String get chatReviewSent => '草稿已填入聊天输入框';
+
+  @override
+  String get chatReviewSendFailed => '草稿发送失败';
+
+  @override
+  String get chatReviewStaleChanged => '批注行内容已变化，已拒绝该批注';
+
+  @override
+  String get chatReviewStaleRemoved => '批注行已从 diff 中消失，已拒绝该批注';
+
+  @override
+  String get chatSelectionAdd => '添加选区到聊天草稿';
+
+  @override
+  String get chatSelectionEmpty => '选区为空';
+
+  @override
+  String get chatSelectionNoTarget => '当前工作区没有可用的聊天草稿';
+
+  @override
+  String get chatSelectionInserted => '已添加到聊天草稿';
+
+  @override
+  String get chatPiSleepOn => '允许此 Pi 会话在后台空闲 30 分钟后休眠';
+
+  @override
+  String get chatPiSleepOff => '关闭此 Pi 会话的自动休眠';
+
+  @override
+  String get agentGraphIncludeSummaries => '传递前置任务摘要';
+
+  @override
+  String get agentGraphRequireApproval => '派发前需确认';
+
+  @override
+  String get agentGraphSummariesTag => '传摘要';
+
+  @override
+  String get agentGraphApprovalTag => '需审批';
+
+  @override
+  String get agentGraphAwaitingApproval => '等待审批';
+
+  @override
+  String get agentGraphApprove => '批准';
+
+  @override
+  String get agentGraphPersist => '在本机持久化任务图';
+
+  @override
+  String get agentGraphPersistNotice => '提示词和必要的结果摘要会以明文保存在本机。';
+
+  @override
+  String get agentGraphPersistUnavailable => '无法使用本机持久化。';
+
+  @override
+  String get agentGraphSaveFailed => '任务图保存到本机失败。';
+
+  @override
+  String get agentGraphRestored => '任务图已恢复并暂停。请重新指定窗格。上次中断的任务结果未确认，需手动重试。';
+
+  @override
+  String get agentScheduleGitGuard => '仅当 Git HEAD 变化时派发';
+
+  @override
+  String get agentScheduleGitGuardHint =>
+      '仅支持本地 Git 仓库。首次检查记录当前提交并跳过。之后只有 HEAD 改变才派发，成功后更新记录。Git 出错时跳过。';
+
+  @override
+  String get mobileGraphIncludeSummaries => '把前置任务的回复摘录附到本任务';
+
+  @override
+  String get mobileGraphRequireApproval => '派发前需人工审批';
+
+  @override
+  String get mobileGraphSharesSummary => '附前置回复';
+
+  @override
+  String get mobileGraphNeedsApproval => '需审批';
+
+  @override
+  String get mobileGraphAwaitingApproval => '等待审批';
+
+  @override
+  String get mobileGraphApprove => '批准';
+
+  @override
+  String get mobileGraphNeedsWorker => '请指定窗格';
+
+  @override
+  String get mobileGraphRestored => '已从本机恢复，调度已暂停——请为每个任务重新指定窗格，并手动重试状态未确认的任务。';
+
+  @override
+  String get mobileGraphPersistentOn => '任务图已保存到电脑。提示词和必要的回复摘录以明文存储。';
+
+  @override
+  String get mobileGraphPersistentOff => '未在本机保存。';
+
+  @override
+  String get mobileGraphPersistenceUnavailable => '此桌面版本不支持保存任务图。';
+
+  @override
+  String get mobileGraphSaveFailed => '任务图保存失败。';
+
+  @override
+  String get agentWorkspaceTitle => '独立工作树';
+
+  @override
+  String get agentWorkspaceCreate => '创建独立工作树和新 Pi 窗格';
+
+  @override
+  String get agentWorkspaceCreateHint =>
+      '仅从已提交的 HEAD 创建工作树，保留原窗格，新工作树会保留且不自动清理。';
+
+  @override
+  String get agentWorkspaceBusy => '处理中…';
+
+  @override
+  String get agentWorkspaceRetry => '重试';
+
+  @override
+  String get agentWorkspaceRefresh => '刷新预检';
+
+  @override
+  String get agentWorkspaceFailed => '工作树操作失败。';
+
+  @override
+  String get agentWorkspaceBranch => '分支';
+
+  @override
+  String get agentWorkspacePath => '路径';
+
+  @override
+  String get agentWorkspaceTargetBranch => '目标分支';
+
+  @override
+  String get agentWorkspaceTarget => '目标';
+
+  @override
+  String get agentWorkspaceSource => '源';
+
+  @override
+  String get agentWorkspaceCommitted => '已提交文件';
+
+  @override
+  String get agentWorkspacePending => '未提交文件';
+
+  @override
+  String get agentWorkspaceConflicts => '冲突';
+
+  @override
+  String get agentWorkspaceTruncated => '文件列表已截断。';
+
+  @override
+  String get agentWorkspaceDirtyReminder => '仍有未提交的更改，快进前请先提交或丢弃。';
+
+  @override
+  String get agentWorkspaceMerge => '快进目标分支';
+
+  @override
+  String get agentWorkspaceMergeConfirmTitle => '确认快进';
+
+  @override
+  String get agentWorkspaceMergeConfirm => '确认快进';
+
+  @override
+  String get agentWorkspaceCancel => '取消';
+
+  @override
+  String get agentWorkspaceMergeBlocked =>
+      '仅当任务图暂停、任务已完成、目标树和任务树都干净且可快进时才可发起快进，其余情况只允许预检。';
+
+  @override
+  String get mobileWorkspacePreview => '电脑上缓存的工作树快照（只读）';
+
+  @override
+  String get mobileWorkspaceBusy => '正在电脑上刷新快照…';
+
+  @override
+  String get mobileWorkspaceError => '无法读取电脑上的工作树';
+
+  @override
+  String mobileWorkspaceBranch(String branch, String target) {
+    return '分支 $branch → $target';
+  }
+
+  @override
+  String mobileWorkspaceBranchOnly(String branch) {
+    return '分支 $branch';
+  }
+
+  @override
+  String get mobileWorkspaceMergeUnchanged => '没有需要合并的改动';
+
+  @override
+  String get mobileWorkspaceMergeFastForward => '可以直接快进';
+
+  @override
+  String get mobileWorkspaceMergeClean => '可以无冲突合并';
+
+  @override
+  String get mobileWorkspaceMergeConflict => '存在合并冲突';
+
+  @override
+  String get mobileWorkspaceMergeUnavailable => '无法判断合并状态';
+
+  @override
+  String mobileWorkspaceCommitted(int count) {
+    return '已提交：$count';
+  }
+
+  @override
+  String mobileWorkspacePending(int count) {
+    return '待提交：$count';
+  }
+
+  @override
+  String mobileWorkspaceConflicts(int count) {
+    return '冲突：$count';
+  }
+
+  @override
+  String get mobileWorkspaceSourceDirty => '源工作区有未提交的改动';
+
+  @override
+  String get mobileWorkspaceTruncated => '文件列表已在电脑上截断';
+
+  @override
+  String get chatPiForkHistory => '从历史消息创建分支';
+
+  @override
+  String get chatPiForkHistoryTitle => '选择要从哪条消息创建分支';
+
+  @override
+  String get chatPiForkHistoryHint => '新分支会保留到所选消息为止的对话。';
+
+  @override
+  String get chatPiForkHistoryEmpty => '还没有可用于创建分支的用户消息。';
+
+  @override
+  String get chatPiForkHistoryFailed => '无法加载消息历史。';
+
+  @override
+  String get chatPiForkHistoryPick => '从这里创建分支';
+
+  @override
+  String get chatPiForkHistoryCancel => '取消';
+
+  @override
+  String get agentGraphTemplates => '任务模板';
+
+  @override
+  String get agentGraphTemplateName => '模板名称';
+
+  @override
+  String get agentGraphTemplateSave => '保存为模板';
+
+  @override
+  String get agentGraphTemplatePlaintext => '模板名称、任务标题和提示词会以明文保存在本机。';
+
+  @override
+  String get agentGraphTemplateInvalid => '请先填写模板名称并至少添加一个任务。';
+
+  @override
+  String get agentGraphTemplateSaveFailed => '模板保存到本机失败。';
+
+  @override
+  String get agentGraphTemplateEmpty => '还没有保存的模板';
+
+  @override
+  String get agentGraphTemplateApply => '应用到任务图';
+
+  @override
+  String get agentGraphTemplateApplied => '已把模板任务添加到任务图';
+
+  @override
+  String get agentGraphTemplateApplyFailed => '应用模板失败，请先暂停任务图并等待工作区变更完成。';
+
+  @override
+  String get agentGraphTemplateDelete => '删除模板';
 }

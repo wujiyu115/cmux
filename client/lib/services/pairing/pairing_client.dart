@@ -7,11 +7,13 @@ import 'package:meta/meta.dart';
 
 import '../../utils/logging/logger.dart';
 import '../../models/pane_mode.dart';
+import '../../services/chat/agent_activity.dart';
 import 'agent_notice_message.dart';
 import 'e2ee_channel.dart';
 import 'pairing_crypto.dart';
 import 'pairing_frames.dart';
 import '../chat/chat_transcript_row.dart';
+import 'pairing_chat_delta.dart';
 import 'pairing_git_view.dart';
 import 'pairing_ports.dart';
 import 'pairing_upload_sender.dart';
@@ -58,16 +60,19 @@ class PairingChatView {
     this.transcript,
     this.actions = false,
     this.workbench = false,
+    this.composer = false,
   });
 
   const PairingChatView.terminal()
     : isChat = false,
       transcript = null,
       actions = false,
-      workbench = false;
+      workbench = false,
+      composer = false;
 
   final bool actions;
   final bool workbench;
+  final bool composer;
   final bool isChat;
   final ChatTranscriptSnapshot? transcript;
 }
@@ -654,6 +659,22 @@ class PairingClient {
       if (!_sessionsChanged.isClosed) _sessionsChanged.add(null);
       return;
     }
+    if (method == 'chat.pending') {
+      final ids = _params(data)['catalogIds'];
+      if (ids is List && !_pendingChats.isClosed) {
+        _pendingChats.add(
+          Set.unmodifiable(
+            ids.whereType<String>().where((id) => id.isNotEmpty),
+          ),
+        );
+      }
+      return;
+    }
+    if (method == 'activity.state') {
+      final entries = AgentActivityEntry.listFromWire(_params(data)['entries']);
+      if (!_activities.isClosed) _activities.add(List.unmodifiable(entries));
+      return;
+    }
     if (method == 'agent.notice') {
       // Dropped silently when unusable (e.g. a kind this build predates), so a
       // newer desktop cannot break an older phone.
@@ -690,6 +711,15 @@ class PairingClient {
       }
     }
   }
+
+  final _pendingChats = StreamController<Set<String>>.broadcast();
+  Stream<Set<String>> get pendingChats => _pendingChats.stream;
+
+  final _activities = StreamController<List<AgentActivityEntry>>.broadcast();
+
+  /// Latest host activity snapshot (running / recent outcomes). Body-free and
+  /// idempotent: each frame replaces the previous one.
+  Stream<List<AgentActivityEntry>> get activities => _activities.stream;
 
   final _sessionsChanged = StreamController<void>.broadcast();
 
@@ -941,18 +971,80 @@ class PairingClient {
     return result['catalogId'] as String;
   }
 
+  // Keep only the current mirror. Reusing its snapshot also suppresses a
+  // ValueNotifier update on every idle poll, while mode can change independently.
+  ({String id, int revision, ChatTranscriptSnapshot snapshot})? _lastChat;
+  int _chatTicket = 0;
+
+  void _forgetChat() {
+    _chatTicket++;
+    _lastChat = null;
+  }
+
   Future<PairingChatView> chatView(String catalogId) async {
+    final ticket = ++_chatTicket;
+    final previous = _lastChat?.id == catalogId ? _lastChat : null;
     final result = await _rpc('chat.read', {
       'catalogId': catalogId,
+      if (previous != null) ...{
+        'ifRevision': previous.revision,
+        'delta': 1,
+        if (previous.snapshot.controls?.outbox.isNotEmpty == true)
+          'outboxRef': true,
+      },
     }, const Duration(seconds: 15));
     final raw = result['transcript'];
+    final revision = result['revision'];
+    ChatTranscriptSnapshot? snapshot;
+    if (result['unchanged'] == true) {
+      if (previous == null || revision != previous.revision) {
+        if (ticket == _chatTicket) _forgetChat();
+        throw const FormatException('Unexpected chat revision');
+      }
+      snapshot = previous.snapshot;
+    } else if (result['delta'] case final Map patch) {
+      try {
+        if (previous == null ||
+            revision is! int ||
+            revision <= previous.revision) {
+          throw const FormatException('Unexpected chat delta');
+        }
+        final delta = patch.cast<String, Object?>();
+        final rows = PairingChatDelta.apply(
+          previous.snapshot,
+          previous.revision,
+          delta,
+        );
+        if (delta['outboxRef'] == true) {
+          final controls = delta['controls'] as Map;
+          final old = previous.snapshot.controls;
+          if (old == null ||
+              old.outboxRevision != controls['outboxRevision'] ||
+              old.outbox.isEmpty) {
+            throw const FormatException('Invalid outbox version');
+          }
+          controls['outbox'] = old.outbox;
+        }
+        snapshot = _chatSnapshotFromJson(delta, patched: rows);
+      } on Object {
+        // Next poll will force a full resync. The mirror keeps its last frame.
+        if (ticket == _chatTicket) _forgetChat();
+        throw const FormatException('Invalid chat delta');
+      }
+    } else if (raw is Map) {
+      snapshot = _chatSnapshotFromJson(raw.cast<String, Object?>());
+    }
+    if (ticket == _chatTicket) {
+      _lastChat = snapshot != null && revision is int
+          ? (id: catalogId, revision: revision, snapshot: snapshot)
+          : null;
+    }
     return PairingChatView(
       actions: result['actions'] == true,
       workbench: result['workbench'] == true,
+      composer: result['composer'] == true,
       isChat: result['mode'] == 'chat',
-      transcript: raw is Map
-          ? _chatSnapshotFromJson(raw.cast<String, Object?>())
-          : null,
+      transcript: snapshot,
     );
   }
 
@@ -985,15 +1077,18 @@ class PairingClient {
   /// Defensive parse: a row the phone cannot understand is dropped instead of
   /// failing the whole transcript.
   static ChatTranscriptSnapshot _chatSnapshotFromJson(
-    Map<String, Object?> json,
-  ) {
+    Map<String, Object?> json, {
+    List<ChatTranscriptRow>? patched,
+  }) {
     final rawRows = json['rows'];
-    final rows = <ChatTranscriptRow>[
-      if (rawRows is List)
-        for (final row in rawRows)
-          if (row is Map)
-            if (_chatRowFrom(row) case final parsed?) parsed,
-    ];
+    final rows =
+        patched ??
+        <ChatTranscriptRow>[
+          if (rawRows is List)
+            for (final row in rawRows)
+              if (row is Map)
+                if (_chatRowFrom(row) case final parsed?) parsed,
+        ];
     final unavailable = json['unavailable'];
     return ChatTranscriptSnapshot(
       rows: rows,
@@ -1100,6 +1195,7 @@ class PairingClient {
   }
 
   void unsubscribe(int sub) {
+    _forgetChat();
     _subs.remove(sub)?.close();
     _sendEncryptedJson({
       'method': 'terminal.unsubscribe',
@@ -1220,6 +1316,7 @@ class PairingClient {
   }
 
   Future<void> _teardown() async {
+    _forgetChat();
     final inbound = _inbound;
     final transport = _transport;
     _inbound = null;
@@ -1243,6 +1340,8 @@ class PairingClient {
     await _teardown();
     await _log.close();
     await _stages.close();
+    await _pendingChats.close();
+    await _activities.close();
     await _sessionsChanged.close();
     await _agentNotices.close();
     await _disconnected.close();

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../services/chat/agent_activity.dart';
 import '../../services/pairing/pairing_client.dart';
 import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
@@ -14,6 +15,8 @@ import 'pairing_new_group_sheet.dart';
 import 'pairing_new_workspace_sheet.dart';
 import 'pairing_tablet_layout.dart';
 import 'pairing_workspace_group.dart';
+
+part 'pairing_workspace_tree.dart';
 
 /// A paired desktop's workspace tree, in the reference's detail-screen shape:
 /// circular back / more chips, an oversized host title, liveness under it, then
@@ -51,11 +54,25 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<PairingClientCubit, PairingClientState>(
+      buildWhen: (a, b) =>
+          !identical(a.workspaces, b.workspaces) ||
+          !identical(a.groups, b.groups) ||
+          !identical(a.pendingChats, b.pendingChats) ||
+          !identical(a.activities, b.activities) ||
+          !identical(a.targets, b.targets) ||
+          !identical(a.pairedDesktops, b.pairedDesktops) ||
+          a.activeCatalogId != b.activeCatalogId ||
+          a.activeHostName != b.activeHostName ||
+          a.activatingKey != b.activatingKey ||
+          a.reconnecting != b.reconnecting ||
+          a.phase != b.phase,
       builder: (context, state) {
         final l10n = context.l10n;
         final cubit = context.read<PairingClientCubit>();
         final visible = _visibleWorkspaces(state);
         final recent = cubit.recentPane;
+        final pending = state.pendingPanes;
+        final feed = state.activityFeed;
         final livePanes = state.workspaces
             .expand((w) => w.panes)
             .where((p) => p.live)
@@ -80,70 +97,128 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: cubit.refreshWorkspaces,
-                    child: ListView(
+                    child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
-                      children: [
-                        if (recent != null &&
-                            state.activeCatalogId == null &&
-                            _query.isEmpty)
-                          Card.filled(
-                            color: mobileCardColor(context),
-                            margin: const EdgeInsets.only(bottom: 12),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                          sliver: SliverList.list(
+                            children: [
+                              if (pending.isNotEmpty && _query.isEmpty)
+                                ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  leading: Badge.count(
+                                    count: pending.length,
+                                    child: const Icon(Icons.pending_actions),
+                                  ),
+                                  title: Text(
+                                    l10n.chatPendingTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    pending.first.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () => _reviewPending(cubit, pending),
+                                ),
+                              if (feed.isNotEmpty && _query.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _ActivityCard(
+                                    items: feed,
+                                    enabled: !state.reconnecting,
+                                    onTap: (item) => _openActivity(cubit, item),
+                                  ),
+                                ),
+                              if (recent != null &&
+                                  state.activeCatalogId == null &&
+                                  _query.isEmpty)
+                                Card.filled(
+                                  color: mobileCardColor(context),
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                    leading: Icon(
+                                      Icons.history_rounded,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
+                                    title: Text(
+                                      recent.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    subtitle: Text(
+                                      l10n.mobileResumePane,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    trailing: const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 20,
+                                    ),
+                                    enabled: !state.reconnecting,
+                                    onTap: () => cubit.activateAndOpen(recent),
+                                  ),
+                                ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${l10n.pairingWorkspaces}  ${visible.length}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleSmall,
+                                    ),
+                                  ),
+                                  _FilterButton(
+                                    active: _onlineOnly,
+                                    compact: widget.embedded,
+                                    badgeCount: liveWorkspaces,
+                                    onTap: () => setState(
+                                      () => _onlineOnly = !_onlineOnly,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              leading: Icon(
-                                Icons.history_rounded,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              title: Text(
-                                recent.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                l10n.mobileResumePane,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: const Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 20,
-                              ),
-                              enabled: !state.reconnecting,
-                              onTap: () => cubit.activateAndOpen(recent),
+                              const SizedBox(height: 4),
+                              if (state.workspaces.isEmpty)
+                                _EmptyNotice(text: l10n.pairingNoWorkspaces)
+                              else if (visible.isEmpty)
+                                _EmptyNotice(
+                                  text: l10n.pairingNoMatchingWorkspaces,
+                                ),
+                            ],
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
+                          sliver: _WorkspaceTree(
+                            workspaces: visible,
+                            groups: state.groups,
+                            pinned: cubit.pinnedWorkspaceIds,
+                            search: _query.trim().isNotEmpty,
+                            tile: (ws, pinned) => _workspaceTile(
+                              context,
+                              state,
+                              ws,
+                              cubit,
+                              pinned,
                             ),
                           ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${l10n.pairingWorkspaces}  ${visible.length}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                            ),
-                            _FilterButton(
-                              active: _onlineOnly,
-                              compact: widget.embedded,
-                              badgeCount: liveWorkspaces,
-                              onTap: () =>
-                                  setState(() => _onlineOnly = !_onlineOnly),
-                            ),
-                          ],
                         ),
-                        const SizedBox(height: 4),
-                        if (state.workspaces.isEmpty)
-                          _EmptyNotice(text: l10n.pairingNoWorkspaces)
-                        else if (visible.isEmpty)
-                          _EmptyNotice(text: l10n.pairingNoMatchingWorkspaces)
-                        else
-                          ..._buildTree(context, state, cubit, visible),
                       ],
                     ),
                   ),
@@ -191,6 +266,89 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                 )))
           workspace,
     ];
+  }
+
+  Future<void> _openActivity(
+    PairingClientCubit cubit,
+    PairingActivityItem item,
+  ) async {
+    final generation = cubit.state.connectGeneration;
+    if (cubit.state.reconnecting) return;
+    await cubit.activateAndOpen(item.pane);
+    if (cubit.isClosed || generation != cubit.state.connectGeneration) return;
+  }
+
+  Future<void> _reviewPending(
+    PairingClientCubit cubit,
+    List<PairingSessionNode> panes,
+  ) async {
+    final generation = cubit.state.connectGeneration;
+    final id = panes.length == 1
+        ? panes.single.catalogId
+        : await showModalBottomSheet<String>(
+            context: context,
+            useSafeArea: true,
+            builder: (context) =>
+                BlocBuilder<PairingClientCubit, PairingClientState>(
+                  bloc: cubit,
+                  builder: (context, state) {
+                    final active = state.pendingPanes;
+                    final names = {
+                      for (final w in state.workspaces) w.workspaceId: w.title,
+                    };
+                    if (active.isEmpty ||
+                        state.connectGeneration != generation) {
+                      return SafeArea(
+                        child: CloseButton(
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      );
+                    }
+                    return SafeArea(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: active.length,
+                        itemBuilder: (context, i) {
+                          final pane = active[i];
+                          return ListTile(
+                            leading: const Icon(Icons.pending_actions),
+                            title: Text(
+                              pane.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              names[pane.workspaceId] ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () => Navigator.pop(context, pane.catalogId),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+          );
+    if (!mounted || id == null || generation != cubit.state.connectGeneration) {
+      return;
+    }
+    final pane = cubit.state.pendingPanes
+        .where((p) => p.catalogId == id)
+        .firstOrNull;
+    if (pane == null) return;
+    await cubit.activateAndOpen(pane);
+    if (cubit.isClosed) return;
+    if (!pane.isChat &&
+        cubit.state.activeCatalogId == id &&
+        cubit.state.pendingChats.contains(id) &&
+        cubit.state.connectGeneration == generation) {
+      try {
+        await cubit.workbench(id, 'view', {'mode': 'chat'});
+      } on Object {
+        // The normal terminal mirror remains available if the dialog expired.
+      }
+    }
   }
 
   void _showMoreMenu(BuildContext context, PairingClientCubit cubit) {
@@ -277,69 +435,24 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
     );
   }
 
-  /// Flat when the host advertises no groups (preserves the original list);
-  /// otherwise folds workspaces under a collapsible section per group, with any
-  /// ungrouped / orphaned workspaces in a trailing section.
-  List<Widget> _buildTree(
-    BuildContext context,
-    PairingClientState state,
-    PairingClientCubit cubit,
-    List<PairingWorkspaceNode> workspaces,
-  ) {
-    final groups = [...state.groups]
-      ..sort((a, b) => a.order.compareTo(b.order));
-
-    if (groups.isEmpty) {
-      return [
-        for (final workspace in workspaces)
-          _workspaceTile(context, state, workspace, cubit),
-      ];
-    }
-
-    final knownIds = {for (final g in groups) g.id};
-    final widgets = <Widget>[];
-    for (final group in groups) {
-      final members = [
-        for (final w in workspaces)
-          if (w.groupId == group.id) w,
-      ];
-      if (members.isEmpty) continue;
-      widgets.add(
-        _GroupSection(
-          title: group.name,
-          count: members.length,
-          children: [
-            for (final w in members) _workspaceTile(context, state, w, cubit),
-          ],
-        ),
-      );
-    }
-    final orphans = [
-      for (final w in workspaces)
-        if (w.groupId.isEmpty || !knownIds.contains(w.groupId)) w,
-    ];
-    if (orphans.isNotEmpty) {
-      widgets.add(
-        _GroupSection(
-          title: null,
-          count: orphans.length,
-          children: [
-            for (final w in orphans) _workspaceTile(context, state, w, cubit),
-          ],
-        ),
-      );
-    }
-    return widgets;
-  }
-
   Widget _workspaceTile(
     BuildContext context,
     PairingClientState state,
     PairingWorkspaceNode ws,
     PairingClientCubit cubit,
+    bool pinned,
   ) {
     return PairingWorkspaceGroup(
       key: ValueKey(ws.workspaceId),
+      pinned: pinned,
+      onPin: () async {
+        final ok = await cubit.toggleWorkspacePin(ws.workspaceId);
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(context.l10n.mobilePinFailed)));
+        }
+      },
       search: _query.trim().toLowerCase(),
       offline: state.reconnecting,
       workspace: ws,
@@ -634,75 +747,140 @@ class _CreateButton extends StatelessWidget {
 
 /// A collapsible section grouping workspaces under a group label. A null [title]
 /// renders the "ungrouped" label.
-class _GroupSection extends StatefulWidget {
+class _GroupSection extends StatelessWidget {
   const _GroupSection({
+    super.key,
     required this.title,
     required this.count,
-    required this.children,
+    required this.expanded,
+    required this.onTap,
   });
 
   final String? title;
   final int count;
-  final List<Widget> children;
-
-  @override
-  State<_GroupSection> createState() => _GroupSectionState();
-}
-
-class _GroupSectionState extends State<_GroupSection> {
-  bool _expanded = true;
+  final bool expanded;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final title = widget.title ?? context.l10n.workspaceNavUngrouped;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-            child: Row(
-              children: [
-                AnimatedRotation(
-                  turns: _expanded ? 0.25 : 0,
-                  duration: const Duration(milliseconds: 160),
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 16,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.3,
-                      color: cs.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${widget.count}',
-                  style: appMonoTextStyle(
-                    context,
-                    fontSize: 12,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              ],
+    final label = title ?? context.l10n.workspaceNavUngrouped;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        child: Row(
+          children: [
+            AnimatedRotation(
+              turns: expanded ? 0.25 : 0,
+              duration: const Duration(milliseconds: 160),
+              child: Icon(
+                Icons.chevron_right,
+                size: 16,
+                color: cs.onSurfaceVariant,
+              ),
             ),
-          ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.3,
+                  color: cs.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$count',
+              style: appMonoTextStyle(
+                context,
+                fontSize: 12,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
-        if (_expanded) ...widget.children,
-      ],
+      ),
     );
   }
 }
+
+/// Cross-pane activity inbox on the phone: running panes first, then recent
+/// outcomes. Rows carry only a kind and a time — the host never sends bodies.
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({
+    required this.items,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  static const _maxRows = 4;
+
+  final List<PairingActivityItem> items;
+  final bool enabled;
+  final void Function(PairingActivityItem item) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final shown = items.take(_maxRows).toList();
+    return Card.filled(
+      color: mobileCardColor(context),
+      margin: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final item in shown)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+              leading: Icon(_activityIcon(item.entry.kind), size: 20),
+              title: Text(
+                item.pane.title.isEmpty
+                    ? l10n.agentActivityInbox
+                    : item.pane.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                _activityLabel(l10n, item.entry.kind),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              enabled: enabled,
+              onTap: enabled ? () => onTap(item) : null,
+            ),
+          if (items.length > _maxRows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                l10n.agentActivityMore(items.length - _maxRows),
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+IconData _activityIcon(AgentActivityKind kind) => switch (kind) {
+  AgentActivityKind.running => Icons.autorenew,
+  AgentActivityKind.completed => Icons.check_circle_outline,
+  AgentActivityKind.failed => Icons.error_outline,
+  AgentActivityKind.cancelled => Icons.cancel_outlined,
+  AgentActivityKind.unconfirmed => Icons.help_outline,
+};
+
+String _activityLabel(AppLocalizations l10n, AgentActivityKind kind) =>
+    switch (kind) {
+      AgentActivityKind.running => l10n.agentActivityRunning,
+      AgentActivityKind.completed => l10n.agentActivityCompleted,
+      AgentActivityKind.failed => l10n.agentActivityFailed,
+      AgentActivityKind.cancelled => l10n.agentActivityCancelled,
+      AgentActivityKind.unconfirmed => l10n.agentActivityUnconfirmed,
+    };

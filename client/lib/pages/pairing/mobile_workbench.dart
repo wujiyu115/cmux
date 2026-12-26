@@ -15,6 +15,7 @@ import 'pairing_reconnect_strip.dart';
 
 part 'mobile_agent_board.dart';
 part 'mobile_file_editor.dart';
+part 'mobile_graph_board.dart';
 part 'mobile_workbench_browser.dart';
 
 typedef _Data = Map<String, Object?>;
@@ -181,11 +182,12 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final tabs = [
-      (Icons.view_carousel_outlined, l.mobileSessions),
-      (Icons.smart_toy_outlined, l.mobileAgents),
-      (Icons.folder_outlined, l.mobileFiles),
-      (Icons.difference_outlined, l.mobileGit),
-      (Icons.history, l.mobileHistory),
+      (Icons.view_carousel_outlined, l.mobileSessions, 0),
+      (Icons.smart_toy_outlined, l.mobileAgents, 1),
+      (Icons.account_tree_outlined, l.mobileGraphTab, 5),
+      (Icons.folder_outlined, l.mobileFiles, 2),
+      (Icons.difference_outlined, l.mobileGit, 3),
+      (Icons.history, l.mobileHistory, 4),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -221,13 +223,15 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
           color: Theme.of(context).colorScheme.surfaceContainerLow,
           child: Row(
             children: [
-              for (final (i, tab) in tabs.indexed)
+              for (final tab in tabs)
                 Expanded(
                   child: Semantics(
-                    selected: i == _tab,
+                    selected: tab.$3 == _tab,
                     button: true,
                     child: InkWell(
-                      onTap: _acting ? null : () => setState(() => _tab = i),
+                      onTap: _acting
+                          ? null
+                          : () => setState(() => _tab = tab.$3),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         child: Column(
@@ -235,7 +239,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                           children: [
                             Icon(
                               tab.$1,
-                              color: i == _tab
+                              color: tab.$3 == _tab
                                   ? Theme.of(context).colorScheme.primary
                                   : null,
                             ),
@@ -246,7 +250,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: i == _tab
+                                fontWeight: tab.$3 == _tab
                                     ? FontWeight.bold
                                     : FontWeight.normal,
                               ),
@@ -297,6 +301,11 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                         absorbing: _acting,
                         child: _tab == 0
                             ? _panes(state)
+                            : _tab == 5
+                            ? _MobileGraphBoard(
+                                key: ValueKey(_refresh),
+                                host: this,
+                              )
                             : !widget.supported
                             ? Center(child: Text(l.mobileWorkbenchFailed))
                             : _WorkbenchBrowser(

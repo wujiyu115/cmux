@@ -1,6 +1,6 @@
 // TeamPilot agent-status forwarder for raw pi (managed — do not edit).
 // Reference copy of `agentHookPiScriptBody` in agent_hook_installer.dart —
-// pi (badlogic/pi-mono) auto-discovers this module from
+// pi 1.8.0 (badlogic/pi-mono) auto-discovers this module from
 // ~/.pi/agent/extensions/ (or <PI_CODING_AGENT_DIR>/extensions/) and binds the
 // default export's pi.on handlers (jiti — no build step). Seat identity comes
 // from the PTY env stamped at connect; absent env => registers nothing, so a
@@ -55,16 +55,34 @@ export default function (pi) {
 			}
 		} catch {}
 	};
-
 	// pi event -> Claude-Code-shaped payload the TeamPilot normalizer reads.
 	// Raw pi has no omp-style session_stop and no approval event; agent_settled
 	// is the sole terminal edge — retries, compaction, and queued continuations
 	// are all exhausted by the time it fires.
-	pi.on("agent_start", () => post({ hook_event_name: "UserPromptSubmit" }));
+	//
+	// Turn result: tracked per run from turn_end so an automatic retry that
+	// succeeds clears the transient failure (401/429 then ok), a cancel during a
+	// retry wait stays a cancel, and a settle with no stop signal at all counts
+	// as a failed run (no reply). Only the fixed result word is posted — error
+	// text never leaves pi.
+	let turnOutcome = null;
+	let sawTurn = false;
+	const fromOutcome = (value) =>
+		value === "aborted" || value === "cancelled" ? "cancelled" :
+		value === "error" || value === "failed" ? "failed" :
+		value === "completed" ? "completed" : null;
+	const fromStopReason = (reason) =>
+		reason === "aborted" ? "cancelled" :
+		reason === "error" ? "failed" :
+		typeof reason === "string" && reason ? "completed" : null;
+
+	pi.on("agent_start", () => {
+		turnOutcome = null;
+		sawTurn = false;
+		post({ hook_event_name: "UserPromptSubmit" });
+	});
 	pi.on("tool_call", (event) => post({
 		hook_event_name: "PreToolUse",
-		// Nested executeTool calls carry parentToolCallId; they forward too —
-		// still activity in the same run, so the seat stays working.
 		tool_name: event?.toolName,
 		tool_input: event?.input,
 		tool_use_id: event?.toolCallId,
@@ -75,10 +93,28 @@ export default function (pi) {
 		tool_input: event?.input,
 		tool_use_id: event?.toolCallId,
 	}));
+	pi.on("turn_end", (event) => {
+		sawTurn = true;
+		const next = fromOutcome(event?.outcome) ?? fromStopReason(event?.message?.stopReason);
+		if (next) turnOutcome = next;
+	});
 	// Escape-style cancels report `aborted`; the normalizer reads the Claude
-	// Stop `is_interrupt` flag to mark the turn interrupted, not finished.
-	pi.on("agent_settled", (event) => post({
-		hook_event_name: "Stop",
-		is_interrupt: event?.aborted === true,
-	}));
+	// Stop `is_interrupt` flag and the explicit turn_outcome to tell a cancel
+	// from a failure or a finished turn.
+	pi.on("agent_settled", (event) => {
+		const aborted = event?.aborted === true;
+		let outcome = null;
+		if (aborted || turnOutcome === "cancelled") outcome = "cancelled";
+		else if (!sawTurn) outcome = null;
+		else outcome = turnOutcome === "completed" ? "completed" : "failed";
+		if (!outcome) {
+			post({ hook_event_name: "Stop", is_interrupt: aborted });
+			return;
+		}
+		post({
+			hook_event_name: "Stop",
+			is_interrupt: outcome === "cancelled",
+			turn_outcome: outcome,
+		});
+	});
 }

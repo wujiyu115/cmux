@@ -9,6 +9,7 @@ import 'pairing_git_view.dart';
 import 'pairing_upload_receiver.dart';
 import 'pairing_upload_target.dart';
 import 'pairing_workspace_index.dart';
+import 'pairing_chat_delta.dart';
 import 'session_catalog.dart';
 import 'terminal_mode_resync.dart';
 import 'upload_limits.dart';
@@ -54,7 +55,7 @@ typedef PairingWorkbenchCall =
 
 /// A chat action on a subscribed pane, including an optional dialog ID.
 typedef PairingChatAction =
-    bool Function(
+    FutureOr<bool> Function(
       String paneId,
       String action,
       String value,
@@ -250,7 +251,7 @@ class PairingRpcHandler {
       case 'chat.read':
         _chatRead(id, params);
       case 'chat.action':
-        _handleChatAction(id, params);
+        unawaited(_handleChatAction(id, params));
       case 'terminal.unsubscribe':
         _unsubscribe(params);
         _replyResult(id, const {'ok': true});
@@ -339,7 +340,10 @@ class PairingRpcHandler {
   }
 
   /// Resolve against the caller's active mirror before dispatching a request.
-  void _handleChatAction(Object? id, Map<String, Object?> params) {
+  Future<void> _handleChatAction(
+    Object? id,
+    Map<String, Object?> params,
+  ) async {
     final sub = _subs[params['sub']];
     final entry = sub == null ? null : _catalog.resolve(sub.catalogId);
     final action = params['action'];
@@ -352,8 +356,27 @@ class PairingRpcHandler {
         _modeFor(entry.ref.paneId) != PaneMode.chat ||
         action is! String ||
         value is! String ||
-        (requestId != null && requestId is! String) ||
-        !_chatAction(entry.ref.paneId, action, value, requestId as String?)) {
+        (requestId != null && requestId is! String)) {
+      _replyError(id, 'chat.action rejected');
+      return;
+    }
+    bool accepted;
+    try {
+      final result = _chatAction(
+        entry.ref.paneId,
+        action,
+        value,
+        requestId as String?,
+      );
+      accepted = result is bool ? result : await result;
+    } on Object {
+      accepted = false;
+    }
+    if (_disposed) return;
+    if (!accepted ||
+        !identical(_subs[sub.sub], sub) ||
+        !identical(_catalog.resolve(sub.catalogId)?.session, sub.session) ||
+        _modeFor(entry.ref.paneId) != PaneMode.chat) {
       _replyError(id, 'chat.action rejected');
       return;
     }
@@ -434,6 +457,11 @@ class PairingRpcHandler {
     }
   }
 
+  // One base per connection. Release it on unsubscribe, pane loss or teardown.
+  ChatTranscriptSnapshot? _lastChat;
+  String? _lastChatId;
+  int _chatRevision = 0;
+
   void _chatRead(Object? id, Map<String, Object?> params) {
     final catalogId = params['catalogId'];
     if (catalogId is! String || catalogId.isEmpty) {
@@ -442,15 +470,44 @@ class PairingRpcHandler {
     }
     final entry = _catalog.resolve(catalogId);
     if (entry == null) {
+      if (_lastChatId == catalogId) _lastChat = null;
       _replyError(id, 'chat.read: unknown session');
       return;
     }
     final snapshot = _chatTranscriptFor(entry.ref.paneId);
+    final base =
+        _lastChatId == catalogId && params['ifRevision'] == _chatRevision
+        ? _lastChat
+        : null;
+    final unchanged = snapshot != null && identical(base, snapshot);
+    final delta =
+        !unchanged && snapshot != null && base != null && params['delta'] == 1
+        ? PairingChatDelta.encode(base, snapshot, _chatRevision)
+        : null;
+    if (delta != null &&
+        params['outboxRef'] == true &&
+        snapshot?.controls?.outbox.isNotEmpty == true &&
+        identical(snapshot?.controls?.outbox, base?.controls?.outbox) &&
+        snapshot?.controls?.outboxRevision == base?.controls?.outboxRevision) {
+      (delta['controls'] as Map).remove('outbox');
+      delta['outboxRef'] = true;
+    }
+    if (!unchanged) {
+      _lastChatId = catalogId;
+      _lastChat = snapshot;
+      _chatRevision++;
+    }
     _replyResult(id, {
       'mode': _modeFor(entry.ref.paneId).wire,
       if (_chatAction != null) 'actions': true,
-      if (_workbench != null) 'workbench': true,
-      if (snapshot != null) 'transcript': snapshot.toJson(),
+      if (_workbench != null) ...{'workbench': true, 'composer': true},
+      if (snapshot != null) 'revision': _chatRevision,
+      if (unchanged)
+        'unchanged': true
+      else if (delta != null)
+        'delta': delta
+      else if (snapshot != null)
+        'transcript': snapshot.toJson(),
     });
   }
 
@@ -801,6 +858,7 @@ class PairingRpcHandler {
   void _closeSub(int sub, String reason) {
     final record = _subs.remove(sub);
     if (record == null) return;
+    if (_lastChatId == record.catalogId) _lastChat = null;
     record.flushTimer?.cancel();
     record.listener?.cancel();
     // Last phone off this terminal releases the desktop back to its own grid.
@@ -993,6 +1051,7 @@ class PairingRpcHandler {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _lastChat = null;
     // Every unfinished transfer owns a part-file in the user's working
     // directory, so abandoning is primarily about deleting those — a connection
     // that drops mid-upload must not leave a 300 MB `.tp-upload` behind. It also

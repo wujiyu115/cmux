@@ -9,6 +9,7 @@ import '../host/host_login_shell_lookup.dart';
 import '../host/isolate_process_run.dart';
 import '../storage/runtime_context.dart';
 import '../storage/app_storage.dart';
+import 'cli_locator_cache.dart';
 
 typedef ProcessRunner =
     Future<ProcessResult> Function(
@@ -50,8 +51,65 @@ class CliToolLocator {
     '/Library/Developer/CommandLineTools/usr/bin/git',
   ];
 
+  static final CliLocatorCache _sharedCache = CliLocatorCache();
+
+  static void debugResetLocatorCache() => _sharedCache.clear();
+
   Future<String?> locate({
     ProcessRunner runner = cliToolDefaultProcessRun,
+    bool? isWindowsOverride,
+    bool includeShellFallback = true,
+    CliLocatorCache? cache,
+  }) {
+    final effectiveCache =
+        cache ??
+        (identical(runner, cliToolDefaultProcessRun) ? _sharedCache : null);
+    if (effectiveCache == null) {
+      return _locateUncached(
+        runner,
+        isWindowsOverride: isWindowsOverride,
+        includeShellFallback: includeShellFallback,
+      );
+    }
+    final key = _cacheKey(
+      isWindows: isWindowsOverride ?? Platform.isWindows,
+      includeShellFallback: includeShellFallback,
+    );
+    return effectiveCache.resolve(
+      key,
+      () => _locateUncached(
+        runner,
+        isWindowsOverride: isWindowsOverride,
+        includeShellFallback: includeShellFallback,
+      ),
+      isValid: _cachedPathStillValid,
+    );
+  }
+
+  String _cacheKey({
+    required bool isWindows,
+    required bool includeShellFallback,
+  }) {
+    final env = Platform.environment;
+    final pathValue = env['PATH'] ?? env['Path'] ?? '';
+    final storageMode = AppStorage.isInstalled
+        ? '${AppStorage.context.mode.name}:${AppStorage.context.target.id}'
+        : StorageBackendMode.native.name;
+    return '$executableName|win=$isWindows|shell=$includeShellFallback'
+        '|storage=$storageMode|path=${pathValue.hashCode}';
+  }
+
+  static bool _cachedPathStillValid(String value) {
+    if (value.startsWith('wsl.exe ')) return true;
+    try {
+      return File(value).existsSync();
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<String?> _locateUncached(
+    ProcessRunner runner, {
     bool? isWindowsOverride,
     bool includeShellFallback = true,
   }) async {

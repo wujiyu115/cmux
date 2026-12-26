@@ -62,11 +62,32 @@ void main() {
     await pump(t);
     expect(find.byKey(AppKeys.mobileToolbar), findsOneWidget);
     for (final id in ['arrow_left', 'paste', 'esc', 'ctrl_c', 'ctrl_s']) {
-      expect(find.byKey(AppKeys.mobileToolbarKey(id)), findsOneWidget,
-          reason: '$id is in the first four groups');
+      expect(
+        find.byKey(AppKeys.mobileToolbarKey(id)),
+        findsOneWidget,
+        reason: '$id is in the first four groups',
+      );
     }
     expect(find.byKey(AppKeys.mobileToolbarKey('f1')), findsNothing);
     expect(find.byKey(AppKeys.mobileToolbarKey('home')), findsNothing);
+  });
+
+  testWidgets('fixed Enter sends a single CR and clears one-shot modifiers', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 520);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await pump(t);
+    cubit.toggleAlt();
+    await t.tap(find.byKey(AppKeys.mobileToolbarKey('enter')));
+    await t.pump();
+    expect(sent, [
+      [13],
+    ]);
+    expect(cubit.state.alt, isFalse);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('tapping ^C sends 0x03', (t) async {
@@ -79,16 +100,23 @@ void main() {
     await t.pump();
     await t.tap(ctrlC);
     await drainUsageFlush(t);
-    expect(sent, [[0x03]]);
+    expect(sent, [
+      [0x03],
+    ]);
   });
 
   testWidgets('Ctrl then a key sends the control code once', (t) async {
     await pump(t);
-    await t.tap(find.byKey(AppKeys.mobileToolbarKey('ctrl')));
+    final ctrl = find.byKey(AppKeys.mobileToolbarKey('ctrl'));
+    await t.ensureVisible(ctrl);
+    await t.pump();
+    await t.tap(ctrl);
     await t.pump();
     await t.tap(find.byKey(AppKeys.mobileToolbarKey('esc')));
     await drainUsageFlush(t);
-    expect(sent, [[0x1b]], reason: 'Esc is already a control code');
+    expect(sent, [
+      [0x1b],
+    ], reason: 'Esc is already a control code');
     expect(cubit.state.ctrl, isFalse);
   });
 
@@ -116,7 +144,9 @@ void main() {
     await t.pump();
     await t.tap(tab);
     await drainUsageFlush(t);
-    expect(sent, [[0x09]]);
+    expect(sent, [
+      [0x09],
+    ]);
   });
 
   testWidgets('the bubble button switches the bottom slot to the composer', (

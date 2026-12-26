@@ -682,11 +682,13 @@ const agentHookOmpScriptBody =
 /// - `tool_call`/`tool_result` → PreToolUse/PostToolUse (working); nested
 ///   `executeTool` calls carry `parentToolCallId` and forward too — still
 ///   activity in the same run, so the seat stays working
-/// - `agent_settled` → Stop (done), with `aborted` mapped to Claude's
-///   `is_interrupt` so Escape-style cancels surface as interrupted. Raw pi
-///   has no omp-style `session_stop` and `agent_end` carries no `willContinue`;
-///   `agent_settled` fires only after retries, compaction, and queued
-///   continuations are exhausted, making it the sole terminal edge.
+/// - `agent_settled` → Stop (done), carrying the run's `turn_outcome`
+///   (`completed` / `cancelled` / `failed`), derived from the last `turn_end`.
+///   `aborted` wins over everything (cancel priority), a retry that later
+///   succeeds clears the transient failure, and a turn that settled without any
+///   stop signal is a failure (no reply). Only the fixed result vocabulary is
+///   forwarded — never provider error text. Old pi without `turn_end` keeps the
+///   legacy `is_interrupt`-only reading.
 ///
 /// No waiting edge: raw pi raises no approval event (permissions are handled
 /// by dedicated permission extensions, not bus events), so the
@@ -699,7 +701,28 @@ const agentHookPiScriptBody =
 	// Raw pi has no omp-style session_stop and no approval event; agent_settled
 	// is the sole terminal edge — retries, compaction, and queued continuations
 	// are all exhausted by the time it fires.
-	pi.on("agent_start", () => post({ hook_event_name: "UserPromptSubmit" }));
+	//
+	// Turn result: tracked per run from turn_end so an automatic retry that
+	// succeeds clears the transient failure (401/429 then ok), a cancel during a
+	// retry wait stays a cancel, and a settle with no stop signal at all counts
+	// as a failed run (no reply). Only the fixed result word is posted — error
+	// text never leaves pi.
+	let turnOutcome = null;
+	let sawTurn = false;
+	const fromOutcome = (value) =>
+		value === "aborted" || value === "cancelled" ? "cancelled" :
+		value === "error" || value === "failed" ? "failed" :
+		value === "completed" ? "completed" : null;
+	const fromStopReason = (reason) =>
+		reason === "aborted" ? "cancelled" :
+		reason === "error" ? "failed" :
+		typeof reason === "string" && reason ? "completed" : null;
+
+	pi.on("agent_start", () => {
+		turnOutcome = null;
+		sawTurn = false;
+		post({ hook_event_name: "UserPromptSubmit" });
+	});
 	pi.on("tool_call", (event) => post({
 		hook_event_name: "PreToolUse",
 		tool_name: event?.toolName,
@@ -712,11 +735,29 @@ const agentHookPiScriptBody =
 		tool_input: event?.input,
 		tool_use_id: event?.toolCallId,
 	}));
+	pi.on("turn_end", (event) => {
+		sawTurn = true;
+		const next = fromOutcome(event?.outcome) ?? fromStopReason(event?.message?.stopReason);
+		if (next) turnOutcome = next;
+	});
 	// Escape-style cancels report `aborted`; the normalizer reads the Claude
-	// Stop `is_interrupt` flag to mark the turn interrupted, not finished.
-	pi.on("agent_settled", (event) => post({
-		hook_event_name: "Stop",
-		is_interrupt: event?.aborted === true,
-	}));
+	// Stop `is_interrupt` flag and the explicit turn_outcome to tell a cancel
+	// from a failure or a finished turn.
+	pi.on("agent_settled", (event) => {
+		const aborted = event?.aborted === true;
+		let outcome = null;
+		if (aborted || turnOutcome === "cancelled") outcome = "cancelled";
+		else if (!sawTurn) outcome = null;
+		else outcome = turnOutcome === "completed" ? "completed" : "failed";
+		if (!outcome) {
+			post({ hook_event_name: "Stop", is_interrupt: aborted });
+			return;
+		}
+		post({
+			hook_event_name: "Stop",
+			is_interrupt: outcome === "cancelled",
+			turn_outcome: outcome,
+		});
+	});
 }
 ''';

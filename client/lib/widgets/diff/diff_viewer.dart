@@ -35,6 +35,7 @@ class DiffViewer extends StatefulWidget {
     this.onOpenSource,
     this.onSwitchToFile,
     this.title,
+    this.reviewAction,
     super.key,
   });
 
@@ -47,6 +48,7 @@ class DiffViewer extends StatefulWidget {
     VoidCallback? onOpenSource,
     VoidCallback? onSwitchToFile,
     String? title,
+    Widget? reviewAction,
     Key? key,
   }) {
     return DiffViewer._(
@@ -65,6 +67,7 @@ class DiffViewer extends StatefulWidget {
       onOpenSource: onOpenSource,
       onSwitchToFile: onSwitchToFile,
       title: title,
+      reviewAction: reviewAction,
       key: key,
     );
   }
@@ -80,6 +83,7 @@ class DiffViewer extends StatefulWidget {
     VoidCallback? onOpenSource,
     VoidCallback? onSwitchToFile,
     String? title,
+    Widget? reviewAction,
     Key? key,
   }) {
     return DiffViewer._(
@@ -99,6 +103,7 @@ class DiffViewer extends StatefulWidget {
       onOpenSource: onOpenSource,
       onSwitchToFile: onSwitchToFile,
       title: title,
+      reviewAction: reviewAction,
       key: key,
     );
   }
@@ -129,6 +134,9 @@ class DiffViewer extends StatefulWidget {
 
   /// Optional surface title shown on the left of the toolbar.
   final String? title;
+
+  /// Extra trailing toolbar action (diff review entry).
+  final Widget? reviewAction;
 
   @override
   State<DiffViewer> createState() => _DiffViewerState();
@@ -224,6 +232,7 @@ class _DiffViewerState extends State<DiffViewer> {
           onOpenSource: widget.onOpenSource,
           onSwitchToFile: widget.onSwitchToFile,
           title: widget.title,
+          reviewAction: widget.reviewAction,
         ),
         Expanded(
           child: _bodyReady

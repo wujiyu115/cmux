@@ -162,6 +162,77 @@ void main() {
     expect((transcript['rows'] as List).single, containsPair('text', 'hi'));
   });
 
+  test('chat.read omits 1000 idle rows and invalidates on new snapshots', () {
+    ChatTranscriptSnapshot? current = ChatTranscriptSnapshot(
+      rows: [
+        for (var i = 0; i < 1000; i++)
+          ChatTranscriptRow(
+            id: 'm$i',
+            kind: ChatTranscriptRowKind.user,
+            text: 'a sufficiently long message for a large conversation',
+          ),
+      ],
+    );
+    final host = PairingRpcHandler(
+      catalog: catalog,
+      send: sent.add,
+      uploadOpener: noopUploadOpener,
+      paneMode: (_) => PaneMode.chat,
+      chatTranscript: (_) => current,
+    );
+    addTearDown(host.dispose);
+    Map read([Object? revision, bool delta = false]) {
+      host.handle(
+        PairingCodec.decode(
+          _json({
+            'id': 3,
+            'method': 'chat.read',
+            'params': {
+              'catalogId': 'ws:p1',
+              if (revision != null) 'ifRevision': revision,
+              if (delta) 'delta': 1,
+            },
+          }),
+        ),
+      );
+      return (decodeLast() as JsonFrame).data['result'] as Map;
+    }
+
+    final first = read();
+    final fullBytes = sent.last.length;
+    final idle = read(first['revision']);
+    expect(idle['unchanged'], isTrue);
+    expect(idle.containsKey('transcript'), isFalse);
+    expect(sent.last.length, lessThan(160));
+    expect(fullBytes, greaterThan(50000));
+    current = ChatTranscriptSnapshot(
+      rows: [
+        ...current.rows,
+        const ChatTranscriptRow(
+          id: 'reply',
+          kind: ChatTranscriptRowKind.assistant,
+          text: 'streamed',
+        ),
+      ],
+      busy: true,
+    );
+    final next = read(idle['revision'], true);
+    expect(next.containsKey('transcript'), isFalse);
+    expect(next['delta'], containsPair('keep', 1000));
+    expect(next['delta'], containsPair('baseRevision', idle['revision']));
+    expect(sent.last.length, lessThan(380));
+    final stale = read(idle['revision'], true);
+    expect(stale.containsKey('transcript'), isTrue);
+    expect(stale.containsKey('delta'), isFalse);
+    current = ChatTranscriptSnapshot(rows: current.rows, busy: true);
+    final changed = read(stale['revision']);
+    expect(changed['revision'], isNot(idle['revision']));
+    expect(changed['transcript'], containsPair('busy', true));
+    expect(read().containsKey('transcript'), isTrue);
+    current = null;
+    expect(read(changed['revision']).containsKey('unchanged'), isFalse);
+  });
+
   test('chat.read rejects an unknown session', () {
     handler.handle(
       PairingCodec.decode(
@@ -219,6 +290,41 @@ void main() {
       call('terminal.unsubscribe', {'sub': 1});
       send(1);
       expect(actions, hasLength(1));
+      verifyNever(() => session.writeRemoteInput(any()));
+    },
+  );
+
+  test(
+    'chat action waits for Pi and rejects a stale subscription or negative receipt',
+    () async {
+      var receipt = Completer<bool>();
+      final rpc = PairingRpcHandler(
+        catalog: catalog,
+        send: sent.add,
+        uploadOpener: noopUploadOpener,
+        paneMode: (_) => PaneMode.chat,
+        chatAction: (_, _, _, _) => receipt.future,
+      );
+      addTearDown(rpc.dispose);
+      void call(int id, String method, Map<String, Object?> params) =>
+          rpc.handle(
+            PairingCodec.decode(
+              _json({'id': id, 'method': method, 'params': params}),
+            ),
+          );
+      call(1, 'terminal.subscribe', {'catalogId': 'ws:p1'});
+      for (final n in [2, 3, 4]) {
+        receipt = Completer<bool>();
+        final before = sent.length;
+        call(n, 'chat.action', {'sub': 1, 'action': 'steer', 'value': 'next'});
+        expect(sent.length, before);
+        if (n == 4) call(5, 'terminal.unsubscribe', {'sub': 1});
+        receipt.complete(n != 2);
+        await Future<void>.delayed(Duration.zero);
+        final reply = (decodeLast() as JsonFrame).data;
+        expect(reply['id'], n);
+        expect(reply['error'], n == 3 ? isNull : isNotNull);
+      }
       verifyNever(() => session.writeRemoteInput(any()));
     },
   );

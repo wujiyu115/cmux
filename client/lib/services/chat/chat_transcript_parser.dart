@@ -280,6 +280,40 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
   @override
   AgentCliFamily get family => AgentCliFamily.pi;
 
+  /// Walk from the newest message so a long session only materializes its
+  /// visible tail. Keep results until the matching earlier tool call is seen.
+  List<ChatTranscriptRow> parseHistory(
+    List<dynamic> messages, {
+    int limit = 160,
+  }) {
+    final reversed = <ChatTranscriptRow>[];
+    final results = <String, Map<String, Object?>>{};
+    for (var i = messages.length - 1; i >= 0 && reversed.length < limit; i--) {
+      final message = messages[i];
+      if (message is! Map<String, Object?>) continue;
+      if (message['role'] == 'toolResult') {
+        final id = message['toolCallId'];
+        if (id is String) results[id] = message;
+        continue;
+      }
+      final rows = <ChatTranscriptRow>[];
+      final tools = <String, int>{};
+      _appendMessage({'id': 'history-$i', 'message': message}, rows, tools);
+      for (final id in tools.keys.toList()) {
+        final result = results.remove(id);
+        if (result != null) _appendMessage({'message': result}, rows, tools);
+      }
+      reversed.addAll(rows.reversed.take(limit - reversed.length));
+    }
+    return reversed.reversed.toList();
+  }
+
+  List<ChatTranscriptRow> parseMessage(Map message, String id) {
+    final rows = <ChatTranscriptRow>[];
+    _appendMessage({'id': id, 'message': message}, rows, {});
+    return rows;
+  }
+
   @override
   List<ChatTranscriptRow> parse(List<int> bytes) {
     final rows = <ChatTranscriptRow>[];

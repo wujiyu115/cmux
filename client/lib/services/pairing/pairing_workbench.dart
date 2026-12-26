@@ -1,4 +1,8 @@
 import '../../models/pane_mode.dart';
+import '../../models/runtime_target.dart';
+import '../chat/pi_branch.dart';
+import '../chat/pi_rpc_chat.dart';
+import '../chat/chat_composer_services.dart';
 import '../chat/agent_task_board.dart';
 import '../chat/chat_history_search.dart';
 import '../chat/chat_transcript_row.dart';
@@ -11,8 +15,18 @@ import '../terminal/workspace_shell_connector.dart';
 import '../terminal/workspace_terminal_registry.dart';
 import '../workbench/workbench_shell_launcher.dart';
 import 'pairing_workbench_files.dart';
+import 'pairing_graph.dart';
 import 'pairing_workspace_index.dart';
 import 'session_catalog.dart';
+
+/// Pi session entry ids are opaque and non-blank; anything else is refused
+/// instead of being forwarded to the host's Pi child (the child itself only
+/// forks an id its own `get_fork_messages` listed).
+final RegExp _piForkEntryPattern = RegExp(r'^\S{1,256}$');
+
+/// Ceiling on how much of one transcript message the phone can pull back.
+const int _maxForkMessages = 200;
+const int _maxForkTextLength = 600;
 
 /// Desktop actions scoped to the subscribed pane. Never accept a shell command,
 /// absolute file path, account environment or runtime target from the phone.
@@ -22,11 +36,15 @@ class PairingWorkbench {
     required this.connector,
     required this.launcher,
     required this.sessions,
+    this.openPiBranch,
   });
   final WorkspaceTerminalRegistry registry;
   final WorkspaceShellConnector connector;
   final WorkbenchShellLauncher launcher;
   final AgentCliSessionService sessions;
+
+  /// Replaces Pi child spawning. Only tests set it.
+  final PiBranchOpener? openPiBranch;
 
   Future<Map<String, Object?>> call(
     String paneId,
@@ -50,6 +68,26 @@ class PairingWorkbench {
 
     check();
     switch (action) {
+      case 'mentions':
+        final items = await ChatComposerServices.search(
+          sessions,
+          target,
+          transcripts[paneId]?.rpc?.directory ?? cwd,
+          params['query'] as String,
+          active: valid,
+        );
+        check();
+        return {'items': items};
+      case 'templates':
+        final items = await ChatComposerServices(group.workspaceId).templates();
+        check();
+        return {'items': items};
+      case 'saveTemplate':
+        final ok = await ChatComposerServices(
+          group.workspaceId,
+        ).save((params['item'] as Map).cast<String, String>(), active: valid);
+        check();
+        return {'ok': ok};
       case 'view':
         final mode = PaneMode.values.byName(params['mode'] as String);
         if (mode != entry.view) {
@@ -66,6 +104,8 @@ class PairingWorkbench {
         }
         group.renamePane(paneId, name);
         return {};
+      case 'graph':
+        return pairingGraphCall(group, transcripts, params);
       case 'board':
         return {
           'items': [
@@ -174,14 +214,107 @@ class PairingWorkbench {
           await git.unstage(root, paths);
         }
         return {};
+      case 'forkMessages':
+        {
+          final rpc = transcripts[paneId]?.rpc;
+          if (target.kind != RuntimeKind.local ||
+              rpc is! PiRpcChat ||
+              entry.view != PaneMode.chat ||
+              !AgentTaskBoard.available(rpc.transcript.value)) {
+            throw const FormatException();
+          }
+          final sid = rpc.transcript.value.sessionId;
+          if (sid == null || sid != params['sessionId']) {
+            throw const FormatException();
+          }
+          final messages = await listPiForkMessages(
+            target: target,
+            directory: rpc.directory,
+            sessionId: sid,
+            environment: entry.profile?.environment,
+            openSession: openPiBranch,
+          );
+          check();
+          if (messages == null ||
+              rpc.transcript.value.sessionId != sid ||
+              !identical(transcripts[paneId]?.rpc, rpc) ||
+              entry.view != PaneMode.chat) {
+            throw StateError('Failed to list fork messages');
+          }
+          return {
+            'messages': [
+              for (final message
+                  in messages
+                      .where((m) => _piForkEntryPattern.hasMatch(m.entryId))
+                      .take(_maxForkMessages))
+                {
+                  'entryId': message.entryId,
+                  'text': message.text.length > _maxForkTextLength
+                      ? '${message.text.substring(0, _maxForkTextLength - 1)}…'
+                      : message.text,
+                },
+            ],
+          };
+        }
+      case 'fork':
       case 'history':
       case 'resume':
       case 'launch':
-        final directory = paneSessionDirectory(entry, target);
+        final rpc = transcripts[paneId]?.rpc;
+        final directory = action == 'fork' && rpc != null
+            ? rpc.directory
+            : paneSessionDirectory(entry, target);
         final service = sessions.forProfile(entry.profile?.environment);
         AgentCliSessionRecord? resume;
         String? launch;
-        if (action == 'launch') {
+        if (action == 'fork') {
+          if (target.kind != RuntimeKind.local ||
+              rpc is! PiRpcChat ||
+              entry.view != PaneMode.chat ||
+              !AgentTaskBoard.available(rpc.transcript.value)) {
+            throw const FormatException();
+          }
+          final sid = rpc.transcript.value.sessionId;
+          if (sid == null || sid != params['sessionId']) {
+            throw const FormatException();
+          }
+          final rawEntry = params['entryId'];
+          if (rawEntry != null &&
+              (rawEntry is! String ||
+                  !_piForkEntryPattern.hasMatch(rawEntry))) {
+            throw const FormatException();
+          }
+          final entryId = rawEntry as String?;
+          final cloned = entryId == null
+              ? await clonePiBranch(
+                  target: target,
+                  directory: directory,
+                  sessionId: sid,
+                  environment: entry.profile?.environment,
+                  openSession: openPiBranch,
+                )
+              : await forkPiBranch(
+                  target: target,
+                  directory: directory,
+                  sessionId: sid,
+                  entryId: entryId,
+                  environment: entry.profile?.environment,
+                  openSession: openPiBranch,
+                );
+          check();
+          if (cloned == null ||
+              cloned == sid ||
+              rpc.transcript.value.sessionId != sid ||
+              !identical(transcripts[paneId]?.rpc, rpc) ||
+              entry.view != PaneMode.chat) {
+            throw StateError('Failed to clone');
+          }
+          resume = AgentCliSessionRecord(
+            family: AgentCliFamily.pi,
+            sessionId: cloned,
+          );
+          launch = 'pi';
+        } else if (action == 'launch') {
           launch = params['launch'] as String;
           if (!pairingLaunchOptions.contains(launch)) {
             throw const FormatException();
@@ -223,9 +356,11 @@ class PairingWorkbench {
                 r.family.name == params['family'],
           );
           if (resume.family == AgentCliFamily.codex) launch = 'codex';
+          if (resume.family == AgentCliFamily.pi) launch = 'pi';
         }
         check();
-        if (directory != paneSessionDirectory(entry, target)) {
+        if (action != 'fork' &&
+            directory != paneSessionDirectory(entry, target)) {
           throw StateError('Changed directory');
         }
         final created = await launcher.openAndSelect(

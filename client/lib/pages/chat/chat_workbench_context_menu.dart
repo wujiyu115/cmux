@@ -9,6 +9,7 @@ import 'package:flutter_alacritty/input/term_mode.dart' show anyMouse;
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
+import '../../services/chat/chat_selection.dart';
 import '../../services/terminal/terminal_export.dart';
 
 /// Right-click menu for the chat workbench terminal surface.
@@ -25,6 +26,7 @@ Future<void> showChatWorkbenchTerminalContextMenu({
   required Future<void> Function() onExportScrollback,
   required VoidCallback onDisconnect,
   required Future<void> Function() onRestart,
+  required String workspaceId,
 }) async {
   final mloc = MaterialLocalizations.of(menuContext);
   final hasSelection = terminalController.selectionActive;
@@ -54,6 +56,12 @@ Future<void> showChatWorkbenchTerminalContextMenu({
       value: 'paste',
       icon: Icons.content_paste,
       label: mloc.pasteButtonLabel,
+    ),
+    TpActionMenuSpec.item(
+      value: 'addToChat',
+      icon: Icons.add_comment_outlined,
+      label: menuContext.l10n.chatSelectionAdd,
+      enabled: hasSelection && ChatSelection.hasTargetsFor(workspaceId),
     ),
     TpActionMenuSpec.item(
       value: 'copy',
@@ -113,6 +121,14 @@ Future<void> showChatWorkbenchTerminalContextMenu({
         );
         terminalController.clearSelection();
       }
+    case 'addToChat':
+      final text = terminalController.readSelectionText() ?? '';
+      await ChatSelection.addFromMenu(
+        context: menuContext,
+        workspaceId: workspaceId,
+        text: text,
+        globalPosition: globalPosition,
+      );
     case 'copy':
       final text = terminalController.readSelectionText();
       if (text != null && text.isNotEmpty) {

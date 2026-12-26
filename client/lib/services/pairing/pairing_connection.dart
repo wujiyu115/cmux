@@ -119,6 +119,31 @@ class PairingConnection {
   PairingRpcHandler? _handler;
   StreamSubscription<Uint8List>? _inbound;
   StreamSubscription<void>? _catalogChanges;
+  Timer? _pendingTimer;
+
+  // Coalesce simultaneous approvals without invalidating the workspace tree
+  // (workspace.list can enumerate WSL targets and read from disk).
+  void _queuePending() {
+    if (_phase != _ConnPhase.active) return;
+    if (_catalog.pendingPanes == null && _catalog.activity == null) return;
+    _pendingTimer ??= Timer(const Duration(milliseconds: 75), () {
+      _pendingTimer = null;
+      if (_phase != _ConnPhase.active) return;
+      if (_catalog.pendingPanes != null) {
+        _sendEncryptedJson({
+          'method': 'chat.pending',
+          'params': {'catalogIds': _catalog.pendingCatalogIds()},
+        });
+      }
+      if (_catalog.activity != null) {
+        _sendEncryptedJson({
+          'method': 'activity.state',
+          'params': {'entries': _catalog.activityWire()},
+        });
+      }
+    });
+  }
+
   StreamSubscription<PairingAgentNotice>? _agentNoticeSub;
 
   void start() {
@@ -241,9 +266,10 @@ class PairingConnection {
       paneDefaults: _paneDefaults,
       applyPaneDefaults: _applyPaneDefaults,
     );
-    _catalogChanges = _catalog.changes.listen(
-      (_) => _sendEncryptedJson({'method': 'session.changed'}),
-    );
+    _catalogChanges = _catalog.changes.listen((_) {
+      _sendEncryptedJson({'method': 'session.changed'});
+      _queuePending();
+    });
     // Only reached after auth, so an unauthenticated socket never sees agent
     // activity. Not unit-testable — WsTransport wraps a concrete dart:io
     // WebSocket with no injectable seam (same reason there are no
@@ -255,6 +281,9 @@ class PairingConnection {
       }),
     );
     _phase = _ConnPhase.active;
+    _catalog.pendingPanes?.addListener(_queuePending);
+    _catalog.activity?.addListener(_queuePending);
+    _queuePending();
   }
 
   PairingFrame _decodeEncrypted(Uint8List wire) {
@@ -282,6 +311,9 @@ class PairingConnection {
     appLogger.d('pairing connection closed: $reason');
     _handler?.dispose();
     _handler = null;
+    _pendingTimer?.cancel();
+    _catalog.pendingPanes?.removeListener(_queuePending);
+    _catalog.activity?.removeListener(_queuePending);
     _catalogChanges?.cancel();
     _catalogChanges = null;
     _agentNoticeSub?.cancel();

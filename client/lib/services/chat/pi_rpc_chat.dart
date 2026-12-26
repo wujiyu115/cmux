@@ -1,15 +1,109 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:io';
+import 'pi_idle.dart';
 
 import 'package:flutter/foundation.dart';
 
 import 'chat_transcript_parser.dart';
+import 'pi_tool_progress.dart';
+import 'pi_outbox_controller.dart';
 import 'chat_transcript_row.dart';
 import 'rpc_chat.dart';
 
+// Only send the visible tail back from the worker. Image payloads, complete
+// tool outputs and older turns stay in the worker's decoded JSON graph.
+Map<String, Object?>? _decodeHistory(String line) {
+  final event = RpcChat.decodeLine(line);
+  if (event == null ||
+      event['type'] != 'response' ||
+      event['command'] != 'get_messages' ||
+      event['success'] != true) {
+    return event;
+  }
+  final data = event['data'];
+  final messages = data is Map ? data['messages'] : null;
+  if (messages is! List) return event;
+  event['data'] = {
+    'rows': const PiChatTranscriptParser().parseHistory(messages),
+  };
+  return event;
+}
+
 class PiRpcChat extends RpcChat {
-  PiRpcChat({required super.target, required super.directory, ChatSpawn? spawn})
-    : super(spawn: spawn ?? NativeChatCommand.pi.spawn);
+  PiRpcChat({
+    required super.target,
+    required super.directory,
+    ChatSpawn? spawn,
+    this.idleAllowed,
+    this.idleDelay = const Duration(minutes: 30),
+    this.reopenLocal,
+    this.resumeId,
+  }) : super(
+         spawn:
+             spawn ??
+             ((target, directory) => NativeChatCommand.pi.spawn(
+               target,
+               directory,
+               resumeId: resumeId,
+             )),
+       );
+
+  /// Exact session reopened with --session; never silently accept another.
+  final String? resumeId;
+  final Duration idleDelay;
+  final bool Function()? idleAllowed;
+  final Future<Process> Function(String id)? reopenLocal;
+  final _idleChecks = <String, Completer<Map?>>{};
+  @override
+  Future<Process> openLocal() => _session != null && reopenLocal != null
+      ? reopenLocal!(_session!)
+      : super.openLocal();
+
+  late final PiIdle? idle = idleAllowed == null || reopenLocal == null || remote
+      ? null
+      : PiIdle(
+          delay: idleDelay,
+          eligible: () =>
+              connected &&
+              _ready &&
+              !_busy &&
+              !_stopping &&
+              !_messagesPending &&
+              _dialogs.isEmpty &&
+              _turnOutcome == 'completed' &&
+              _session != null &&
+              _receipts.isEmpty &&
+              _queued == 0 &&
+              _outbox.items.isEmpty &&
+              !_outbox.sending &&
+              idleAllowed!(),
+          suspend: suspendLocal,
+          resume: () {
+            refresh();
+            unawaited(start());
+          },
+          changed: () => refresh(),
+          inspect: () async {
+            final check = Completer<Map?>();
+            final id = _request('get_state');
+            if (!connected) return null;
+            _idleChecks[id] = check;
+            try {
+              return await check.future.timeout(const Duration(seconds: 5));
+            } finally {
+              _idleChecks.remove(id);
+              _requests.remove(id);
+            }
+          },
+        );
+  @override
+  String? get resumeSessionId => resumeId;
+  final _toolProgress = PiToolProgress();
+  bool _actorBusy = false, _messagesPending = false;
+  bool _compacting = false, _autoRetry = false;
+  int _pendingSteers = 0, _pendingFollowUps = 0;
+  String? _activity;
+  int get _queued => _pendingSteers + _pendingFollowUps;
 
   final _state = ValueNotifier(
     const ChatTranscriptSnapshot(family: 'pi', controls: ChatControls()),
@@ -22,6 +116,98 @@ class PiRpcChat extends RpcChat {
   final _timeouts = <String, Timer>{};
   final _models = <String, (String, String)>{};
   final _requests = <String, String>{};
+  final _receipts = <String, (Completer<bool>?, Timer)>{};
+  // Only queue counts added since the last authoritative queue_update can
+  // be rolled back by a rejection or an extension handling the input.
+  final _optimistic = <String>{};
+  String? _starting;
+  String? _turnOutcome;
+  String? _lastStop;
+  bool _stopping = false;
+  int _turnGeneration = 0;
+  final _stopRequests = <String, Completer<bool>>{};
+  late final _outbox = PiOutboxController(
+    changed: () => refresh(),
+    available: () =>
+        _ready &&
+        connected &&
+        !_busy &&
+        !_stopping &&
+        _dialogs.isEmpty &&
+        _receipts.isEmpty,
+    send: (action, text) => dispatchConfirmed(action, text),
+  );
+
+  Future<bool> _stopAndRecover() async {
+    if (_stopping ||
+        _outbox.sending ||
+        !_ready ||
+        !connected ||
+        !_busy ||
+        _receipts.isNotEmpty) {
+      return false;
+    }
+    _stopping = true;
+    _outbox.pause();
+    final generation = epoch;
+    final turn = _turnGeneration;
+    final clear = Completer<bool>();
+    final id = _request('clear_queue');
+    if (!isCurrent(generation)) return false;
+    _stopRequests[id] = clear;
+    refresh();
+    // Keep a timed-out clear request registered: a late response is the only
+    // remaining copy of the text. Never abort a later turn on its behalf.
+    final ok = await clear.future.timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => false,
+    );
+    if (!isCurrent(generation)) return false;
+    var stopped = ok;
+    if (ok && _busy && turn == _turnGeneration) {
+      final abort = Completer<bool>();
+      final abortId = _request('abort');
+      if (!isCurrent(generation)) return false;
+      _stopRequests[abortId] = abort;
+      stopped = await abort.future.timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => false,
+      );
+      _stopRequests.remove(abortId);
+      _requests.remove(abortId);
+    }
+    if (!isCurrent(generation)) return false;
+    _stopping = false;
+    refresh();
+    return stopped;
+  }
+
+  Timer? _startWatch;
+  String? _startProbe;
+
+  void _clearWatch() {
+    _startWatch?.cancel();
+    _startWatch = null;
+    _requests.remove(_startProbe);
+    _startProbe = null;
+  }
+
+  // A successful prompt response only acknowledges acceptance. Probe once if
+  // no lifecycle event follows it. Don't poll healthy sessions or replay input.
+  void _watchForStart() {
+    _startWatch = Timer(const Duration(seconds: 5), () {
+      _startProbe = _request('get_state');
+      if (!connected) return;
+      _startWatch = Timer(const Duration(seconds: 8), () {
+        _clearWatch();
+        _activity = _turnOutcome = 'unconfirmed';
+        _busy = _staysBusy();
+        _outbox.pause();
+        refresh();
+      });
+    });
+  }
+
   List<String> _levels = const [];
   String? _level;
   int? _tokens, _percent;
@@ -31,37 +217,169 @@ class PiRpcChat extends RpcChat {
   int _seq = 0, _message = 0;
 
   @override
+  FutureOr<Map<String, Object?>?> decodeRecord(String line) {
+    if (!_messagesPending) return super.decodeRecord(line);
+    return line.length >= 65536
+        ? compute(_decodeHistory, line)
+        : _decodeHistory(line);
+  }
+
+  @override
   void initialize() {
     _request('get_state');
     _request('get_available_models');
     _request('get_commands');
   }
 
-  void _request(String type, [Map<String, Object?> fields = const {}]) {
+  Map<String, Object?> _payload(String text) => {
+    'message': text,
+    if (images.isNotEmpty)
+      'images': [
+        for (final file in images)
+          {'type': 'image', 'data': file.data, 'mimeType': file.mime},
+      ],
+  };
+
+  bool _staysBusy() =>
+      _actorBusy ||
+      _starting != null ||
+      _startWatch != null ||
+      _queued > 0 ||
+      _messagesPending ||
+      _compacting ||
+      _autoRetry;
+
+  String _request(
+    String type, [
+    Map<String, Object?> fields = const {},
+    Completer<bool>? receipt,
+  ]) {
     final id = 'tp-${++_seq}';
     _requests[id] = type;
+    if (type == 'prompt' || type == 'steer' || type == 'follow_up') {
+      if (type == 'prompt') {
+        _starting = id;
+      } else {
+        _optimistic.add(id);
+      }
+      // Leave room for the paired client's 10s RPC deadline. Never replay an
+      // uncertain input. A real agent_start still owns the running turn.
+      _receipts[id] = (
+        receipt,
+        Timer(const Duration(seconds: 8), () {
+          _requests.remove(id);
+          if (id == _starting && !_actorBusy) {
+            _turnOutcome = 'unconfirmed';
+            _outbox.pause();
+          }
+          _resolve(id, type, accepted: false, handled: false);
+          _busy = _staysBusy();
+          refresh();
+        }),
+      );
+    }
     write({'type': type, 'id': id, ...fields});
+    return id;
+  }
+
+  void _resolve(
+    String id,
+    String command, {
+    required bool accepted,
+    required bool handled,
+  }) {
+    final receipt = _receipts.remove(id);
+    if (receipt == null) return;
+    receipt.$2.cancel();
+    if (_starting == id) {
+      _starting = null;
+      if (!_actorBusy && (!accepted || handled)) {
+        _turnOutcome ??= accepted ? 'completed' : 'failed';
+        if (!accepted) _outbox.pause();
+      }
+      if (accepted && !handled && !_actorBusy && !_autoRetry && !_compacting) {
+        _watchForStart();
+      }
+    }
+    if (_optimistic.remove(id) && (!accepted || handled)) {
+      if (command == 'steer') _pendingSteers--;
+      if (command == 'follow_up') _pendingFollowUps--;
+    }
+    receipt.$1?.complete(accepted);
   }
 
   @override
-  bool act(String action, String value, {String? requestId}) {
-    if (!connected) return false;
+  FutureOr<bool> dispatchConfirmed(
+    String action,
+    String value, {
+    String? requestId,
+  }) {
+    if (action == 'wake' && idle?.sleeping == true) {
+      idle!.wake();
+      return true;
+    }
+    if (action == 'stopRecover') return _stopAndRecover();
+    if (action == 'outbox') {
+      if (!_ready || _messagesPending || !connected || _stopping) return false;
+      return _outbox.edit(value);
+    }
+    if (!const {'send', 'attach', 'steer', 'followUp'}.contains(action)) {
+      return dispatch(action, value, requestId: requestId);
+    }
+    final receipt = Completer<bool>();
+    final sent = action == 'attach'
+        ? withAttachments(value, (text) => act('send', text, receipt: receipt))
+        : act(action, value, receipt: receipt);
+    if (!sent) return false;
+    return receipt.future;
+  }
+
+  @override
+  bool act(
+    String action,
+    String value, {
+    String? requestId,
+    Completer<bool>? receipt,
+  }) {
+    if (!connected || _stopping) return false;
     if (!_ready && action != 'answer' && action != 'cancel') return false;
     switch (action) {
       case 'send':
-        if (_busy || value.trim().isEmpty || _dialogs.isNotEmpty) return false;
+        if (_busy ||
+            _messagesPending ||
+            !_ready ||
+            _dialogs.isNotEmpty ||
+            (value.trim().isEmpty && images.isEmpty)) {
+          return false;
+        }
         _busy = true;
+        _lastStop = _turnOutcome = null;
         _error = null;
-        _request('prompt', {
-          'message': value,
-          if (images.isNotEmpty)
-            'images': [
-              for (final file in images)
-                {'type': 'image', 'data': file.data, 'mimeType': file.mime},
-            ],
-        });
+        _activity = null;
+        _toolProgress.clear();
+        _request('prompt', _payload(value), receipt);
+      case 'steer' || 'followUp':
+        if (!_busy ||
+            !_ready ||
+            _messagesPending ||
+            _dialogs.isNotEmpty ||
+            (value.trim().isEmpty && images.isEmpty) ||
+            (action == 'steer' ? _pendingSteers : _pendingFollowUps) >= 16) {
+          return false;
+        }
+        if (action == 'steer') {
+          _pendingSteers++;
+        } else {
+          _pendingFollowUps++;
+        }
+        _request(
+          action == 'steer' ? 'steer' : 'follow_up',
+          _payload(value),
+          receipt,
+        );
       case 'stop':
-        if (!_busy) return false;
+        if (!_busy && !_actorBusy && _queued == 0) return false;
+        _outbox.pause();
         _request('abort');
       case 'effort':
         if (_busy || !_levels.contains(value)) return false;
@@ -107,25 +425,103 @@ class PiRpcChat extends RpcChat {
   void onRecord(Map<String, Object?> event) {
     switch (event['type']) {
       case 'response':
-        final command = _requests.remove(event['id']);
+        final id = event['id'];
+        if (id is! String) return;
+        final command = _requests[id];
         if (command == null || command != event['command']) return;
+        _requests.remove(id);
+        final data = event['data'] is Map ? event['data'] as Map : const {};
+        final inspection = _idleChecks.remove(id);
+        if (inspection != null) {
+          inspection.complete(
+            event['success'] == true && data['sessionId'] == _session
+                ? data
+                : null,
+          );
+          return;
+        }
+        if (command == 'clear_queue' || command == 'abort') {
+          var ok = event['success'] == true;
+          if (command == 'clear_queue' && ok) {
+            final steering = data['steering'];
+            final follow = data['followUp'];
+            ok = steering is List && follow is List;
+            if (ok) {
+              _optimistic.clear();
+              _pendingSteers = _pendingFollowUps = 0;
+              _outbox.recover([
+                ...steering.whereType<String>(),
+                ...follow.whereType<String>(),
+              ]);
+              _busy = _staysBusy();
+            }
+          }
+          _stopRequests.remove(id)?.complete(ok);
+          if (!ok) _error = event['error'] as String?;
+          break;
+        }
+        if (id == _startProbe) {
+          _clearWatch();
+          if (event['success'] == true && data['sessionId'] != _session) {
+            return fail();
+          }
+          _actorBusy = data['isStreaming'] == true;
+          _compacting = data['isCompacting'] == true;
+          _busy = _staysBusy();
+          if (!_busy) {
+            _activity = _turnOutcome = 'unconfirmed';
+            _outbox.pause();
+          }
+          break;
+        }
+        _resolve(
+          id,
+          command,
+          accepted: event['success'] == true,
+          handled: data['disposition'] == 'handled',
+        );
         if (event['success'] != true) {
-          if (command == 'get_state') return fail();
-          if (command == 'prompt') _busy = false;
+          if (command == 'get_state' || command == 'get_messages') {
+            _error = event['error'] as String?;
+            return fail();
+          }
+          _busy = _staysBusy();
           _error = event['error'] as String?;
           break;
         }
-        final data = event['data'] as Map? ?? const {};
         switch (command) {
           case 'get_state':
             final sid = data['sessionId'] as String?;
-            if (!_ready && _session != null && sid != _session) return fail();
-            handshakeComplete();
+            final expected = _session ?? resumeId;
+            if (expected != null && sid != expected || sid == null) {
+              return fail();
+            }
+            if (!_ready) {
+              _messagesPending = data['messageCount'] != 0;
+              if (_messagesPending) {
+                _request('get_messages');
+              } else {
+                handshakeComplete();
+              }
+            }
             _ready = true;
             _session = sid;
             _model = _modelLabel(data['model']);
             _level = data['thinkingLevel'] as String?;
+            _compacting = data['isCompacting'] == true;
+            _actorBusy = _actorBusy || data['isStreaming'] == true;
+            _busy = _staysBusy();
             _request('get_available_thinking_levels');
+            _request('get_session_stats');
+          case 'get_messages':
+            final rows = data['rows'];
+            if (rows is! List<ChatTranscriptRow>) return fail();
+            _rows
+              ..clear()
+              ..addAll(rows);
+            _messagesPending = false;
+            handshakeComplete();
+            _busy = _staysBusy();
           case 'get_available_thinking_levels':
             _levels = (data['levels'] as List? ?? const [])
                 .whereType<String>()
@@ -158,8 +554,8 @@ class PiRpcChat extends RpcChat {
             _levels = const [];
             _request('get_state');
             _error = null;
-          case 'prompt':
-            if (data['disposition'] == 'handled') _busy = false;
+          case 'prompt' || 'steer' || 'follow_up':
+            _busy = _staysBusy();
         }
       case 'extension_ui_request':
         final method = event['method'];
@@ -180,7 +576,11 @@ class PiRpcChat extends RpcChat {
           }
         }
       case 'agent_start':
-        _busy = true;
+        _turnGeneration++;
+        _clearWatch();
+        _lastStop = _turnOutcome = null;
+        if (_activity == 'unconfirmed') _activity = null;
+        _actorBusy = _busy = true;
       case 'message_update':
         _delta(event['assistantMessageEvent'] as Map);
         refresh(streaming: true);
@@ -189,36 +589,120 @@ class PiRpcChat extends RpcChat {
         final message = event['message'] as Map;
         if (message['role'] == 'assistant') {
           _partial.clear();
-          if (message['stopReason'] == 'error') {
+          _lastStop = message['stopReason'] as String?;
+          if (_lastStop == 'error') {
             _error = message['errorMessage'] as String?;
           }
         }
+        _toolProgress.onRecord(event);
         if (message['role'] == 'toolResult') {
           _result(message['toolCallId'], message['content']);
         } else {
-          _rows.addAll(
-            const PiChatTranscriptParser().parse(
-              utf8.encode(
-                jsonEncode({
-                  'type': 'message',
-                  'id': 'rpc-${_message++}',
-                  'message': message,
-                }),
-              ),
-            ),
-          );
+          _appendMessage(message);
         }
-      case 'tool_execution_end':
-        _result(event['toolCallId'], (event['result'] as Map?)?['content']);
+      case 'tool_execution_start' ||
+          'tool_execution_update' ||
+          'tool_execution_end':
+        _toolProgress.onRecord(event);
+        if (event['type'] == 'tool_execution_end') {
+          _result(event['toolCallId'], (event['result'] as Map?)?['content']);
+        }
       case 'agent_end':
-      case 'agent_settled':
-        if (_busy) _request('get_session_stats');
-        _busy = false;
+        // A low-level run can be followed by auto-retry, compaction or queue.
         _partial.clear();
+        _toolProgress.finish();
+        _busy = _staysBusy();
+        if (!_busy) _request('get_session_stats');
+      case 'queue_update':
+        _optimistic.clear();
+        _pendingSteers = (event['steering'] as List? ?? const []).length.clamp(
+          0,
+          16,
+        );
+        _pendingFollowUps = (event['followUp'] as List? ?? const []).length
+            .clamp(0, 16);
+        _busy = _staysBusy();
+      case 'compaction_start':
+        _clearWatch();
+        _compacting = true;
+        _activity = 'compacting';
+        _busy = true;
+      case 'compaction_end':
+        _compacting = false;
+        _activity = null;
+        _autoRetry = event['willRetry'] == true;
+        if (event['errorMessage'] case final String error) {
+          if (error.isNotEmpty) _error = error;
+        }
+        _busy = _staysBusy();
+      case 'auto_retry_start':
+        _clearWatch();
+        _autoRetry = true;
+        _activity = 'retry';
+        _busy = true;
+        if (event['errorMessage'] case final String error) {
+          if (error.isNotEmpty) _error = error;
+        }
+      case 'auto_retry_end':
+        _autoRetry = false;
+        _activity = null;
+        if (event['success'] == true) {
+          _error = null;
+        } else {
+          _error = event['finalError'] as String? ?? _error;
+          _lastStop = 'error';
+        }
+        _busy = _staysBusy();
+      case 'agent_settled':
+        _turnGeneration++;
+        _turnOutcome = event['aborted'] == true || _lastStop == 'aborted'
+            ? 'cancelled'
+            : _lastStop == null || _lastStop == 'error'
+            ? 'failed'
+            : 'completed';
+        if (_turnOutcome != 'completed') _outbox.pause();
+        _clearWatch();
+        _starting = null;
+        _optimistic.clear();
+        _actorBusy = _compacting = _autoRetry = false;
+        _pendingSteers = _pendingFollowUps = 0;
+        _activity = null;
+        _busy = _staysBusy();
+        if (!_busy) _request('get_session_stats');
+        _partial.clear();
+        _toolProgress.finish(aborted: event['aborted'] == true);
       default:
         return;
     }
     refresh();
+    if (_turnOutcome == 'completed') {
+      _outbox.pump();
+      if (!_busy) idle?.reset();
+    }
+  }
+
+  void _appendMessage(Map message) {
+    final parsed = const PiChatTranscriptParser().parseMessage(
+      message,
+      'rpc-${_message++}',
+    );
+    if (parsed.isEmpty && message['role'] == 'user') {
+      final hasImage =
+          message['content'] is List &&
+          (message['content'] as List).any(
+            (b) => b is Map && b['type'] == 'image',
+          );
+      if (hasImage) {
+        _rows.add(
+          ChatTranscriptRow(
+            id: 'rpc-image-${_message++}',
+            kind: ChatTranscriptRowKind.user,
+            text: '[Image]',
+          ),
+        );
+      }
+    }
+    _rows.addAll(parsed);
   }
 
   String? _modelLabel(Object? model) =>
@@ -280,13 +764,25 @@ class PiRpcChat extends RpcChat {
         contextPercent: _percent,
         files: true,
         images: supportsImages,
-        ready: _ready,
+        ready: _ready && !_messagesPending,
         failed: failed,
         remote: remote,
         model: _model,
         models: _models.keys.toList(),
         commands: _commands,
         dialog: _dialogs.values.firstOrNull,
+        turnOutcome: _turnOutcome,
+        outboxSupported: true,
+        outbox: _outbox.items,
+        outboxPaused: _outbox.paused,
+        outboxSending: _outbox.sending || _stopping,
+        outboxRevision: _outbox.revision,
+        piPhase: idle?.sleeping == true
+            ? 'sleeping'
+            : _activity ?? (_startWatch != null ? 'starting' : null),
+        pendingSteers: _pendingSteers,
+        pendingFollowUps: _pendingFollowUps,
+        workflow: _toolProgress.workflow,
         error: _error,
       ),
     );
@@ -294,18 +790,48 @@ class PiRpcChat extends RpcChat {
 
   @override
   void onDisconnect() {
-    _ready = _busy = false;
+    if (_busy) _turnOutcome = 'unconfirmed';
+    for (final check in _idleChecks.values) {
+      check.complete(null);
+    }
+    _idleChecks.clear();
+    _outbox.disconnect();
+    _stopping = false;
+    for (final request in _stopRequests.values) {
+      request.complete(false);
+    }
+    _stopRequests.clear();
+    _clearWatch();
+    _ready = _busy = _actorBusy = false;
+    _messagesPending = _compacting = _autoRetry = false;
+    _pendingSteers = _pendingFollowUps = 0;
+    _activity = null;
+    _toolProgress.clear();
+    _toolProgress.finish();
+    _starting = null;
+    for (final (receipt, timer) in _receipts.values) {
+      timer.cancel();
+      receipt?.complete(false);
+    }
+    _receipts.clear();
+    _optimistic.clear();
     _requests.clear();
     _partial.clear();
     _dialogs.clear();
     for (final t in _timeouts.values) {
       t.cancel();
     }
+    _timeouts.clear();
   }
 
   @override
   void dispose() {
+    if (_disposedResources) return;
+    _disposedResources = true;
+    idle?.dispose();
     super.dispose();
     _state.dispose();
   }
+
+  bool _disposedResources = false;
 }

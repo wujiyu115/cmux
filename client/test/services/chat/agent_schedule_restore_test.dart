@@ -6,6 +6,7 @@ import 'package:teampilot/models/workspace.dart';
 import 'package:teampilot/models/workspace_terminal_session_spec.dart';
 import 'package:teampilot/services/chat/agent_schedule_restore.dart';
 import 'package:teampilot/services/chat/agent_schedule_store.dart';
+import 'package:teampilot/services/chat/agent_task_board.dart';
 import 'package:teampilot/services/chat/rpc_chat.dart';
 import 'package:teampilot/services/cli/sessions/agent_cli_session_service.dart';
 import 'package:teampilot/services/terminal/terminal_session.dart';
@@ -30,7 +31,16 @@ void main() {
         profile: null,
       );
       store.save(
-        StoredSchedule('saved', destination, 'check', 5, DateTime.now(), true),
+        StoredSchedule(
+          'saved',
+          destination,
+          'check',
+          5,
+          DateTime.now(),
+          true,
+          precheck: AgentPrecheck.gitHeadChanged,
+          gitBaseline: 'abc123',
+        ),
       );
       await store.flushed;
       final spec = WorkspaceTerminalWorkspaceTargetSpec(target.id);
@@ -63,6 +73,11 @@ void main() {
       final entry = first.groupFor('a').entries.single;
       final tasks = first.chatTranscripts.tasks;
       expect(tasks.scheduleFor(entry.id)?.paused, isTrue);
+      expect(
+        tasks.scheduleFor(entry.id)?.precheck,
+        AgentPrecheck.gitHeadChanged,
+      );
+      expect(tasks.scheduleFor(entry.id)?.gitBaseline, 'abc123');
       expect(entry.cwd, '/project');
       expect(entry.session.isRunning, isFalse);
       expect(first.chatTranscripts[entry.id]?.rpc?.target.id, target.id);
@@ -79,6 +94,14 @@ void main() {
       expect(
         second.chatTranscripts.tasks.scheduleFor(current)?.prompt,
         'check',
+      );
+      expect(
+        second.chatTranscripts.tasks.scheduleFor(current)?.precheck,
+        AgentPrecheck.gitHeadChanged,
+      );
+      expect(
+        second.chatTranscripts.tasks.scheduleFor(current)?.gitBaseline,
+        'abc123',
       );
       group.removeEntry(current);
       await second.chatTranscripts.tasks.store!.flushed;

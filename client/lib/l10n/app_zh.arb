@@ -1468,6 +1468,11 @@
   "mobilePaneActions": "窗格操作",
   "mobileSwitchPane": "切换窗格",
   "mobileResumePane": "继续上次的窗格",
+  "mobileTerminalEnter": "回车",
+  "mobilePinned": "已置顶",
+  "mobilePinWorkspace": "在本机置顶",
+  "mobileUnpinWorkspace": "取消本机置顶",
+  "mobilePinFailed": "无法保存置顶工作区。",
   "mobileOfflineReadOnly": "连接中断，当前只读",
   "pairingReconnected": "已重新连接到桌面。",
   "pairingFailed": "配对失败。",
@@ -1743,5 +1748,338 @@
   "chatPaneApproveChanges": "允许这一次文件修改吗？",
   "chatPaneSendFailed": "请求发送失败，请检查连接后重试。",
   "chatModeToChat": "查看对话",
-  "chatModeToTerminal": "查看终端"
+  "chatModeToTerminal": "查看终端",
+  "chatWorkflowProgress": "执行进度",
+  "chatWorkflowTool": "工具",
+  "chatWorkflowStoppedCount": "{count} 个已停止",
+  "chatWorkflowSubagents": "子代理",
+  "chatWorkflowSubagent": "子代理",
+  "chatWorkflowRunningCount": "{count} 个运行中",
+  "chatWorkflowCompletedCount": "{count} 个已完成",
+  "chatWorkflowFailedCount": "{count} 个失败",
+  "chatWorkflowStarting": "启动中",
+  "chatWorkflowRunning": "执行中",
+  "chatWorkflowCompleted": "已完成",
+  "chatWorkflowFailed": "失败",
+  "chatWorkflowStopped": "已停止",
+  "chatWorkflowLastTool": "最近：{tool}",
+  "chatWorkflowToolUses": "{count} 次工具调用",
+  "chatWorkflowTokens": "{count} tokens",
+  "chatWorkflowSeconds": "{count} 秒",
+  "chatWorkflowNoDetail": "暂无详情",
+  "chatImageThumbnailOpen": "查看图片",
+  "chatImageGalleryMore": "更多图片",
+  "chatImageViewerClose": "关闭",
+  "chatImageViewerLoading": "正在加载图片…",
+  "chatImageViewerFailed": "无法显示这张图片。",
+  "chatImageViewerRetry": "重试",
+  "chatImageViewerZoomHint": "滚轮或捏合缩放，拖动平移",
+  "chatTurnChangesChecking": "正在检查变更…",
+  "chatTurnChangesEmpty": "没有文件变更",
+  "chatTurnChangesFailed": "无法检查变更",
+  "chatTurnChangesHide": "收起",
+  "chatTurnChangesMore": "还有 {count} 个",
+  "chatTurnChangesOpen": "源代码管理",
+  "chatTurnChangesPartial": "部分暂存",
+  "chatTurnChangesRefresh": "刷新",
+  "chatTurnChangesRetry": "重试",
+  "chatTurnChangesShow": "展开",
+  "chatTurnChangesSlow": "仍在检查…",
+  "chatTurnChangesStaged": "已暂存",
+  "chatTurnChangesStagedCount": "已暂存 {count}",
+  "chatTurnChangesSubmodule": "子模块",
+  "chatTurnChangesSubmoduleCount": "{count} 个子模块",
+  "chatTurnChangesTurnCount": "本轮改动 {count} 个文件",
+  "chatTurnChangesUnstaged": "未暂存",
+  "chatTurnChangesUnstagedCount": "未暂存 {count}",
+  "chatTurnChangesUntracked": "未跟踪",
+  "chatTurnChangesUntrackedCount": "未跟踪 {count}",
+  "chatTurnChangesWorktreeCount": "工作树改动 {count} 个文件",
+  "chatTurnChangesWorktreeHint": "这里只比较了工作树，其他任务也可能改了这些文件。",
+  "@chatWorkflowRunningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatWorkflowCompletedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatWorkflowFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatWorkflowToolUses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatWorkflowTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatWorkflowSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesStagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesSubmoduleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesTurnCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesUnstagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesUntrackedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@chatTurnChangesWorktreeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatPendingTitle": "待处理请求",
+  "chatWorktreeChanges": "查看工作树变更",
+  "chatPiSteer": "立即引导",
+  "chatPiSteerHint": "把草稿插入当前回合立即处理",
+  "chatPiFollowUp": "下一轮跟进",
+  "chatPiFollowUpHint": "把草稿排队，当前回合结束后发送",
+  "chatPiPendingSteers": "条待引导",
+  "chatPiPendingFollowUps": "条待跟进",
+  "chatPiPhaseStarting": "Pi 已接收消息，等待开始运行…",
+  "chatPiPhaseUnconfirmed": "Pi 已接收消息，但未检测到运行。请先核对会话，再决定是否重发。",
+  "chatPiNumberedOption": "{key} · {option}",
+  "chatPiPhaseRetry": "重试中",
+  "chatPiPhaseCompacting": "正在压缩上下文",
+  "agentActivityInbox": "活动",
+  "agentActivityRunning": "运行中",
+  "agentActivityCompleted": "已完成",
+  "agentActivityFailed": "失败",
+  "agentActivityCancelled": "已取消",
+  "agentActivityUnconfirmed": "未确认",
+  "agentActivityMore": "还有 {count} 项",
+  "chatImageAnnotate": "标注",
+  "chatAnnotationTitle": "标注截图",
+  "chatAnnotationClose": "关闭",
+  "chatAnnotationUndo": "撤销",
+  "chatAnnotationConfirm": "添加到消息",
+  "chatAnnotationDrawHint": "在图片上拖动即可画框",
+  "chatAnnotationNoteLabel": "框 {number}",
+  "chatAnnotationNoteHint": "这个框的备注",
+  "chatAnnotationDelete": "删除框",
+  "chatAnnotationFailed": "无法生成标注图片。",
+  "chatAnnotationFull": "无法把图片添加到草稿。",
+  "chatAnnotationLimit": "这张图片上的标注框太多了。",
+  "chatComposerAssistTemplatesToggle": "提示词模板",
+  "chatComposerAssistTemplateNew": "新建模板",
+  "chatComposerAssistClose": "关闭",
+  "chatComposerAssistTemplatesEmpty": "还没有提示词模板",
+  "chatComposerAssistTemplateInsert": "填入草稿",
+  "chatComposerAssistTemplateDelete": "删除模板",
+  "chatComposerAssistTemplateScopeWorkspace": "工作区",
+  "chatComposerAssistTemplateScopeGlobal": "全局",
+  "chatComposerAssistTemplateIncomplete": "标题和内容不能为空",
+  "chatComposerAssistTemplateTitle": "模板标题",
+  "chatComposerAssistTemplateBody": "模板内容",
+  "chatComposerAssistTemplateCancel": "取消",
+  "chatComposerAssistTemplateSave": "保存",
+  "chatPiFork": "从当前会话创建分支",
+  "chatPiQueueDraft": "加入可编辑待发队列",
+  "chatPiStopCurrent": "只停当前回合，保留 Pi 队列",
+  "chatPiStopRecover": "停止并将 Pi 队列取回为暂停的待发草稿",
+  "agentGraphTitle": "任务依赖",
+  "agentGraphTaskTitle": "任务标题",
+  "agentGraphTaskPrompt": "任务提示词",
+  "agentGraphDependsOn": "依赖任务",
+  "agentGraphWorker": "执行窗格",
+  "agentGraphAdd": "添加任务",
+  "agentGraphConcurrency": "最大并发任务",
+  "agentGraphStart": "运行任务图",
+  "agentGraphPause": "暂停调度",
+  "agentGraphRelease": "释放监听",
+  "agentGraphBlocked": "等待依赖",
+  "agentGraphReady": "就绪",
+  "agentGraphRunning": "运行中",
+  "agentGraphCompleted": "已完成",
+  "agentGraphFailed": "失败",
+  "agentGraphCancelled": "已取消",
+  "agentGraphUnconfirmed": "未确认",
+  "agentGraphRetry": "重试",
+  "agentGraphCancel": "取消",
+  "agentGraphRemove": "移除",
+  "agentGraphEmpty": "还没有任务",
+  "agentGraphInvalid": "请检查标题、提示词和依赖",
+  "agentGraphAttempt": "第 {number} 次",
+  "agentPrecheckSkip": "没有新输入时跳过",
+  "agentPrecheckPause": "失败后暂停",
+  "mobileGraphTab": "任务图",
+  "mobileGraphUnsupported": "当前桌面版本不支持任务图，请在桌面端更新 TeamPilot。",
+  "mobileGraphSummary": "运行中 {running} · 共 {total} 个任务",
+  "mobileGraphPaused": "调度已暂停",
+  "mobileGraphActive": "调度中",
+  "mobileGraphCreate": "新建任务",
+  "mobileGraphTasks": "任务",
+  "agentFailedNotificationTitle": "Agent 执行失败",
+  "agentFailedNotificationBody": "该回合执行失败，打开会话查看详情。",
+  "chatOutboxTitle": "待发消息",
+  "chatOutboxPaused": "已暂停",
+  "chatOutboxPause": "暂停",
+  "chatOutboxResume": "继续",
+  "chatOutboxSendAll": "合并发送",
+  "chatOutboxItemLabel": "待发消息 {index}",
+  "chatOutboxSteerHint": "立即发送这条待发消息",
+  "chatOutboxEditHint": "编辑待发消息",
+  "chatOutboxMoveUpHint": "上移",
+  "chatOutboxMoveDownHint": "下移",
+  "chatOutboxRemoveHint": "移出队列",
+  "chatOutboxSave": "保存",
+  "chatOutboxCancel": "取消",
+  "chatReviewTitle": "Diff 批注",
+  "chatReviewSideLeft": "左侧",
+  "chatReviewSideRight": "右侧",
+  "chatReviewSelectHint": "点击一行，再点另一行选择范围",
+  "chatReviewCommentHint": "希望 Agent 如何修改？",
+  "chatReviewAddNote": "添加批注",
+  "chatReviewDraftLabel": "发送给 Agent 的可编辑草稿",
+  "chatReviewSendToChat": "发送到聊天",
+  "chatReviewNoTarget": "没有可用的聊天窗格",
+  "chatReviewSent": "草稿已填入聊天输入框",
+  "chatReviewSendFailed": "草稿发送失败",
+  "chatReviewStaleChanged": "批注行内容已变化，已拒绝该批注",
+  "chatReviewStaleRemoved": "批注行已从 diff 中消失，已拒绝该批注",
+  "chatSelectionAdd": "添加选区到聊天草稿",
+  "chatSelectionEmpty": "选区为空",
+  "chatSelectionNoTarget": "当前工作区没有可用的聊天草稿",
+  "chatSelectionInserted": "已添加到聊天草稿",
+  "chatPiSleepOn": "允许此 Pi 会话在后台空闲 30 分钟后休眠",
+  "chatPiSleepOff": "关闭此 Pi 会话的自动休眠",
+  "agentGraphIncludeSummaries": "传递前置任务摘要",
+  "agentGraphRequireApproval": "派发前需确认",
+  "agentGraphSummariesTag": "传摘要",
+  "agentGraphApprovalTag": "需审批",
+  "agentGraphAwaitingApproval": "等待审批",
+  "agentGraphApprove": "批准",
+  "agentGraphPersist": "在本机持久化任务图",
+  "agentGraphPersistNotice": "提示词和必要的结果摘要会以明文保存在本机。",
+  "agentGraphPersistUnavailable": "无法使用本机持久化。",
+  "agentGraphSaveFailed": "任务图保存到本机失败。",
+  "agentGraphRestored": "任务图已恢复并暂停。请重新指定窗格。上次中断的任务结果未确认，需手动重试。",
+  "agentScheduleGitGuard": "仅当 Git HEAD 变化时派发",
+  "agentScheduleGitGuardHint": "仅支持本地 Git 仓库。首次检查记录当前提交并跳过。之后只有 HEAD 改变才派发，成功后更新记录。Git 出错时跳过。",
+  "mobileGraphIncludeSummaries": "把前置任务的回复摘录附到本任务",
+  "mobileGraphRequireApproval": "派发前需人工审批",
+  "mobileGraphSharesSummary": "附前置回复",
+  "mobileGraphNeedsApproval": "需审批",
+  "mobileGraphAwaitingApproval": "等待审批",
+  "mobileGraphApprove": "批准",
+  "mobileGraphNeedsWorker": "请指定窗格",
+  "mobileGraphRestored": "已从本机恢复，调度已暂停——请为每个任务重新指定窗格，并手动重试状态未确认的任务。",
+  "mobileGraphPersistentOn": "任务图已保存到电脑。提示词和必要的回复摘录以明文存储。",
+  "mobileGraphPersistentOff": "未在本机保存。",
+  "mobileGraphPersistenceUnavailable": "此桌面版本不支持保存任务图。",
+  "mobileGraphSaveFailed": "任务图保存失败。",
+  "agentWorkspaceTitle": "独立工作树",
+  "agentWorkspaceCreate": "创建独立工作树和新 Pi 窗格",
+  "agentWorkspaceCreateHint": "仅从已提交的 HEAD 创建工作树，保留原窗格，新工作树会保留且不自动清理。",
+  "agentWorkspaceBusy": "处理中…",
+  "agentWorkspaceRetry": "重试",
+  "agentWorkspaceRefresh": "刷新预检",
+  "agentWorkspaceFailed": "工作树操作失败。",
+  "agentWorkspaceBranch": "分支",
+  "agentWorkspacePath": "路径",
+  "agentWorkspaceTargetBranch": "目标分支",
+  "agentWorkspaceTarget": "目标",
+  "agentWorkspaceSource": "源",
+  "agentWorkspaceCommitted": "已提交文件",
+  "agentWorkspacePending": "未提交文件",
+  "agentWorkspaceConflicts": "冲突",
+  "agentWorkspaceTruncated": "文件列表已截断。",
+  "agentWorkspaceDirtyReminder": "仍有未提交的更改，快进前请先提交或丢弃。",
+  "agentWorkspaceMerge": "快进目标分支",
+  "agentWorkspaceMergeConfirmTitle": "确认快进",
+  "agentWorkspaceMergeConfirm": "确认快进",
+  "agentWorkspaceCancel": "取消",
+  "agentWorkspaceMergeBlocked": "仅当任务图暂停、任务已完成、目标树和任务树都干净且可快进时才可发起快进，其余情况只允许预检。",
+  "mobileWorkspacePreview": "电脑上缓存的工作树快照（只读）",
+  "mobileWorkspaceBusy": "正在电脑上刷新快照…",
+  "mobileWorkspaceError": "无法读取电脑上的工作树",
+  "mobileWorkspaceBranch": "分支 {branch} → {target}",
+  "mobileWorkspaceBranchOnly": "分支 {branch}",
+  "mobileWorkspaceMergeUnchanged": "没有需要合并的改动",
+  "mobileWorkspaceMergeFastForward": "可以直接快进",
+  "mobileWorkspaceMergeClean": "可以无冲突合并",
+  "mobileWorkspaceMergeConflict": "存在合并冲突",
+  "mobileWorkspaceMergeUnavailable": "无法判断合并状态",
+  "mobileWorkspaceCommitted": "已提交：{count}",
+  "mobileWorkspacePending": "待提交：{count}",
+  "mobileWorkspaceConflicts": "冲突：{count}",
+  "mobileWorkspaceSourceDirty": "源工作区有未提交的改动",
+  "mobileWorkspaceTruncated": "文件列表已在电脑上截断",
+  "chatPiForkHistory": "从历史消息创建分支",
+  "chatPiForkHistoryTitle": "选择要从哪条消息创建分支",
+  "chatPiForkHistoryHint": "新分支会保留到所选消息为止的对话。",
+  "chatPiForkHistoryEmpty": "还没有可用于创建分支的用户消息。",
+  "chatPiForkHistoryFailed": "无法加载消息历史。",
+  "chatPiForkHistoryPick": "从这里创建分支",
+  "chatPiForkHistoryCancel": "取消",
+  "agentGraphTemplates": "任务模板",
+  "agentGraphTemplateName": "模板名称",
+  "agentGraphTemplateSave": "保存为模板",
+  "agentGraphTemplatePlaintext": "模板名称、任务标题和提示词会以明文保存在本机。",
+  "agentGraphTemplateInvalid": "请先填写模板名称并至少添加一个任务。",
+  "agentGraphTemplateSaveFailed": "模板保存到本机失败。",
+  "agentGraphTemplateEmpty": "还没有保存的模板",
+  "agentGraphTemplateApply": "应用到任务图",
+  "agentGraphTemplateApplied": "已把模板任务添加到任务图",
+  "agentGraphTemplateApplyFailed": "应用模板失败，请先暂停任务图并等待工作区变更完成。",
+  "agentGraphTemplateDelete": "删除模板"
 }

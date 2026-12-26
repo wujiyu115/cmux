@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'chat_transcript_row.dart';
+import 'chat_workflow_tracker.dart';
 import 'rpc_chat.dart';
 import 'streaming_agent_chat.dart';
 
@@ -13,7 +14,13 @@ class ClaudeRpcChat extends StreamingAgentChat {
   }) : super('claude', spawn: spawn ?? NativeChatCommand.claude.spawn);
   final _requests = <String, Map<String, Object?>>{};
   final _partials = <String>[];
+  final _workflow = ChatWorkflowTracker();
   int _block = 0;
+
+  @override
+  ChatWorkflowState? get workflowState =>
+      _workflow.isEmpty ? null : _workflow.snapshot();
+
   void _control(String subtype, [Map<String, Object?> extra = const {}]) {
     final id = 'tp-${++sequence}';
     final request = {'subtype': subtype, ...extra};
@@ -28,33 +35,42 @@ class ClaudeRpcChat extends StreamingAgentChat {
   void onDisconnect() {
     _requests.clear();
     _partials.clear();
+    // A dead process can never finish its tasks; never carry them across a
+    // reconnect.
+    _workflow.clear();
     _block++;
     super.onDisconnect();
   }
 
   @override
-  void send(String text) => write({
-    'type': 'user',
-    'message': {
-      'role': 'user',
-      'content': images.isEmpty
-          ? text
-          : [
-              for (final file in images)
-                {
-                  'type': 'image',
-                  'source': {
-                    'type': 'base64',
-                    'media_type': file.mime,
-                    'data': file.data,
+  void send(String text) {
+    // Each turn gets its own workflow view: the previous turn's tasks are
+    // review material, not live state.
+    _workflow.clear();
+    write({
+      'type': 'user',
+      'message': {
+        'role': 'user',
+        'content': images.isEmpty
+            ? text
+            : [
+                for (final file in images)
+                  {
+                    'type': 'image',
+                    'source': {
+                      'type': 'base64',
+                      'media_type': file.mime,
+                      'data': file.data,
+                    },
                   },
-                },
-              {'type': 'text', 'text': text},
-            ],
-    },
-    'parent_tool_use_id': null,
-    'session_id': session ?? '',
-  });
+                {'type': 'text', 'text': text},
+              ],
+      },
+      'parent_tool_use_id': null,
+      'session_id': session ?? '',
+    });
+  }
+
   @override
   void stop() => _control('interrupt');
   @override
@@ -142,10 +158,14 @@ class ClaudeRpcChat extends StreamingAgentChat {
             detail: jsonEncode(b['input']),
             running: true,
           );
+          if (b['id'] case final String id) {
+            _workflow.onDelegationToolUse(
+              toolUseId: id,
+              toolName: b['name'] as String? ?? '',
+              input: b['input'],
+            );
+          }
         case 'tool_result':
-          final key = 'tool-${b['tool_use_id']}';
-          final row = rows[key];
-          if (row == null) continue;
           final part = b['content'];
           final text = part is List
               ? part
@@ -154,6 +174,16 @@ class ClaudeRpcChat extends StreamingAgentChat {
                     .whereType<String>()
                     .join('\n')
               : part?.toString() ?? '';
+          if (b['tool_use_id'] case final String id) {
+            _workflow.onDelegationToolResult(
+              id,
+              isError: b['is_error'] == true,
+              text: text,
+            );
+          }
+          final key = 'tool-${b['tool_use_id']}';
+          final row = rows[key];
+          if (row == null) continue;
           rows[key] = row.copyWith(
             text: text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
             running: false,
@@ -162,9 +192,37 @@ class ClaudeRpcChat extends StreamingAgentChat {
     }
   }
 
+  /// Subagent traffic: no transcript rows (the main conversation stays the
+  /// main conversation), only the bounded workflow summary.
+  void _subagentRecord(Map<String, Object?> event) {
+    if (event['parent_tool_use_id'] == null) return;
+    final changed = switch (event['type']) {
+      'progress' => _workflow.onProgress(event),
+      'assistant' || 'user' => _workflow.onSubagentMessage(event),
+      'system' => _workflow.onSystem(event),
+      _ => false,
+    };
+    // Subagent streams are chatty; fold bursts into one frame.
+    if (changed) refresh(streaming: true);
+  }
+
   @override
   void onRecord(Map<String, Object?> event) {
-    if (event['parent_tool_use_id'] != null) return;
+    if (event['parent_tool_use_id'] != null) {
+      // A nested tool may still require the user's permission on the parent
+      // control channel. Dispatch it without replacing the parent's session ID.
+      switch (event['type']) {
+        case 'control_request':
+          _permission(event['request_id'] as String, event['request'] as Map);
+          refresh();
+        case 'control_cancel_request':
+          withdraw(event['request_id']);
+          refresh();
+        default:
+          _subagentRecord(event);
+      }
+      return;
+    }
     final sid = event['session_id'];
     if (sid is String && sid.isNotEmpty) {
       if (session != null && session != sid) {
@@ -183,7 +241,20 @@ class ClaudeRpcChat extends StreamingAgentChat {
       case 'system':
         if (event['subtype'] == 'init') {
           model = event['model'] as String? ?? model;
+        } else if (ChatWorkflowTracker.systemTaskSubtypes.contains(
+          event['subtype'],
+        )) {
+          // Task bookkeeping: only a real change is worth a frame. An
+          // unchanged task frame must not republish the whole transcript.
+          if (_workflow.onSystem(event)) refresh(streaming: true);
+          return;
         }
+      case 'progress':
+        if (_workflow.onProgress(event)) {
+          refresh(streaming: true);
+          return;
+        }
+        return;
       case 'stream_event':
         final part = event['event'] as Map;
         if (!busy || part['type'] != 'content_block_delta') return;
@@ -204,6 +275,9 @@ class ClaudeRpcChat extends StreamingAgentChat {
               (event['errors'] as List?)?.join('\n') ??
               event['subtype']?.toString();
         }
+        // The turn is over: nothing can still be running. Finished tasks stay
+        // for review, unfinished ones stop instead of looking alive.
+        _workflow.closeTurn();
         _partials.clear();
         _block++;
         finish();

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
@@ -22,6 +22,7 @@ class DiffToolbar extends StatelessWidget {
     this.showIgnoreWhitespace = true,
     this.fullContext = false,
     required this.onFullContextChanged,
+    this.reviewAction,
     this.showFullContext = false,
     this.onOpenSource,
     this.onSwitchToFile,
@@ -51,6 +52,9 @@ class DiffToolbar extends StatelessWidget {
 
   /// Optional leading title (e.g. file name). Tools stay right-aligned.
   final String? title;
+
+  /// Extra trailing action (e.g. the diff review entry).
+  final Widget? reviewAction;
 
   static const double _actionSize = TpIconButton.kCompactSize;
 
@@ -160,6 +164,10 @@ class DiffToolbar extends StatelessWidget {
               );
             },
           ),
+          if (reviewAction != null) ...[
+            const SizedBox(width: 4),
+            reviewAction!,
+          ],
           if (onSwitchToFile != null) ...[
             const SizedBox(width: 4),
             FileDiffSurfaceToggle(
@@ -289,9 +297,7 @@ class _DiffToolbarIconToggle extends StatelessWidget {
       size: DiffToolbar._actionSize,
       compact: true,
       color: color,
-      backgroundColor: selected
-          ? cs.onSurface.withValues(alpha: 0.12)
-          : null,
+      backgroundColor: selected ? cs.onSurface.withValues(alpha: 0.12) : null,
       onTap: () => onChanged(!selected),
     );
   }

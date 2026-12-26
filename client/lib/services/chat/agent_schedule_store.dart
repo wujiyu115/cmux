@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'agent_profile.dart';
+import 'agent_task_board.dart' show AgentPrecheck;
 import 'rpc_chat.dart';
 
 /// Persistent tasks explicitly start a fresh conversation on the same target.
@@ -23,13 +24,21 @@ class StoredSchedule {
     this.prompt,
     this.minutes,
     this.anchor,
-    this.paused,
-  );
+    this.paused, {
+    this.precheck = AgentPrecheck.none,
+    this.gitBaseline,
+  });
   final String id, prompt;
   final ScheduleTarget destination;
   final int minutes;
   final DateTime anchor;
   final bool paused;
+
+  /// Built-in run gate selected by the user (never a user supplied script).
+  final AgentPrecheck precheck;
+
+  /// Local HEAD commit recorded by [AgentPrecheck.gitHeadChanged].
+  final String? gitBaseline;
 
   String encode() => jsonEncode({
     'workspace': destination.workspace,
@@ -41,6 +50,8 @@ class StoredSchedule {
     'minutes': minutes,
     'anchor': anchor.millisecondsSinceEpoch,
     'paused': paused,
+    if (precheck != AgentPrecheck.none) 'precheck': precheck.name,
+    if (gitBaseline case final head?) 'gitBaseline': head,
   });
 
   factory StoredSchedule.decode(String id, String encoded) {
@@ -63,6 +74,22 @@ class StoredSchedule {
                 !AgentProfile.variables.containsKey(command.name))) {
       throw const FormatException();
     }
+    // Fields added later stay optional so older stored jobs still decode.
+    final rawPrecheck = data['precheck'];
+    final precheck = rawPrecheck is String
+        ? AgentPrecheck.values.asNameMap()[rawPrecheck]
+        : null;
+    if (rawPrecheck != null && precheck == null) {
+      // Never turn an unknown condition into an unconditional schedule.
+      throw const FormatException('Unknown scheduled precheck');
+    }
+    final rawBaseline = data['gitBaseline'];
+    final baseline =
+        rawBaseline is String &&
+            rawBaseline.trim().isNotEmpty &&
+            !rawBaseline.contains('\x00')
+        ? rawBaseline.trim()
+        : null;
     return StoredSchedule(
       id,
       (
@@ -76,6 +103,8 @@ class StoredSchedule {
       minutes,
       DateTime.fromMillisecondsSinceEpoch(data['anchor'] as int),
       data['paused'] as bool,
+      precheck: precheck ?? AgentPrecheck.none,
+      gitBaseline: baseline,
     );
   }
 }

@@ -44,6 +44,16 @@ class PairingWorkbenchFiles {
         !lower.endsWith('.key');
   }
 
+  Future<bool> canMention(List<String> parts) async {
+    if (parts.isEmpty) return false;
+    try {
+      await _resolve(parts);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<String> _resolve(List<String> parts) async {
     final p = fs.pathContext;
     if (parts.length > 40 || !parts.every(allowed) || !p.isAbsolute(root)) {

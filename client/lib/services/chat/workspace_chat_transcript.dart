@@ -59,7 +59,12 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
             target,
             cwd,
             environment: entry.profile!.environment,
+            resumeId: native == NativeChatCommand.pi
+                ? entry.resume?.sessionId
+                : null,
           );
+    final launchTarget = target();
+    final launchDirectory = paneSessionDirectory(entry, launchTarget);
     final reader = ChatTranscriptSession(
       rpc: switch (native) {
         NativeChatCommand.claude => ClaudeRpcChat(
@@ -74,8 +79,18 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
         ),
         NativeChatCommand.pi => PiRpcChat(
           spawn: profiled,
+          idleAllowed: target().kind == RuntimeKind.local
+              ? () => !tasks.keepsAwake(entry.id)
+              : null,
+          reopenLocal: (id) => NativeChatCommand.pi.spawn(
+            launchTarget,
+            launchDirectory,
+            environment: entry.profile?.environment,
+            resumeId: id,
+          ),
           target: target(),
           directory: paneSessionDirectory(entry, target()),
+          resumeId: entry.resume?.sessionId,
         ),
         NativeChatCommand.codex => CodexRpcChat(
           spawn: profiled,
@@ -131,19 +146,20 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
         return client.execute(
           native.remoteCommand(
             rpc.directory,
-            resumeId: rpc.transcript.value.sessionId,
+            resumeId: rpc.transcript.value.sessionId ?? rpc.resumeSessionId,
           ),
         );
       };
     }
     register(entry.id, reader);
+    reader.trackChanges();
     reader.start();
     return reader;
   }
 
   /// Shared desktop and mirror entry point. An RPC pane never falls back to
   /// typing a failed request into the shell.
-  bool perform(
+  FutureOr<bool> perform(
     WorkspaceTerminalEntry entry,
     String action,
     String value, {
@@ -152,7 +168,9 @@ extension WorkspaceChatTranscript on ChatTranscriptRegistry {
     final reader = this[entry.id];
     if (reader == null || entry.view != PaneMode.chat) return false;
     final rpc = reader.rpc;
-    if (rpc != null) return rpc.dispatch(action, value, requestId: requestId);
+    if (rpc != null) {
+      return rpc.dispatchConfirmed(action, value, requestId: requestId);
+    }
     if (!entry.session.transportReadyForIo) return false;
     final snapshot = reader.transcript.value;
     if (action == 'stop') {

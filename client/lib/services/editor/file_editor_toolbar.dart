@@ -14,6 +14,7 @@ import '../../cubits/workbench/workbench_tab.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../utils/session/workspace_tab_session_scope.dart';
 import '../../widgets/app_toast/app_toast.dart';
+import '../chat/chat_selection.dart';
 import '../workspace_dnd/editor_agent_reference_sender.dart';
 
 /// Desktop/mobile context menu for [CodeEditor] (right-click / long-press).
@@ -96,6 +97,26 @@ class FileEditorContextMenuController implements SelectionToolbarController {
                 controller: controller,
                 path: openPath,
                 workspaceId: openWorkspace,
+              ),
+            );
+          },
+        ),
+      if (path != null &&
+          workspaceId != null &&
+          ChatSelection.hasTargetsFor(workspaceId) &&
+          controller.selectedText.trim().isNotEmpty)
+        TpActionMenuSpec.item(
+          icon: Icons.add_comment_outlined,
+          label: l10n.chatSelectionAdd,
+          onAction: () {
+            final openWorkspace = workspaceId;
+            if (openWorkspace == null) return;
+            unawaited(
+              ChatSelection.addFromMenu(
+                context: context,
+                workspaceId: openWorkspace,
+                text: controller.selectedText,
+                globalPosition: anchors.primaryAnchor,
               ),
             );
           },

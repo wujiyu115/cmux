@@ -48,7 +48,7 @@ enum NativeChatCommand {
     final quoted = cwd.replaceAll("'", "'\\''");
     var suffix = '';
     if (resumeId != null && (this == claude || this == pi)) {
-      if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$').hasMatch(resumeId)) {
+      if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$').hasMatch(resumeId)) {
         throw const FormatException('Invalid session identifier');
       }
       suffix = ' ${this == pi ? '--session' : '--resume'} $resumeId';
@@ -60,8 +60,22 @@ enum NativeChatCommand {
     RuntimeTarget target,
     String cwd, {
     Map<String, String>? environment,
+    String? resumeId,
   }) async {
     if (cwd.trim().isEmpty) throw StateError('Missing cwd');
+    final withResume = resumeId == null
+        ? arguments
+        : [
+            ...arguments,
+            '--session',
+            if (this != pi ||
+                !RegExp(
+                  r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$',
+                ).hasMatch(resumeId))
+              throw const FormatException('Invalid Pi session identifier')
+            else
+              resumeId,
+          ];
     switch (target.kind) {
       case RuntimeKind.local:
         var path = executable;
@@ -75,7 +89,7 @@ enum NativeChatCommand {
         }
         return Process.start(
           path,
-          arguments,
+          withResume,
           workingDirectory: cwd,
           environment: environment,
         );
@@ -86,7 +100,7 @@ enum NativeChatCommand {
             distro: target.wslDistro,
             workingDirectory: cwd,
             executable: 'bash',
-            arguments: ['-lc', 'exec $command'],
+            arguments: ['-lc', 'exec $executable ${withResume.join(' ')}'],
           ),
         );
       case RuntimeKind.ssh:
@@ -109,16 +123,33 @@ abstract class RpcChat {
   List<ChatAttachment> _images = const [];
   List<ChatAttachment> get images => _images;
   bool get supportsImages => true;
+
+  /// Session this chat was opened to restore, if any (used before handshake).
+  String? get resumeSessionId => null;
+
+  /// Interactive callers can wait for protocol acceptance. Task scheduling
+  /// retains the synchronous dispatch contract.
+  FutureOr<bool> dispatchConfirmed(
+    String action,
+    String value, {
+    String? requestId,
+  }) => dispatch(action, value, requestId: requestId);
+
   bool dispatch(String action, String value, {String? requestId}) {
     if (action == 'reconnect') return reconnect();
     if (action != 'attach') return act(action, value, requestId: requestId);
+    return withAttachments(value, (text) => act('send', text));
+  }
+
+  @protected
+  bool withAttachments(String value, bool Function(String) send) {
     final input = ChatAttachment.decode(value);
     if (input == null) return false;
     final (text, attachments) = input;
     if (attachments.isNotEmpty && !supportsImages) return false;
     _images = attachments;
     try {
-      return act('send', text);
+      return send(text);
     } finally {
       _images = const [];
     }
@@ -161,6 +192,33 @@ abstract class RpcChat {
   bool get connected =>
       (_process != null || _ssh != null) && !_disposed && !_failed;
 
+  /// Adapters with large handshake records can defer decoding while preserving
+  /// the stream's order and backpressure. Keep small records synchronous.
+  @protected
+  FutureOr<Map<String, Object?>?> decodeRecord(String line) => decodeLine(line);
+
+  static Map<String, Object?>? decodeLine(String line) {
+    try {
+      final record = jsonDecode(line);
+      if (record is Map<String, Object?>) return record;
+    } on FormatException {
+      // An extension may print non-protocol diagnostics on startup.
+    }
+    return null;
+  }
+
+  @protected
+  Future<Process> openLocal() => spawn(target, directory);
+
+  @protected
+  void suspendLocal() {
+    if (!connected || remote) return;
+    _epoch++;
+    _shutdown();
+    _startup = null;
+    refresh();
+  }
+
   Future<void> start() async {
     if (_disposed || _startup != null || _failed) return;
     final generation = ++_epoch;
@@ -185,28 +243,30 @@ abstract class RpcChat {
         stderr = channel.stderr;
         unawaited(channel.done.catchError((Object _) => disconnected()));
       } else {
-        final child = await spawn(target, directory);
-        if (_disposed || _failed) {
+        final child = await openLocal();
+        if (!isCurrent(generation)) {
           child.kill();
           return;
         }
         _process = child;
         stdout = child.stdout;
         stderr = child.stderr;
-        unawaited(child.stdin.done.catchError((Object _) => fail()));
+        unawaited(child.stdin.done.catchError((Object _) => disconnected()));
       }
       unawaited(stderr.drain<void>().catchError((Object _) {}));
       stdout
           .transform(utf8.decoder)
           .transform(const LineSplitter())
+          .asyncMap((line) => isCurrent(generation) ? decodeRecord(line) : null)
           .listen(
-            (line) {
-              if (!isCurrent(generation) || !connected) return;
+            (record) {
+              if (record == null || !isCurrent(generation) || !connected) {
+                return;
+              }
               try {
-                final record = jsonDecode(line);
-                if (record is Map<String, Object?>) onRecord(record);
+                onRecord(record);
               } on FormatException {
-                // An extension may print non-protocol diagnostics on startup.
+                // Ignore malformed extension fields.
               } on TypeError {
                 // Ignore records from incompatible extension versions.
               }

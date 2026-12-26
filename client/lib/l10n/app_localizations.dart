@@ -6355,6 +6355,36 @@ abstract class AppLocalizations {
   /// **'Resume last pane'**
   String get mobileResumePane;
 
+  /// No description provided for @mobileTerminalEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter'**
+  String get mobileTerminalEnter;
+
+  /// No description provided for @mobilePinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get mobilePinned;
+
+  /// No description provided for @mobilePinWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin on this device'**
+  String get mobilePinWorkspace;
+
+  /// No description provided for @mobileUnpinWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin on this device'**
+  String get mobileUnpinWorkspace;
+
+  /// No description provided for @mobilePinFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save pinned workspaces.'**
+  String get mobilePinFailed;
+
   /// No description provided for @mobileOfflineReadOnly.
   ///
   /// In en, this message translates to:
@@ -7950,6 +7980,1458 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the terminal'**
   String get chatModeToTerminal;
+
+  /// No description provided for @chatWorkflowProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Run progress'**
+  String get chatWorkflowProgress;
+
+  /// No description provided for @chatWorkflowTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool'**
+  String get chatWorkflowTool;
+
+  /// No description provided for @chatWorkflowStoppedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} stopped'**
+  String chatWorkflowStoppedCount(int count);
+
+  /// No description provided for @chatWorkflowSubagents.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagents'**
+  String get chatWorkflowSubagents;
+
+  /// No description provided for @chatWorkflowSubagent.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent'**
+  String get chatWorkflowSubagent;
+
+  /// No description provided for @chatWorkflowRunningCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} running'**
+  String chatWorkflowRunningCount(int count);
+
+  /// No description provided for @chatWorkflowCompletedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} done'**
+  String chatWorkflowCompletedCount(int count);
+
+  /// No description provided for @chatWorkflowFailedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String chatWorkflowFailedCount(int count);
+
+  /// No description provided for @chatWorkflowStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting'**
+  String get chatWorkflowStarting;
+
+  /// No description provided for @chatWorkflowRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Working'**
+  String get chatWorkflowRunning;
+
+  /// No description provided for @chatWorkflowCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get chatWorkflowCompleted;
+
+  /// No description provided for @chatWorkflowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get chatWorkflowFailed;
+
+  /// No description provided for @chatWorkflowStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get chatWorkflowStopped;
+
+  /// No description provided for @chatWorkflowLastTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Last: {tool}'**
+  String chatWorkflowLastTool(String tool);
+
+  /// No description provided for @chatWorkflowToolUses.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tool calls'**
+  String chatWorkflowToolUses(int count);
+
+  /// No description provided for @chatWorkflowTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tokens'**
+  String chatWorkflowTokens(int count);
+
+  /// No description provided for @chatWorkflowSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}s'**
+  String chatWorkflowSeconds(int count);
+
+  /// No description provided for @chatWorkflowNoDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'No details yet'**
+  String get chatWorkflowNoDetail;
+
+  /// No description provided for @chatImageThumbnailOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open image'**
+  String get chatImageThumbnailOpen;
+
+  /// No description provided for @chatImageGalleryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More images'**
+  String get chatImageGalleryMore;
+
+  /// No description provided for @chatImageViewerClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get chatImageViewerClose;
+
+  /// No description provided for @chatImageViewerLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading image…'**
+  String get chatImageViewerLoading;
+
+  /// No description provided for @chatImageViewerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not display this image.'**
+  String get chatImageViewerFailed;
+
+  /// No description provided for @chatImageViewerRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get chatImageViewerRetry;
+
+  /// No description provided for @chatImageViewerZoomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll or pinch to zoom, drag to pan'**
+  String get chatImageViewerZoomHint;
+
+  /// No description provided for @chatTurnChangesChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking changes…'**
+  String get chatTurnChangesChecking;
+
+  /// No description provided for @chatTurnChangesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No file changes'**
+  String get chatTurnChangesEmpty;
+
+  /// No description provided for @chatTurnChangesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check changes'**
+  String get chatTurnChangesFailed;
+
+  /// No description provided for @chatTurnChangesHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get chatTurnChangesHide;
+
+  /// No description provided for @chatTurnChangesMore.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String chatTurnChangesMore(int count);
+
+  /// No description provided for @chatTurnChangesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Source Control'**
+  String get chatTurnChangesOpen;
+
+  /// No description provided for @chatTurnChangesPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially staged'**
+  String get chatTurnChangesPartial;
+
+  /// No description provided for @chatTurnChangesRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get chatTurnChangesRefresh;
+
+  /// No description provided for @chatTurnChangesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get chatTurnChangesRetry;
+
+  /// No description provided for @chatTurnChangesShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get chatTurnChangesShow;
+
+  /// No description provided for @chatTurnChangesSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Still checking…'**
+  String get chatTurnChangesSlow;
+
+  /// No description provided for @chatTurnChangesStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged'**
+  String get chatTurnChangesStaged;
+
+  /// No description provided for @chatTurnChangesStagedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} staged'**
+  String chatTurnChangesStagedCount(int count);
+
+  /// No description provided for @chatTurnChangesSubmodule.
+  ///
+  /// In en, this message translates to:
+  /// **'Submodule'**
+  String get chatTurnChangesSubmodule;
+
+  /// No description provided for @chatTurnChangesSubmoduleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} submodules'**
+  String chatTurnChangesSubmoduleCount(int count);
+
+  /// No description provided for @chatTurnChangesTurnCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changed in this turn'**
+  String chatTurnChangesTurnCount(int count);
+
+  /// No description provided for @chatTurnChangesUnstaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstaged'**
+  String get chatTurnChangesUnstaged;
+
+  /// No description provided for @chatTurnChangesUnstagedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unstaged'**
+  String chatTurnChangesUnstagedCount(int count);
+
+  /// No description provided for @chatTurnChangesUntracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Untracked'**
+  String get chatTurnChangesUntracked;
+
+  /// No description provided for @chatTurnChangesUntrackedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} untracked'**
+  String chatTurnChangesUntrackedCount(int count);
+
+  /// No description provided for @chatTurnChangesWorktreeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changed in the work tree'**
+  String chatTurnChangesWorktreeCount(int count);
+
+  /// No description provided for @chatTurnChangesWorktreeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the work tree is compared here, so other tasks may have changed these files too.'**
+  String get chatTurnChangesWorktreeHint;
+
+  /// No description provided for @chatPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending requests'**
+  String get chatPendingTitle;
+
+  /// No description provided for @chatWorktreeChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Review work tree changes'**
+  String get chatWorktreeChanges;
+
+  /// No description provided for @chatPiSteer.
+  ///
+  /// In en, this message translates to:
+  /// **'Steer now'**
+  String get chatPiSteer;
+
+  /// No description provided for @chatPiSteerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the draft into the running turn'**
+  String get chatPiSteerHint;
+
+  /// No description provided for @chatPiFollowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow up'**
+  String get chatPiFollowUp;
+
+  /// No description provided for @chatPiFollowUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue the draft for the next turn'**
+  String get chatPiFollowUpHint;
+
+  /// No description provided for @chatPiPendingSteers.
+  ///
+  /// In en, this message translates to:
+  /// **'pending steers'**
+  String get chatPiPendingSteers;
+
+  /// No description provided for @chatPiPendingFollowUps.
+  ///
+  /// In en, this message translates to:
+  /// **'follow-ups queued'**
+  String get chatPiPendingFollowUps;
+
+  /// No description provided for @chatPiPhaseStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Pi accepted the message. Waiting for it to start…'**
+  String get chatPiPhaseStarting;
+
+  /// No description provided for @chatPiPhaseUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Pi accepted the message, but no run was detected. Check the conversation before resending.'**
+  String get chatPiPhaseUnconfirmed;
+
+  /// No description provided for @chatPiNumberedOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{key} · {option}'**
+  String chatPiNumberedOption(String key, String option);
+
+  /// No description provided for @chatPiPhaseRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying'**
+  String get chatPiPhaseRetry;
+
+  /// No description provided for @chatPiPhaseCompacting.
+  ///
+  /// In en, this message translates to:
+  /// **'Compacting context'**
+  String get chatPiPhaseCompacting;
+
+  /// No description provided for @agentActivityInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get agentActivityInbox;
+
+  /// No description provided for @agentActivityRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get agentActivityRunning;
+
+  /// No description provided for @agentActivityCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get agentActivityCompleted;
+
+  /// No description provided for @agentActivityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get agentActivityFailed;
+
+  /// No description provided for @agentActivityCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get agentActivityCancelled;
+
+  /// No description provided for @agentActivityUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed'**
+  String get agentActivityUnconfirmed;
+
+  /// No description provided for @agentActivityMore.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String agentActivityMore(int count);
+
+  /// No description provided for @chatImageAnnotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Annotate'**
+  String get chatImageAnnotate;
+
+  /// No description provided for @chatAnnotationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Annotate screenshot'**
+  String get chatAnnotationTitle;
+
+  /// No description provided for @chatAnnotationClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get chatAnnotationClose;
+
+  /// No description provided for @chatAnnotationUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get chatAnnotationUndo;
+
+  /// No description provided for @chatAnnotationConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to message'**
+  String get chatAnnotationConfirm;
+
+  /// No description provided for @chatAnnotationDrawHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag on the image to draw a box'**
+  String get chatAnnotationDrawHint;
+
+  /// No description provided for @chatAnnotationNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Box {number}'**
+  String chatAnnotationNoteLabel(int number);
+
+  /// No description provided for @chatAnnotationNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Note for this box'**
+  String get chatAnnotationNoteHint;
+
+  /// No description provided for @chatAnnotationDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete box'**
+  String get chatAnnotationDelete;
+
+  /// No description provided for @chatAnnotationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create the annotated image.'**
+  String get chatAnnotationFailed;
+
+  /// No description provided for @chatAnnotationFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add the image to the draft.'**
+  String get chatAnnotationFull;
+
+  /// No description provided for @chatAnnotationLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many boxes on this image.'**
+  String get chatAnnotationLimit;
+
+  /// No description provided for @chatComposerAssistTemplatesToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt templates'**
+  String get chatComposerAssistTemplatesToggle;
+
+  /// No description provided for @chatComposerAssistTemplateNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New template'**
+  String get chatComposerAssistTemplateNew;
+
+  /// No description provided for @chatComposerAssistClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get chatComposerAssistClose;
+
+  /// No description provided for @chatComposerAssistTemplatesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No prompt templates yet'**
+  String get chatComposerAssistTemplatesEmpty;
+
+  /// No description provided for @chatComposerAssistTemplateInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert into draft'**
+  String get chatComposerAssistTemplateInsert;
+
+  /// No description provided for @chatComposerAssistTemplateDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
+  String get chatComposerAssistTemplateDelete;
+
+  /// No description provided for @chatComposerAssistTemplateScopeWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace'**
+  String get chatComposerAssistTemplateScopeWorkspace;
+
+  /// No description provided for @chatComposerAssistTemplateScopeGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global'**
+  String get chatComposerAssistTemplateScopeGlobal;
+
+  /// No description provided for @chatComposerAssistTemplateIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Title and text are both required'**
+  String get chatComposerAssistTemplateIncomplete;
+
+  /// No description provided for @chatComposerAssistTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Template title'**
+  String get chatComposerAssistTemplateTitle;
+
+  /// No description provided for @chatComposerAssistTemplateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Template text'**
+  String get chatComposerAssistTemplateBody;
+
+  /// No description provided for @chatComposerAssistTemplateCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get chatComposerAssistTemplateCancel;
+
+  /// No description provided for @chatComposerAssistTemplateSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get chatComposerAssistTemplateSave;
+
+  /// No description provided for @chatPiFork.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch into a new chat'**
+  String get chatPiFork;
+
+  /// No description provided for @chatPiQueueDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to editable queue'**
+  String get chatPiQueueDraft;
+
+  /// No description provided for @chatPiStopCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop this turn and keep the Pi queue'**
+  String get chatPiStopCurrent;
+
+  /// No description provided for @chatPiStopRecover.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and move Pi\'s queued text to paused drafts'**
+  String get chatPiStopRecover;
+
+  /// No description provided for @agentGraphTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task dependencies'**
+  String get agentGraphTitle;
+
+  /// No description provided for @agentGraphTaskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task title'**
+  String get agentGraphTaskTitle;
+
+  /// No description provided for @agentGraphTaskPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Task prompt'**
+  String get agentGraphTaskPrompt;
+
+  /// No description provided for @agentGraphDependsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Depends on'**
+  String get agentGraphDependsOn;
+
+  /// No description provided for @agentGraphWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker pane'**
+  String get agentGraphWorker;
+
+  /// No description provided for @agentGraphAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add task'**
+  String get agentGraphAdd;
+
+  /// No description provided for @agentGraphConcurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Max parallel tasks'**
+  String get agentGraphConcurrency;
+
+  /// No description provided for @agentGraphStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Run graph'**
+  String get agentGraphStart;
+
+  /// No description provided for @agentGraphPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop scheduling'**
+  String get agentGraphPause;
+
+  /// No description provided for @agentGraphRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Release listeners'**
+  String get agentGraphRelease;
+
+  /// No description provided for @agentGraphBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for dependencies'**
+  String get agentGraphBlocked;
+
+  /// No description provided for @agentGraphReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get agentGraphReady;
+
+  /// No description provided for @agentGraphRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get agentGraphRunning;
+
+  /// No description provided for @agentGraphCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get agentGraphCompleted;
+
+  /// No description provided for @agentGraphFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get agentGraphFailed;
+
+  /// No description provided for @agentGraphCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get agentGraphCancelled;
+
+  /// No description provided for @agentGraphUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed'**
+  String get agentGraphUnconfirmed;
+
+  /// No description provided for @agentGraphRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get agentGraphRetry;
+
+  /// No description provided for @agentGraphCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get agentGraphCancel;
+
+  /// No description provided for @agentGraphRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get agentGraphRemove;
+
+  /// No description provided for @agentGraphEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks yet'**
+  String get agentGraphEmpty;
+
+  /// No description provided for @agentGraphInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the title, prompt and dependencies'**
+  String get agentGraphInvalid;
+
+  /// No description provided for @agentGraphAttempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt {number}'**
+  String agentGraphAttempt(int number);
+
+  /// No description provided for @agentPrecheckSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip when nothing changed'**
+  String get agentPrecheckSkip;
+
+  /// No description provided for @agentPrecheckPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause after a failure'**
+  String get agentPrecheckPause;
+
+  /// No description provided for @mobileGraphTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Task graph'**
+  String get mobileGraphTab;
+
+  /// No description provided for @mobileGraphUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop version has no task graph. Update TeamPilot on the desktop.'**
+  String get mobileGraphUnsupported;
+
+  /// No description provided for @mobileGraphSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{running} running · {total} tasks'**
+  String mobileGraphSummary(int running, int total);
+
+  /// No description provided for @mobileGraphPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling paused'**
+  String get mobileGraphPaused;
+
+  /// No description provided for @mobileGraphActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling active'**
+  String get mobileGraphActive;
+
+  /// No description provided for @mobileGraphCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'New task'**
+  String get mobileGraphCreate;
+
+  /// No description provided for @mobileGraphTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get mobileGraphTasks;
+
+  /// No description provided for @agentFailedNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent failed'**
+  String get agentFailedNotificationTitle;
+
+  /// No description provided for @agentFailedNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent\'s turn failed. Open the session for details.'**
+  String get agentFailedNotificationBody;
+
+  /// No description provided for @chatOutboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued messages'**
+  String get chatOutboxTitle;
+
+  /// No description provided for @chatOutboxPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get chatOutboxPaused;
+
+  /// No description provided for @chatOutboxPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get chatOutboxPause;
+
+  /// No description provided for @chatOutboxResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get chatOutboxResume;
+
+  /// No description provided for @chatOutboxSendAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge & send'**
+  String get chatOutboxSendAll;
+
+  /// No description provided for @chatOutboxItemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued message {index}'**
+  String chatOutboxItemLabel(int index);
+
+  /// No description provided for @chatOutboxSteerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this queued message now'**
+  String get chatOutboxSteerHint;
+
+  /// No description provided for @chatOutboxEditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit queued message'**
+  String get chatOutboxEditHint;
+
+  /// No description provided for @chatOutboxMoveUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get chatOutboxMoveUpHint;
+
+  /// No description provided for @chatOutboxMoveDownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get chatOutboxMoveDownHint;
+
+  /// No description provided for @chatOutboxRemoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get chatOutboxRemoveHint;
+
+  /// No description provided for @chatOutboxSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get chatOutboxSave;
+
+  /// No description provided for @chatOutboxCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get chatOutboxCancel;
+
+  /// No description provided for @chatReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diff annotations'**
+  String get chatReviewTitle;
+
+  /// No description provided for @chatReviewSideLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get chatReviewSideLeft;
+
+  /// No description provided for @chatReviewSideRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get chatReviewSideRight;
+
+  /// No description provided for @chatReviewSelectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a line, tap another to select a range'**
+  String get chatReviewSelectHint;
+
+  /// No description provided for @chatReviewCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What should the agent change?'**
+  String get chatReviewCommentHint;
+
+  /// No description provided for @chatReviewAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get chatReviewAddNote;
+
+  /// No description provided for @chatReviewDraftLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Editable draft sent to the agent'**
+  String get chatReviewDraftLabel;
+
+  /// No description provided for @chatReviewSendToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to chat'**
+  String get chatReviewSendToChat;
+
+  /// No description provided for @chatReviewNoTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat pane available'**
+  String get chatReviewNoTarget;
+
+  /// No description provided for @chatReviewSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft placed in the chat composer'**
+  String get chatReviewSent;
+
+  /// No description provided for @chatReviewSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not deliver draft'**
+  String get chatReviewSendFailed;
+
+  /// No description provided for @chatReviewStaleChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Anchor lines changed since annotating; note rejected'**
+  String get chatReviewStaleChanged;
+
+  /// No description provided for @chatReviewStaleRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Anchor lines are gone from the diff; note rejected'**
+  String get chatReviewStaleRemoved;
+
+  /// No description provided for @chatSelectionAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add selection to chat draft'**
+  String get chatSelectionAdd;
+
+  /// No description provided for @chatSelectionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection is empty'**
+  String get chatSelectionEmpty;
+
+  /// No description provided for @chatSelectionNoTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat draft available in this workspace'**
+  String get chatSelectionNoTarget;
+
+  /// No description provided for @chatSelectionInserted.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection added to chat draft'**
+  String get chatSelectionInserted;
+
+  /// No description provided for @chatPiSleepOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep this Pi session after 30 minutes in the background'**
+  String get chatPiSleepOn;
+
+  /// No description provided for @chatPiSleepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this Pi session awake'**
+  String get chatPiSleepOff;
+
+  /// No description provided for @agentGraphIncludeSummaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass dependency summaries'**
+  String get agentGraphIncludeSummaries;
+
+  /// No description provided for @agentGraphRequireApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve before dispatch'**
+  String get agentGraphRequireApproval;
+
+  /// No description provided for @agentGraphSummariesTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Summaries'**
+  String get agentGraphSummariesTag;
+
+  /// No description provided for @agentGraphApprovalTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs approval'**
+  String get agentGraphApprovalTag;
+
+  /// No description provided for @agentGraphAwaitingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting approval'**
+  String get agentGraphAwaitingApproval;
+
+  /// No description provided for @agentGraphApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get agentGraphApprove;
+
+  /// No description provided for @agentGraphPersist.
+  ///
+  /// In en, this message translates to:
+  /// **'Persist this graph locally'**
+  String get agentGraphPersist;
+
+  /// No description provided for @agentGraphPersistNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompts and required result summaries are saved in plain text on this machine.'**
+  String get agentGraphPersistNotice;
+
+  /// No description provided for @agentGraphPersistUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Local persistence is unavailable.'**
+  String get agentGraphPersistUnavailable;
+
+  /// No description provided for @agentGraphSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the graph locally.'**
+  String get agentGraphSaveFailed;
+
+  /// No description provided for @agentGraphRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph restored and paused. Assign panes before running. Check interrupted tasks and retry them manually.'**
+  String get agentGraphRestored;
+
+  /// No description provided for @agentScheduleGitGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Only send when Git HEAD changes'**
+  String get agentScheduleGitGuard;
+
+  /// No description provided for @agentScheduleGitGuardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Local repositories only. The first check records HEAD and skips the run. Later checks dispatch only when HEAD changes. Success updates the saved commit. Git errors skip the run.'**
+  String get agentScheduleGitGuardHint;
+
+  /// No description provided for @mobileGraphIncludeSummaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Include excerpts from dependency replies in this task'**
+  String get mobileGraphIncludeSummaries;
+
+  /// No description provided for @mobileGraphRequireApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Require approval before dispatch'**
+  String get mobileGraphRequireApproval;
+
+  /// No description provided for @mobileGraphSharesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes dependency replies'**
+  String get mobileGraphSharesSummary;
+
+  /// No description provided for @mobileGraphNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval required'**
+  String get mobileGraphNeedsApproval;
+
+  /// No description provided for @mobileGraphAwaitingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get mobileGraphAwaitingApproval;
+
+  /// No description provided for @mobileGraphApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get mobileGraphApprove;
+
+  /// No description provided for @mobileGraphNeedsWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign a pane'**
+  String get mobileGraphNeedsWorker;
+
+  /// No description provided for @mobileGraphRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored from this computer. Scheduling is paused — assign a pane to each task and retry any unconfirmed task.'**
+  String get mobileGraphRestored;
+
+  /// No description provided for @mobileGraphPersistentOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this computer: prompts and needed result summaries are stored as plain text.'**
+  String get mobileGraphPersistentOn;
+
+  /// No description provided for @mobileGraphPersistentOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved on this computer.'**
+  String get mobileGraphPersistentOff;
+
+  /// No description provided for @mobileGraphPersistenceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop version cannot save task graphs.'**
+  String get mobileGraphPersistenceUnavailable;
+
+  /// No description provided for @mobileGraphSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the task graph.'**
+  String get mobileGraphSaveFailed;
+
+  /// No description provided for @agentWorkspaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Isolated worktree'**
+  String get agentWorkspaceTitle;
+
+  /// No description provided for @agentWorkspaceCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create worktree and Pi pane'**
+  String get agentWorkspaceCreate;
+
+  /// No description provided for @agentWorkspaceCreateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Creates a new worktree from the committed HEAD only, keeps the original pane open, and keeps the new worktree until you remove it.'**
+  String get agentWorkspaceCreateHint;
+
+  /// No description provided for @agentWorkspaceBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get agentWorkspaceBusy;
+
+  /// No description provided for @agentWorkspaceRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get agentWorkspaceRetry;
+
+  /// No description provided for @agentWorkspaceRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh preflight'**
+  String get agentWorkspaceRefresh;
+
+  /// No description provided for @agentWorkspaceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Worktree operation failed.'**
+  String get agentWorkspaceFailed;
+
+  /// No description provided for @agentWorkspaceBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get agentWorkspaceBranch;
+
+  /// No description provided for @agentWorkspacePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get agentWorkspacePath;
+
+  /// No description provided for @agentWorkspaceTargetBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Target branch'**
+  String get agentWorkspaceTargetBranch;
+
+  /// No description provided for @agentWorkspaceTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get agentWorkspaceTarget;
+
+  /// No description provided for @agentWorkspaceSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get agentWorkspaceSource;
+
+  /// No description provided for @agentWorkspaceCommitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Committed files'**
+  String get agentWorkspaceCommitted;
+
+  /// No description provided for @agentWorkspacePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncommitted files'**
+  String get agentWorkspacePending;
+
+  /// No description provided for @agentWorkspaceConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts'**
+  String get agentWorkspaceConflicts;
+
+  /// No description provided for @agentWorkspaceTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'File list truncated.'**
+  String get agentWorkspaceTruncated;
+
+  /// No description provided for @agentWorkspaceDirtyReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncommitted changes remain. Commit or discard them before fast-forward.'**
+  String get agentWorkspaceDirtyReminder;
+
+  /// No description provided for @agentWorkspaceMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast-forward target branch'**
+  String get agentWorkspaceMerge;
+
+  /// No description provided for @agentWorkspaceMergeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm fast-forward'**
+  String get agentWorkspaceMergeConfirmTitle;
+
+  /// No description provided for @agentWorkspaceMergeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast-forward'**
+  String get agentWorkspaceMergeConfirm;
+
+  /// No description provided for @agentWorkspaceCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get agentWorkspaceCancel;
+
+  /// No description provided for @agentWorkspaceMergeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast-forward is only available when the graph is paused, the task is completed, both trees are clean and the merge is a fast-forward. Otherwise only preflight is allowed.'**
+  String get agentWorkspaceMergeBlocked;
+
+  /// No description provided for @mobileWorkspacePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Worktree snapshot cached on this computer (read-only)'**
+  String get mobileWorkspacePreview;
+
+  /// No description provided for @mobileWorkspaceBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing the snapshot on this computer…'**
+  String get mobileWorkspaceBusy;
+
+  /// No description provided for @mobileWorkspaceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the worktree on this computer'**
+  String get mobileWorkspaceError;
+
+  /// No description provided for @mobileWorkspaceBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch {branch} → {target}'**
+  String mobileWorkspaceBranch(String branch, String target);
+
+  /// No description provided for @mobileWorkspaceBranchOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch {branch}'**
+  String mobileWorkspaceBranchOnly(String branch);
+
+  /// No description provided for @mobileWorkspaceMergeUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to merge'**
+  String get mobileWorkspaceMergeUnchanged;
+
+  /// No description provided for @mobileWorkspaceMergeFastForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Can fast-forward'**
+  String get mobileWorkspaceMergeFastForward;
+
+  /// No description provided for @mobileWorkspaceMergeClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Merges without conflicts'**
+  String get mobileWorkspaceMergeClean;
+
+  /// No description provided for @mobileWorkspaceMergeConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge conflicts'**
+  String get mobileWorkspaceMergeConflict;
+
+  /// No description provided for @mobileWorkspaceMergeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge state unavailable'**
+  String get mobileWorkspaceMergeUnavailable;
+
+  /// No description provided for @mobileWorkspaceCommitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Committed: {count}'**
+  String mobileWorkspaceCommitted(int count);
+
+  /// No description provided for @mobileWorkspacePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending: {count}'**
+  String mobileWorkspacePending(int count);
+
+  /// No description provided for @mobileWorkspaceConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts: {count}'**
+  String mobileWorkspaceConflicts(int count);
+
+  /// No description provided for @mobileWorkspaceSourceDirty.
+  ///
+  /// In en, this message translates to:
+  /// **'Source checkout has uncommitted changes'**
+  String get mobileWorkspaceSourceDirty;
+
+  /// No description provided for @mobileWorkspaceTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer truncated the file list'**
+  String get mobileWorkspaceTruncated;
+
+  /// No description provided for @chatPiForkHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch from a message'**
+  String get chatPiForkHistory;
+
+  /// No description provided for @chatPiForkHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a message to branch from'**
+  String get chatPiForkHistoryTitle;
+
+  /// No description provided for @chatPiForkHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The new branch keeps the conversation up to the message you pick.'**
+  String get chatPiForkHistoryHint;
+
+  /// No description provided for @chatPiForkHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No user messages to branch from yet.'**
+  String get chatPiForkHistoryEmpty;
+
+  /// No description provided for @chatPiForkHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the message history.'**
+  String get chatPiForkHistoryFailed;
+
+  /// No description provided for @chatPiForkHistoryPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch here'**
+  String get chatPiForkHistoryPick;
+
+  /// No description provided for @chatPiForkHistoryCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get chatPiForkHistoryCancel;
+
+  /// No description provided for @agentGraphTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Task templates'**
+  String get agentGraphTemplates;
+
+  /// No description provided for @agentGraphTemplateName.
+  ///
+  /// In en, this message translates to:
+  /// **'Template name'**
+  String get agentGraphTemplateName;
+
+  /// No description provided for @agentGraphTemplateSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as template'**
+  String get agentGraphTemplateSave;
+
+  /// No description provided for @agentGraphTemplatePlaintext.
+  ///
+  /// In en, this message translates to:
+  /// **'Template names, task titles and prompts are saved in plain text on this machine.'**
+  String get agentGraphTemplatePlaintext;
+
+  /// No description provided for @agentGraphTemplateInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a template name and add at least one task first.'**
+  String get agentGraphTemplateInvalid;
+
+  /// No description provided for @agentGraphTemplateSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the template locally.'**
+  String get agentGraphTemplateSaveFailed;
+
+  /// No description provided for @agentGraphTemplateEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved templates yet'**
+  String get agentGraphTemplateEmpty;
+
+  /// No description provided for @agentGraphTemplateApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to graph'**
+  String get agentGraphTemplateApply;
+
+  /// No description provided for @agentGraphTemplateApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Template tasks added to the graph'**
+  String get agentGraphTemplateApplied;
+
+  /// No description provided for @agentGraphTemplateApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply the template. Pause the graph and wait for workspace changes to finish.'**
+  String get agentGraphTemplateApplyFailed;
+
+  /// No description provided for @agentGraphTemplateDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
+  String get agentGraphTemplateDelete;
 }
 
 class _AppLocalizationsDelegate

@@ -63,6 +63,14 @@ class MobileKeyboardToolbar extends StatelessWidget {
                 ),
               ),
               TpIconButton(
+                key: AppKeys.mobileToolbarKey('enter'),
+                icon: Icons.keyboard_return_rounded,
+                tooltip: context.l10n.mobileTerminalEnter,
+                size: barHeight,
+                iconSize: _iconSize,
+                onTap: context.read<MobileToolbarCubit>().enter,
+              ),
+              TpIconButton(
                 key: AppKeys.mobileToolbarComposerButton,
                 icon: Icons.chat_bubble_outline,
                 tooltip: context.l10n.mobileComposerOpen,
@@ -173,7 +181,8 @@ class _CapStripState extends State<_CapStrip> {
           // it.
           final position = _controller.hasClients ? _controller.position : null;
           final fadeStart = (position?.pixels ?? 0) > 0;
-          final fadeEnd = position != null &&
+          final fadeEnd =
+              position != null &&
               position.hasContentDimensions &&
               position.pixels < position.maxScrollExtent;
           // The ShaderMask is unconditional and the gradient degenerates instead:
@@ -192,12 +201,7 @@ class _CapStripState extends State<_CapStrip> {
                 Colors.white,
                 fadeEnd ? Colors.transparent : Colors.white,
               ],
-              stops: [
-                0,
-                fadeStart ? fade : 0,
-                fadeEnd ? 1 - fade : 1,
-                1,
-              ],
+              stops: [0, fadeStart ? fade : 0, fadeEnd ? 1 - fade : 1, 1],
             ).createShader(bounds),
             child: strip,
           );

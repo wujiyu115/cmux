@@ -11,14 +11,15 @@ import 'package:teampilot/services/storage/app_storage.dart';
 import 'package:teampilot/services/storage/runtime_context.dart';
 import '../../../support/in_memory_filesystem.dart';
 
-RuntimeContext _context(Filesystem fs) => RuntimeContext(
-  target: RuntimeTarget.local(),
-  filesystem: fs,
-  home: '/home/u',
-  cwd: '/home/u',
-  appDataRoot: '/home/u/.app',
-  paths: AppPaths('/home/u/.app'),
-);
+RuntimeContext _context(Filesystem fs, {RuntimeTarget? target}) =>
+    RuntimeContext(
+      target: target ?? RuntimeTarget.local(),
+      filesystem: fs,
+      home: '/home/u',
+      cwd: '/home/u',
+      appDataRoot: '/home/u/.app',
+      paths: AppPaths('/home/u/.app'),
+    );
 
 void main() {
   test(
@@ -700,6 +701,77 @@ void main() {
       expect(records.single.family, AgentCliFamily.pi);
       expect(records.single.title, 'chat mode on windows');
     });
+
+    test(
+      'a Pi config root with a leading tilde expands against the target home',
+      () async {
+        final fs = InMemoryFilesystem();
+        const path =
+            '/home/u/custom-pi/sessions/--home-u-proj--/'
+            '2026-11-09T13-14-26-493Z_01a1c072-1d3c-73e6-b7c7-f72c319f58d1.jsonl';
+        await fs.writeBytes(path, utf8.encode(piHead(prompt: 'custom root')));
+        final records =
+            await PiAgentCliSessionAdapter(
+              configRoot: '~/custom-pi',
+            ).listSessions(
+              AgentCliSessionQuery(
+                context: _context(fs),
+                directory: '/home/u/proj',
+              ),
+            );
+        expect(records.single.title, 'custom root');
+      },
+    );
+
+    test(
+      'desktop Pi environment is isolated from SSH, WSL and other index scopes',
+      () async {
+        final fs = InMemoryFilesystem();
+        for (final root in ['custom', '.pi/agent']) {
+          await fs.writeBytes(
+            '/home/u/$root/sessions/--home-u-proj--/2026-11-09T13-14-26-493Z_01a1c072-1d3c-73e6-b7c7-f72c319f58d1.jsonl',
+            utf8.encode(piHead(prompt: root)),
+          );
+        }
+        AgentCliSessionService configured(String root) =>
+            AgentCliSessionService(
+              resolveContext: (target) async => _context(fs, target: target),
+              adapters: AgentCliSessionService.defaultAgentCliSessionAdapters(
+                environment: {'PI_CODING_AGENT_DIR': root},
+              ),
+            );
+        final service = configured('~/custom');
+        final local = RuntimeTarget.local();
+        for (final target in [
+          local,
+          RuntimeTarget.ssh('a', label: 'a'),
+          RuntimeTarget.wsl('dev'),
+        ]) {
+          final records = await service.listSessions(
+            target: target,
+            directory: '/home/u/proj',
+            family: AgentCliFamily.pi,
+          );
+          expect(
+            records.single.title,
+            target == local ? 'custom' : '.pi/agent',
+          );
+          if (target != local) expect(service.historyScope(target), isEmpty);
+        }
+        expect(
+          service.historyScope(local),
+          isNot(configured('~/other').historyScope(local)),
+        );
+        expect(
+          service.historyScope(local),
+          isNot(
+            service
+                .forProfile({'PI_CODING_AGENT_DIR': '~/custom'})
+                .historyScope(local),
+          ),
+        );
+      },
+    );
 
     test('other projects and non-jsonl entries are ignored', () async {
       final fs = InMemoryFilesystem();

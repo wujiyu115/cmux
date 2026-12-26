@@ -12,10 +12,74 @@ import 'package:teampilot/services/chat/rpc_chat.dart';
 import 'package:teampilot/services/terminal/terminal_session.dart';
 import 'package:teampilot/services/terminal/workspace_terminal_registry.dart';
 import 'package:teampilot/widgets/workspace_terminal/agent_board.dart';
+import 'package:teampilot/widgets/workspace_terminal/pending_agents.dart';
 
 class _Agent extends Mock implements RpcChat {}
 
 void main() {
+  testWidgets(
+    'one live actionable dialog per pane, no rebuild for text streaming or stale listeners',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final registry = WorkspaceTerminalRegistry();
+      final group = registry.groupFor('work');
+      final chats = registry.chatTranscripts;
+      addTearDown(registry.disposeAll);
+      final agent = _Agent();
+      when(() => agent.directory).thenReturn('/work');
+      final state = ValueNotifier(const ChatTranscriptSnapshot());
+      when(() => agent.transcript).thenReturn(state);
+      final entry = group.addEntry(
+        cwd: '/work',
+        spec: const WorkspaceTerminalLocalSpec('/bin/bash'),
+        session: TerminalSession(
+          executable: '/bin/bash',
+          validateLaunch: false,
+          parseExecutable: false,
+        ),
+        select: true,
+      );
+      final session = ChatTranscriptSession(
+        paneId: entry.id,
+        resolveContext: (_) async => throw StateError('unused'),
+        target: () => RuntimeTarget.local(),
+        directory: () => '/work',
+        startedAt: DateTime.now(),
+        rpc: agent,
+      );
+      var updates = 0;
+      chats.pendingPanes.addListener(() => updates++);
+      chats.register(entry.id, session);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: PendingAgents(group: group, registry: chats),
+          ),
+        ),
+      );
+      const dialog = ChatControls(ready: true, dialog: {'id': 'a'});
+      state.value = const ChatTranscriptSnapshot(controls: dialog);
+      state.value = const ChatTranscriptSnapshot(controls: dialog, busy: true);
+      await tester.pump();
+      expect(updates, 1);
+      expect(find.byIcon(Icons.pending_actions), findsOneWidget);
+      state.value = const ChatTranscriptSnapshot(
+        controls: ChatControls(failed: true, dialog: {'id': 'a'}),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.pending_actions), findsNothing);
+      state.value = const ChatTranscriptSnapshot(controls: dialog);
+      chats.unregister(entry.id, dispose: false);
+      state.value = const ChatTranscriptSnapshot(controls: dialog, busy: true);
+      expect(chats.pendingPanes.value, isEmpty);
+      expect(updates, 4);
+      session.dispose();
+      state.dispose();
+    },
+  );
   testWidgets(
     'board searches current sessions and previews only the selected answer',
     (tester) async {

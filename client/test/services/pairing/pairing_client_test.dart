@@ -29,6 +29,41 @@ class _Socket implements WsTransport {
 
 void main() {
   test(
+    'idle chat replies reuse row identity but refresh mode and never cross panes',
+    () async {
+      final client = PairingClient();
+      addTearDown(client.close);
+      var id = 0;
+      Future<PairingChatView> read(String pane, Map<String, Object?> reply) {
+        final pending = client.chatView(pane);
+        client.debugHandleJson({'id': ++id, 'result': reply});
+        return pending;
+      }
+
+      const full = {
+        'mode': 'chat',
+        'revision': 1,
+        'transcript': {'rows': [], 'busy': true},
+      };
+      const idle = {'mode': 'terminal', 'revision': 1, 'unchanged': true};
+      final first = await read('a', full);
+      final next = await read('a', idle);
+      expect(first.transcript, isNotNull);
+      expect(next.transcript, same(first.transcript));
+      expect(next.isChat, isFalse);
+      await expectLater(read('b', idle), throwsFormatException);
+      await read('a', full);
+      client.unsubscribe(42);
+      await expectLater(read('a', idle), throwsFormatException);
+      final legacy = await read('a', {
+        'mode': 'chat',
+        'transcript': {'rows': []},
+      });
+      expect(legacy.transcript, isNotNull);
+      expect((await read('a', {'mode': 'terminal'})).transcript, isNull);
+    },
+  );
+  test(
     'snapshot and first live bytes survive a delayed mirror mount',
     () async {
       final client = PairingClient();

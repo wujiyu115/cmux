@@ -2,10 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../services/chat/chat_review.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_typography_scale.dart';
 import '../../utils/ui/app_keys.dart';
+import '../../widgets/diff/diff_review_sheet.dart';
 import 'pairing_nav_bar.dart';
+
+String? mirrorDraftScope(PairingClientCubit cubit) {
+  final id = cubit.state.activeCatalogId;
+  return id == null
+      ? null
+      : 'mirror:${identityHashCode(cubit)}:${cubit.state.connectGeneration}:$id';
+}
 
 /// Read-only unified diff of one changed file in the mirrored pane's repository.
 ///
@@ -44,6 +53,28 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
     _load();
   }
 
+  late final String? _scope = mirrorDraftScope(widget.cubit);
+  String? get _workspaceId {
+    final key = _scope;
+    if (key == null ||
+        key != mirrorDraftScope(widget.cubit) ||
+        ChatReviewDrafts.instance.targetsFor(key).isEmpty) {
+      return null;
+    }
+    return key;
+  }
+
+  Future<void> _openReview(String workspaceId) {
+    return showDiffReviewSheet(
+      context,
+      workspaceId: workspaceId,
+      path: widget.path,
+      loadDiff: () async => _workspaceId == workspaceId
+          ? await widget.cubit.gitDiff(widget.path)
+          : null,
+    );
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -64,6 +95,7 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
 
   @override
   Widget build(BuildContext context) {
+    final workspaceId = _workspaceId;
     return Scaffold(
       key: AppKeys.pairingMirrorDiffPage,
       body: SafeArea(
@@ -79,6 +111,28 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
                 onTap: _load,
               ),
             ),
+            if (workspaceId != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.l10n.chatReviewTitle,
+                        style: appMonoTextStyle(
+                          context,
+                          fontSize: context.appTypography.bodySmall,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _openReview(workspaceId),
+                      icon: const Icon(Icons.rate_review_outlined, size: 18),
+                      label: Text(context.l10n.chatReviewAddNote),
+                    ),
+                  ],
+                ),
+              ),
             Expanded(child: _buildBody(context)),
           ],
         ),
@@ -102,7 +156,9 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            _failed ? context.l10n.pairingDiffFailed : context.l10n.pairingDiffEmpty,
+            _failed
+                ? context.l10n.pairingDiffFailed
+                : context.l10n.pairingDiffEmpty,
             textAlign: TextAlign.center,
             style: TextStyle(color: cs.onSurfaceVariant),
           ),
@@ -116,10 +172,8 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: lines.length,
-      itemBuilder: (context, index) => _DiffLine(
-        text: lines[index],
-        style: style,
-      ),
+      itemBuilder: (context, index) =>
+          _DiffLine(text: lines[index], style: style),
     );
   }
 }
@@ -139,18 +193,9 @@ class _DiffLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final (Color? background, Color foreground) = switch (_kindOf(text)) {
-      _DiffLineKind.added => (
-        cs.primary.withValues(alpha: 0.14),
-        cs.onSurface,
-      ),
-      _DiffLineKind.removed => (
-        cs.error.withValues(alpha: 0.12),
-        cs.onSurface,
-      ),
-      _DiffLineKind.hunk => (
-        cs.surfaceContainerHighest,
-        cs.onSurfaceVariant,
-      ),
+      _DiffLineKind.added => (cs.primary.withValues(alpha: 0.14), cs.onSurface),
+      _DiffLineKind.removed => (cs.error.withValues(alpha: 0.12), cs.onSurface),
+      _DiffLineKind.hunk => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
       _DiffLineKind.header => (null, cs.onSurfaceVariant),
       _DiffLineKind.context => (null, cs.onSurface),
     };

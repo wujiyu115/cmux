@@ -12,6 +12,29 @@ class _TestCubit extends PairingClientCubit {
   _TestCubit() : super(settings: InMemoryPairingSettingsRepository());
   void set(PairingClientState s) => emit(s);
 
+  final _pins = <String>{};
+  @override
+  Set<String> get pinnedWorkspaceIds => _pins;
+  @override
+  Future<bool> toggleWorkspacePin(String workspaceId) async {
+    if (!_pins.remove(workspaceId)) _pins.add(workspaceId);
+    emit(
+      state.copyWith(
+        pairedDesktops: [
+          PairedDesktop(
+            id: 'test',
+            name: 'test',
+            wsUrls: const [],
+            hostPublicKeyB64: '',
+            deviceToken: '',
+            pinnedWorkspaceIds: {..._pins},
+          ),
+        ],
+      ),
+    );
+    return true;
+  }
+
   int retries = 0;
   @override
   void retryNow() => retries++;
@@ -94,6 +117,108 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'pins move once, search reveals collapsed matches, unpin restores group',
+    (tester) async {
+      cubit.set(
+        const PairingClientState(
+          phase: PairingClientPhase.connected,
+          groups: [PairingGroup(id: 'g', name: 'Projects', order: 1)],
+          workspaces: [
+            _wsA,
+            PairingWorkspaceNode(
+              workspaceId: 'b',
+              title: 'Second',
+              groupId: 'g',
+            ),
+          ],
+        ),
+      );
+      await pump(tester);
+      await tester.tap(find.byTooltip('Pin on this device').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Second'), findsOneWidget);
+      expect(find.text('Projects'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Second')).dy,
+        lessThan(tester.getTopLeft(find.text('Workspace A')).dy),
+      );
+      await tester.tap(find.text('Pinned'));
+      await tester.pumpAndSettle();
+      expect(find.text('Second'), findsNothing);
+      final search = find.byKey(AppKeys.pairingWorkspaceSearchField);
+      await tester.enterText(search, 'second');
+      await tester.pump();
+      expect(find.text('Second'), findsOneWidget);
+      await tester.tap(find.byTooltip('Unpin on this device'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pinned'), findsNothing);
+      expect(find.textContaining('Projects'), findsOneWidget);
+      expect(cubit.deletedWorkspaces, isEmpty);
+    },
+  );
+
+  testWidgets('large groups only mount the viewport and cache', (tester) async {
+    cubit.set(
+      PairingClientState(
+        phase: PairingClientPhase.connected,
+        groups: const [PairingGroup(id: 'g', name: 'Projects', order: 1)],
+        workspaces: [
+          for (var i = 0; i < 1000; i++)
+            PairingWorkspaceNode(
+              workspaceId: '$i',
+              title: 'Workspace $i',
+              groupId: 'g',
+            ),
+        ],
+      ),
+    );
+    await pump(tester);
+    expect(
+      find
+          .byIcon(Icons.push_pin_outlined, skipOffstage: false)
+          .evaluate()
+          .length,
+      inInclusiveRange(1, 30),
+    );
+    expect(find.text('Workspace 999', skipOffstage: false), findsNothing);
+    await tester.enterText(
+      find.byKey(AppKeys.pairingWorkspaceSearchField),
+      'workspace 999',
+    );
+    await tester.pump();
+    expect(find.text('Workspace 999'), findsOneWidget);
+  });
+
+  testWidgets(
+    'pending badge reaches a collapsed workspace and hides stale requests',
+    (tester) async {
+      cubit.set(
+        const PairingClientState(
+          phase: PairingClientPhase.connected,
+          workspaces: [_wsA],
+          pendingChats: {'ws:p1', 'closed'},
+        ),
+      );
+      await pump(tester);
+      expect(find.text('Pending requests'), findsOneWidget);
+      await tester.tap(find.text('Pending requests'));
+      await tester.pump();
+      expect(cubit.activated, [_pane]);
+      cubit.set(cubit.state.copyWith(pendingChats: {'ws:p1', 'ws:p2'}));
+      await tester.pump();
+      await tester.tap(find.text('Pending requests'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('zsh'));
+      await tester.pumpAndSettle();
+      expect(cubit.activated, [_pane, _secondPane]);
+      cubit.set(cubit.state.copyWith(pendingChats: {'closed'}));
+      expect(cubit.state.pendingPanes, isEmpty);
+      await tester.pumpAndSettle();
+      expect(find.text('Pending requests'), findsNothing);
+    },
+  );
 
   testWidgets('empty tree shows the no-workspaces notice', (tester) async {
     cubit.set(
