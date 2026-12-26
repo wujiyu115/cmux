@@ -18,6 +18,8 @@ class PendingAgents extends StatelessWidget {
   void _open(String id, {required bool focusChat}) {
     final pane = group.entryById(id);
     if (pane == null) return;
+    // Only an RPC approval needs the chat view. A terminal-hook waiting row or
+    // any other activity edge opens the pane in its current view.
     if (focusChat && pane.view != PaneMode.chat) group.togglePaneView(id);
     group.activeId = id;
   }
@@ -132,18 +134,22 @@ class PendingAgents extends StatelessWidget {
 
   static IconData _icon(AgentActivityKind kind) => switch (kind) {
     AgentActivityKind.running => Icons.autorenew,
+    AgentActivityKind.waiting => Icons.hourglass_top,
     AgentActivityKind.completed => Icons.check_circle_outline,
     AgentActivityKind.failed => Icons.error_outline,
     AgentActivityKind.cancelled => Icons.cancel_outlined,
     AgentActivityKind.unconfirmed => Icons.help_outline,
+    AgentActivityKind.interrupted => Icons.pause_circle_outline,
   };
 
   static String _label(AppLocalizations l10n, AgentActivityKind kind) =>
       switch (kind) {
         AgentActivityKind.running => l10n.agentActivityRunning,
+        AgentActivityKind.waiting => l10n.agentWaiting,
         AgentActivityKind.completed => l10n.agentActivityCompleted,
         AgentActivityKind.failed => l10n.agentActivityFailed,
         AgentActivityKind.cancelled => l10n.agentActivityCancelled,
         AgentActivityKind.unconfirmed => l10n.agentActivityUnconfirmed,
+        AgentActivityKind.interrupted => l10n.inboxInterrupted,
       };
 }

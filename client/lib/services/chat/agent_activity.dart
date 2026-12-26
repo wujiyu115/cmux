@@ -8,10 +8,12 @@ const agentActivityTtl = Duration(minutes: 20);
 
 enum AgentActivityKind {
   running,
+  waiting,
   completed,
   failed,
   cancelled,
-  unconfirmed;
+  unconfirmed,
+  interrupted;
 
   static AgentActivityKind? parse(Object? raw) {
     if (raw is! String) return null;
@@ -26,7 +28,9 @@ enum AgentActivityKind {
   static AgentActivityKind? fromOutcome(String? outcome) =>
       outcome == null || outcome == 'running' ? null : parse(outcome);
 
-  bool get isFinished => this != running;
+  /// Running and waiting entries are live and never expire; every other kind
+  /// is a completed edge kept only for [agentActivityTtl].
+  bool get isFinished => this != running && this != waiting;
 }
 
 class AgentActivityEntry {
@@ -34,6 +38,7 @@ class AgentActivityEntry {
     required this.kind,
     required this.id,
     required this.atMs,
+    this.key,
   });
 
   final AgentActivityKind kind;
@@ -44,8 +49,13 @@ class AgentActivityEntry {
   /// Epoch millis (UTC) of the edge that created the entry.
   final int atMs;
 
+  /// Host-local identity of the edge that produced this entry. Only used to
+  /// merge repeated terminal snapshots without reviving or resetting an entry;
+  /// never sent over the wire (it can carry no more than seat/edge ids).
+  final String? key;
+
   AgentActivityEntry withId(String other) =>
-      AgentActivityEntry(kind: kind, id: other, atMs: atMs);
+      AgentActivityEntry(kind: kind, id: other, atMs: atMs, key: key);
 
   Map<String, Object?> toWire() => {
     'catalogId': id,

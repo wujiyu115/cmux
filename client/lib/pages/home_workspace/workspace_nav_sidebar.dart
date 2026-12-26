@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,10 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../cubits/agent_attention_cubit.dart';
 import '../../cubits/chat_cubit.dart';
 import '../../cubits/workspace_groups_cubit.dart';
+import '../../cubits/session_inbox_cubit.dart';
+import '../../models/session_inbox_item.dart';
+import '../../widgets/notification/session_navigation.dart';
+import 'workspace_session_navigation.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/workspace.dart';
 import '../../models/workspace_accent.dart';
@@ -48,10 +53,43 @@ class WorkspaceNavSidebar extends StatefulWidget {
 
 class _WorkspaceNavSidebarState extends State<WorkspaceNavSidebar> {
   final _searchController = TextEditingController();
+  final _inbox = SessionInboxCubit();
   String _query = '';
+  WorkspaceTerminalRegistry? _registry;
+  Listenable? _sessionChanges;
+  bool _queued = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final registry = context.read<WorkspaceTerminalRegistry?>();
+    if (identical(registry, _registry)) return;
+    _sessionChanges?.removeListener(_queueUpdate);
+    _registry = registry;
+    _sessionChanges = registry == null
+        ? null
+        : Listenable.merge([
+            registry.changes,
+            registry.chatTranscripts.activity.entries,
+            registry.chatTranscripts.pendingPanes,
+          ]);
+    _sessionChanges?.addListener(_queueUpdate);
+  }
+
+  // A registry mutation can occur during another widget's build.
+  void _queueUpdate() {
+    if (_queued) return;
+    _queued = true;
+    scheduleMicrotask(() {
+      _queued = false;
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
+    _sessionChanges?.removeListener(_queueUpdate);
+    _inbox.close();
     _searchController.dispose();
     super.dispose();
   }
@@ -60,8 +98,9 @@ class _WorkspaceNavSidebarState extends State<WorkspaceNavSidebar> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    final activeWorkspaceId =
-        WorkspaceTabRef.fromLocation(widget.location)?.workspaceId;
+    final activeWorkspaceId = WorkspaceTabRef.fromLocation(
+      widget.location,
+    )?.workspaceId;
     final openIds = widget.openTabs.map((t) => t.workspaceId).toSet();
     final workspaces = context.select<ChatCubit, List<Workspace>>(
       (c) => c.state.workspaces,
@@ -70,6 +109,9 @@ class _WorkspaceNavSidebarState extends State<WorkspaceNavSidebar> {
       (c) => c.state.groups,
     );
 
+    final index = WorkspacePaneIndex(_registry, {
+      for (final ws in workspaces) ws.workspaceId: ws.localizedName(l10n),
+    });
     final query = _query.trim().toLowerCase();
     final filtered = query.isEmpty
         ? workspaces
@@ -87,8 +129,12 @@ class _WorkspaceNavSidebarState extends State<WorkspaceNavSidebar> {
             groups: groups,
             activeWorkspaceId: activeWorkspaceId,
             openIds: openIds,
+            index: index,
           )
-        : [for (final w in filtered) _row(context, w, activeWorkspaceId, openIds)];
+        : [
+            for (final w in filtered)
+              _row(context, w, activeWorkspaceId, openIds, index),
+          ];
 
     return Container(
       decoration: BoxDecoration(
@@ -97,87 +143,110 @@ class _WorkspaceNavSidebarState extends State<WorkspaceNavSidebar> {
           right: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TpInput(
-                    controller: _searchController,
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                      hintText: l10n.workspaceNavSearchHint,
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        size: context.tpIconSizes.sm,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      prefixIconConstraints: const BoxConstraints(
-                        minWidth: 34,
-                        minHeight: 34,
+      child: SessionNavigation(
+        inbox: _inbox,
+        panes: index.panes,
+        items: index.items,
+        selectedId: activeWorkspaceId == null
+            ? null
+            : _registry?.groupOf(activeWorkspaceId)?.activeId,
+        onOpen: (pane) async => revealWorkspaceSession(context, pane),
+        workspaces: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 2),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TpInput(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      decoration: InputDecoration(
+                        hintText: l10n.workspaceNavSearchHint,
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          size: context.tpIconSizes.sm,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 34,
+                          minHeight: 34,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                TpIconButton(
-                  icon: Icons.add_rounded,
-                  tooltip: l10n.newWorkspace,
-                  onTap: () => showHomeNewWorkspaceDialog(
-                    context,
-                    chatCubit: context.read<ChatCubit>(),
-                    repository: context.read<SessionRepository>(),
+                  const SizedBox(width: 6),
+                  TpIconButton(
+                    icon: Icons.add_rounded,
+                    tooltip: l10n.newWorkspace,
+                    onTap: () => showHomeNewWorkspaceDialog(
+                      context,
+                      chatCubit: context.read<ChatCubit>(),
+                      repository: context.read<SessionRepository>(),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _NavRow(
-              icon: Icons.home_filled,
-              label: l10n.homeWorkspaceMainWindow,
-              active: activeWorkspaceId == null,
-              onTap: widget.onHomeTap,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: _NavRow(
+                icon: Icons.home_filled,
+                label: l10n.homeWorkspaceMainWindow,
+                active: activeWorkspaceId == null,
+                onTap: widget.onHomeTap,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.5)),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              children: sections,
+            const SizedBox(height: 6),
+            Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.5)),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                children: sections,
+              ),
             ),
-          ),
-          Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.5)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            child: _NavRow(
-              icon: Icons.create_new_folder_outlined,
-              label: l10n.workspaceNavNewGroup,
-              onTap: () => _createGroup(context),
+            Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.5)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+              child: _NavRow(
+                icon: Icons.create_new_folder_outlined,
+                label: l10n.workspaceNavNewGroup,
+                onTap: () => _createGroup(context),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  _WorkspaceNavRow _row(
+  Widget _row(
     BuildContext context,
     Workspace workspace,
     String? activeWorkspaceId,
     Set<String> openIds,
-  ) => _WorkspaceNavRow(
-    workspace: workspace,
-    active: workspace.workspaceId == activeWorkspaceId,
-    closable: openIds.contains(workspace.workspaceId),
-    onTap: () => HomeTabScope.openInTab(context, workspace.workspaceId),
-    onClose: () => widget.onCloseTab(workspace.workspaceId),
+    WorkspacePaneIndex index,
+  ) => WorkspaceSessionBranch(
+    key: ValueKey(workspace.workspaceId),
+    panes: index.byWorkspace[workspace.workspaceId] ?? const <InboxPane>[],
+    signals: index.signals,
+    selectedId: workspace.workspaceId == activeWorkspaceId
+        ? _registry?.groupOf(workspace.workspaceId)?.activeId
+        : null,
+    onOpen: (pane) {
+      if (!revealWorkspaceSession(context, pane)) return;
+      final item = index.signals[pane.id];
+      if (item != null) _inbox.markRead(item);
+    },
+    child: _WorkspaceNavRow(
+      workspace: workspace,
+      active: workspace.workspaceId == activeWorkspaceId,
+      closable: openIds.contains(workspace.workspaceId),
+      onTap: () => HomeTabScope.openInTab(context, workspace.workspaceId),
+      onClose: () => widget.onCloseTab(workspace.workspaceId),
+    ),
   );
 
   List<Widget> _buildSections({
@@ -186,12 +255,14 @@ class _WorkspaceNavSidebarState extends State<WorkspaceNavSidebar> {
     required List<WorkspaceGroup> groups,
     required String? activeWorkspaceId,
     required Set<String> openIds,
+    required WorkspacePaneIndex index,
   }) {
     final groupIds = groups.map((g) => g.id).toSet();
     final byGroup = <String, List<Workspace>>{};
     final ungrouped = <Workspace>[];
     for (final workspace in workspaces) {
-      if (workspace.groupId.isNotEmpty && groupIds.contains(workspace.groupId)) {
+      if (workspace.groupId.isNotEmpty &&
+          groupIds.contains(workspace.groupId)) {
         byGroup.putIfAbsent(workspace.groupId, () => []).add(workspace);
       } else {
         ungrouped.add(workspace);
@@ -199,13 +270,17 @@ class _WorkspaceNavSidebarState extends State<WorkspaceNavSidebar> {
     }
 
     Widget row(Workspace workspace) =>
-        _row(context, workspace, activeWorkspaceId, openIds);
+        _row(context, workspace, activeWorkspaceId, openIds, index);
 
     final sections = <Widget>[];
     for (final group in groups) {
       final members = byGroup[group.id] ?? const [];
       sections.add(
-        _GroupHeader(group: group, count: members.length, isFirst: group == groups.first),
+        _GroupHeader(
+          group: group,
+          count: members.length,
+          isFirst: group == groups.first,
+        ),
       );
       if (!group.collapsed) {
         sections.addAll(members.map(row));
@@ -470,7 +545,10 @@ class _GroupHeaderState extends State<_GroupHeader> {
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: accent,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -584,7 +662,9 @@ class _GroupHeaderState extends State<_GroupHeader> {
           context,
           current: group.accent,
         );
-        if (pick != null) await groupsCubit.setGroupAccent(group.id, pick.accent);
+        if (pick != null) {
+          await groupsCubit.setGroupAccent(group.id, pick.accent);
+        }
       case 'up':
         await groupsCubit.move(group.id, -1);
       case 'down':

@@ -6,6 +6,7 @@ import 'package:teampilot/l10n/app_localizations.dart';
 import 'package:teampilot/repositories/pairing_settings_repository.dart';
 import 'package:teampilot/pages/pairing/pairing_session_list_page.dart';
 import 'package:teampilot/services/pairing/pairing_client.dart';
+import 'package:teampilot/services/chat/agent_activity.dart';
 import 'package:teampilot/utils/ui/app_keys.dart';
 
 class _TestCubit extends PairingClientCubit {
@@ -39,10 +40,12 @@ class _TestCubit extends PairingClientCubit {
   @override
   void retryNow() => retries++;
 
+  bool openSucceeds = false;
   final List<PairingSessionNode> activated = [];
   @override
   Future<void> activateAndOpen(PairingSessionNode node) async {
     activated.add(node);
+    if (openSucceeds) emit(state.copyWith(activeCatalogId: node.catalogId));
   }
 
   final List<String> deletedWorkspaces = [];
@@ -117,6 +120,86 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'inbox reaches the correct live session, stale rows disappear and a later event is unread again',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      AgentActivityEntry done(int at) => AgentActivityEntry(
+        id: 'ws:p2',
+        kind: AgentActivityKind.completed,
+        atMs: at,
+      );
+      cubit.set(
+        PairingClientState(
+          phase: PairingClientPhase.connected,
+          workspaces: const [_wsA],
+          pendingChats: const {'ws:p1'},
+          activities: [
+            done(now),
+            AgentActivityEntry(
+              id: 'ws:p1',
+              kind: AgentActivityKind.running,
+              atMs: now,
+            ),
+          ],
+        ),
+      );
+      await pump(tester);
+      Future<void> tap(String key) async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('session-nav-notifications');
+      expect(
+        find.byKey(const ValueKey('session-inbox-row-ws:p1')),
+        findsOneWidget,
+      );
+      await tap('session-inbox-row-ws:p2');
+      expect(cubit.activated.single, _secondPane);
+      expect(cubit.sessionInbox.state.readKeys, isEmpty);
+      cubit.openSucceeds = true;
+      await tap('session-inbox-row-ws:p2');
+      expect(cubit.sessionInbox.state.readKeys, hasLength(1));
+      expect(
+        find.byKey(const ValueKey('session-inbox-row-ws:p2')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('session-inbox-unread-ws:p2')),
+        findsNothing,
+      );
+      await tester.tap(find.byTooltip('Clear read'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('session-inbox-row-ws:p2')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('session-inbox-row-ws:p1')),
+        findsOneWidget,
+      );
+      cubit.set(cubit.state.copyWith(activities: [done(now + 1)]));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('session-inbox-unread-ws:p2')),
+        findsOneWidget,
+      );
+      await tap('session-nav-sessions');
+      await tap('session-list-ws:p1');
+      expect(cubit.activated.last, _pane);
+      cubit.set(cubit.state.copyWith(reconnecting: true));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('session-list-ws:p2')));
+      await tester.pump();
+      expect(cubit.activated.last, _pane);
+    },
+  );
 
   testWidgets(
     'pins move once, search reveals collapsed matches, unpin restores group',

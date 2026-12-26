@@ -7,6 +7,7 @@ import '../../models/terminal_split.dart';
 import '../../models/terminal_surface.dart';
 import '../../models/workspace_terminal_session_spec.dart';
 import '../chat/agent_profile.dart';
+import '../chat/rpc_chat.dart';
 import '../chat/chat_transcript_registry.dart';
 import '../cli/sessions/agent_cli_sessions.dart';
 import '../../pages/home_workspace/home_workspace_route.dart';
@@ -81,6 +82,9 @@ class WorkspaceTerminalEntry {
 
   /// Captured at creation. Settings changes apply only to future panes.
   final String chatAgentCommand;
+  // A default terminal can carry an unused chat preference. Only explicitly
+  // launched CLI panes should derive a session label from that command.
+  bool _launchedCli = false;
   final AgentCliSessionRecord? resume;
   AgentProfile? _profile;
   AgentProfile? get profile => _profile;
@@ -268,6 +272,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     bool followWorkspace = false,
     PaneMode mode = PaneMode.terminal,
     String chatAgentCommand = '',
+    bool launchCli = false,
     AgentCliSessionRecord? resume,
     AgentProfile? profile,
   }) {
@@ -282,6 +287,7 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
       chatAgentCommand: chatAgentCommand,
     );
     entry._profile = profile;
+    entry._launchedCli = launchCli;
     _entries.add(entry);
     final surface = TerminalSurface.single(
       id: _uuid.v4(),
@@ -529,6 +535,26 @@ class WorkspaceTerminalGroup extends ChangeNotifier {
     );
   }
 
+  /// Shared desktop / pairing label. A user rename wins over the launch
+  /// family. Never use an arbitrary command line (which may contain secrets).
+  String sessionTitle(WorkspaceTerminalEntry entry) {
+    final surface = surfaceForPane(entry.id);
+    final explicit = surface?.paneNames[entry.id]?.trim() ?? '';
+    if (explicit.isNotEmpty) return explicit;
+    final tab = surface?.name.trim() ?? '';
+    if (tab.isNotEmpty && tab != entry.titleLabel.trim()) return tab;
+    final command = entry.startsAgent || entry._launchedCli
+        ? entry.chatAgentCommand
+        : '';
+    final agent =
+        NativeChatCommand.parse(command) ??
+        NativeChatCommand.values
+            .where((a) => a.executable == command)
+            .firstOrNull;
+    if (agent != null) return agent.executable;
+    return entry.titleLabel.isEmpty ? entry.cwd : entry.titleLabel;
+  }
+
   /// `workspace · pane` label for notifications raised by [paneId]. Falls back
   /// to whichever half is known; empty when neither is. Pane name precedence:
   /// explicit pane name → renamed tab ([renameSurface]) → spec label.
@@ -635,7 +661,11 @@ class WorkspaceTerminalRegistry {
     () {
       final group = WorkspaceTerminalGroup(
         workspaceId: workspaceId,
-        onPaneDisposed: chatTranscripts.unregister,
+        onPaneDisposed: (id) {
+          // Shell-only panes can have activity even without a chat reader.
+          chatTranscripts.activity.remove(id);
+          chatTranscripts.unregister(id);
+        },
         onViewChanged: (entry) {
           final reader = chatTranscripts[entry.id];
           if (reader == null || reader.rpc != null || entry.startsAgent) return;

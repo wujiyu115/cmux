@@ -11,6 +11,7 @@ import '../cubits/app_bootstrap_cubit.dart';
 import 'app_data_bootstrap.dart';
 import '../cubits/app_update_cubit.dart';
 import '../cubits/agent_attention_cubit.dart';
+import '../cubits/terminal_activity_projection.dart';
 import '../cubits/chat_cubit.dart';
 import '../services/agent_status/agent_status_http_handler.dart';
 import '../services/agent_status/agent_attention_state.dart';
@@ -513,6 +514,7 @@ Future<AppShell> buildAppShell({
   }
   final agentStatusSeatLookup = AgentStatusSeatLookup();
   final agentAttentionCubit = AgentAttentionCubit();
+  bindTerminalActivity(agentAttentionCubit, workspaceTerminalRegistry);
   // Agent-attention edges destined for paired phones. Owned here rather than by
   // the pairing stack so it survives LanPairingServer being rebuilt on every
   // enable toggle; never closed, like the registry listener further down.
@@ -1486,9 +1488,7 @@ List<SessionCatalogEntry> _workspaceCatalogEntries(
         SessionCatalogEntry(
           PairedSessionRef(
             catalogId: PairedSessionRef.paneCatalogId(entry.id),
-            title:
-                group.surfaceForPane(entry.id)?.paneNames[entry.id] ??
-                (entry.titleLabel.isEmpty ? entry.cwd : entry.titleLabel),
+            title: group.sessionTitle(entry),
             subtitle: entry.cwd,
             workspaceId: group.workspaceId,
             paneId: entry.id,

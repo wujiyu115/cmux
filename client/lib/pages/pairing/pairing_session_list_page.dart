@@ -3,7 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
-import '../../services/chat/agent_activity.dart';
+import '../../models/session_inbox_item.dart';
+import '../../widgets/notification/session_navigation.dart';
 import '../../services/pairing/pairing_client.dart';
 import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
@@ -61,6 +62,7 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
           !identical(a.activities, b.activities) ||
           !identical(a.targets, b.targets) ||
           !identical(a.pairedDesktops, b.pairedDesktops) ||
+          a.connectGeneration != b.connectGeneration ||
           a.activeCatalogId != b.activeCatalogId ||
           a.activeHostName != b.activeHostName ||
           a.activatingKey != b.activatingKey ||
@@ -72,11 +74,29 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
         final visible = _visibleWorkspaces(state);
         final recent = cubit.recentPane;
         final pending = state.pendingPanes;
-        final feed = state.activityFeed;
-        final livePanes = state.workspaces
-            .expand((w) => w.panes)
-            .where((p) => p.live)
-            .length;
+        final panes = <InboxPane>[
+          for (final ws in state.workspaces)
+            for (final pane in ws.panes)
+              if (pane.live && (pane.catalogId?.isNotEmpty ?? false))
+                (
+                  id: pane.catalogId!,
+                  workspaceId: ws.workspaceId,
+                  workspace: ws.title,
+                  title: pane.title.isEmpty
+                      ? (pane.isChat
+                            ? l10n.newPaneModeChat
+                            : l10n.newPaneModeTerminal)
+                      : pane.title,
+                  chat: pane.isChat,
+                ),
+        ];
+        final items = SessionInboxItem.collect(
+          panes: panes,
+          pending: state.reconnecting ? const {} : state.pendingChats,
+          activities: state.activityFeed.map((e) => e.entry),
+        );
+        final signals = {for (final item in items) item.id: item};
+        final livePanes = panes.length;
         final liveWorkspaces = state.workspaces
             .where((w) => w.panes.any((p) => p.live))
             .length;
@@ -95,153 +115,186 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                 if (!widget.embedded || state.activeCatalogId == null)
                   PairingReconnectStrip(cubit: cubit),
                 Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: cubit.refreshWorkspaces,
-                    child: CustomScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-                          sliver: SliverList.list(
-                            children: [
-                              if (pending.isNotEmpty && _query.isEmpty)
-                                ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                  child: SessionNavigation(
+                    mobile: true,
+                    inbox: cubit.sessionInbox,
+                    panes: panes,
+                    items: items,
+                    enabled: !state.reconnecting && state.activatingKey == null,
+                    selectedId: state.activeCatalogId,
+                    onOpen: (pane) =>
+                        _openLive(cubit, pane, state.connectGeneration),
+                    workspaces: Column(
+                      children: [
+                        Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: cubit.refreshWorkspaces,
+                            child: CustomScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              slivers: [
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    8,
+                                    14,
+                                    0,
                                   ),
-                                  leading: Badge.count(
-                                    count: pending.length,
-                                    child: const Icon(Icons.pending_actions),
+                                  sliver: SliverList.list(
+                                    children: [
+                                      if (pending.isNotEmpty && _query.isEmpty)
+                                        ListTile(
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                              ),
+                                          leading: Badge.count(
+                                            count: pending.length,
+                                            child: const Icon(
+                                              Icons.pending_actions,
+                                            ),
+                                          ),
+                                          title: Text(
+                                            l10n.chatPendingTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          subtitle: Text(
+                                            pending.first.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          trailing: const Icon(
+                                            Icons.chevron_right,
+                                          ),
+                                          onTap: () =>
+                                              _reviewPending(cubit, pending),
+                                        ),
+                                      if (recent != null &&
+                                          state.activeCatalogId == null &&
+                                          _query.isEmpty)
+                                        Card.filled(
+                                          color: mobileCardColor(context),
+                                          margin: const EdgeInsets.only(
+                                            bottom: 12,
+                                          ),
+                                          child: ListTile(
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 14,
+                                                ),
+                                            leading: Icon(
+                                              Icons.history_rounded,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.primary,
+                                            ),
+                                            title: Text(
+                                              recent.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            subtitle: Text(
+                                              l10n.mobileResumePane,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            trailing: const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              size: 20,
+                                            ),
+                                            enabled: !state.reconnecting,
+                                            onTap: () =>
+                                                cubit.activateAndOpen(recent),
+                                          ),
+                                        ),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${l10n.pairingWorkspaces}  ${visible.length}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.titleSmall,
+                                            ),
+                                          ),
+                                          _FilterButton(
+                                            active: _onlineOnly,
+                                            compact: widget.embedded,
+                                            badgeCount: liveWorkspaces,
+                                            onTap: () => setState(
+                                              () => _onlineOnly = !_onlineOnly,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      if (state.workspaces.isEmpty)
+                                        _EmptyNotice(
+                                          text: l10n.pairingNoWorkspaces,
+                                        )
+                                      else if (visible.isEmpty)
+                                        _EmptyNotice(
+                                          text:
+                                              l10n.pairingNoMatchingWorkspaces,
+                                        ),
+                                    ],
                                   ),
-                                  title: Text(
-                                    l10n.chatPendingTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    pending.first.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  trailing: const Icon(Icons.chevron_right),
-                                  onTap: () => _reviewPending(cubit, pending),
                                 ),
-                              if (feed.isNotEmpty && _query.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _ActivityCard(
-                                    items: feed,
-                                    enabled: !state.reconnecting,
-                                    onTap: (item) => _openActivity(cubit, item),
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    0,
+                                    14,
+                                    20,
+                                  ),
+                                  sliver: _WorkspaceTree(
+                                    workspaces: visible,
+                                    groups: state.groups,
+                                    pinned: cubit.pinnedWorkspaceIds,
+                                    search: _query.trim().isNotEmpty,
+                                    tile: (ws, pinned) => _workspaceTile(
+                                      context,
+                                      state,
+                                      ws,
+                                      cubit,
+                                      pinned,
+                                      signals,
+                                    ),
                                   ),
                                 ),
-                              if (recent != null &&
-                                  state.activeCatalogId == null &&
-                                  _query.isEmpty)
-                                Card.filled(
-                                  color: mobileCardColor(context),
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                    ),
-                                    leading: Icon(
-                                      Icons.history_rounded,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                    ),
-                                    title: Text(
-                                      recent.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      l10n.mobileResumePane,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    trailing: const Icon(
-                                      Icons.arrow_forward_rounded,
-                                      size: 20,
-                                    ),
-                                    enabled: !state.reconnecting,
-                                    onTap: () => cubit.activateAndOpen(recent),
-                                  ),
-                                ),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${l10n.pairingWorkspaces}  ${visible.length}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleSmall,
-                                    ),
-                                  ),
-                                  _FilterButton(
-                                    active: _onlineOnly,
-                                    compact: widget.embedded,
-                                    badgeCount: liveWorkspaces,
-                                    onTap: () => setState(
-                                      () => _onlineOnly = !_onlineOnly,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              if (state.workspaces.isEmpty)
-                                _EmptyNotice(text: l10n.pairingNoWorkspaces)
-                              else if (visible.isEmpty)
-                                _EmptyNotice(
-                                  text: l10n.pairingNoMatchingWorkspaces,
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
-                          sliver: _WorkspaceTree(
-                            workspaces: visible,
-                            groups: state.groups,
-                            pinned: cubit.pinnedWorkspaceIds,
-                            search: _query.trim().isNotEmpty,
-                            tile: (ws, pinned) => _workspaceTile(
-                              context,
-                              state,
-                              ws,
-                              cubit,
-                              pinned,
-                            ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _SearchPill(
+                                  controller: _search,
+                                  query: _query,
+                                  onChanged: (value) =>
+                                      setState(() => _query = value),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              AbsorbPointer(
+                                absorbing: state.reconnecting,
+                                child: _CreateButton(
+                                  onTap: () =>
+                                      _openCreateMenu(context, cubit, state),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _SearchPill(
-                          controller: _search,
-                          query: _query,
-                          onChanged: (value) => setState(() => _query = value),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      AbsorbPointer(
-                        absorbing: state.reconnecting,
-                        child: _CreateButton(
-                          onTap: () => _openCreateMenu(context, cubit, state),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ],
@@ -268,14 +321,32 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
     ];
   }
 
-  Future<void> _openActivity(
+  Future<bool> _openLive(
     PairingClientCubit cubit,
-    PairingActivityItem item,
+    InboxPane target,
+    int generation,
   ) async {
-    final generation = cubit.state.connectGeneration;
-    if (cubit.state.reconnecting) return;
-    await cubit.activateAndOpen(item.pane);
-    if (cubit.isClosed || generation != cubit.state.connectGeneration) return;
+    final state = cubit.state;
+    if (state.reconnecting ||
+        state.connectGeneration != generation ||
+        state.activatingKey != null) {
+      return false;
+    }
+    final pane = state.workspaces
+        .where((ws) => ws.workspaceId == target.workspaceId)
+        .expand((ws) => ws.panes)
+        .where((p) => p.live && p.catalogId == target.id)
+        .firstOrNull;
+    if (pane == null) return false;
+    if (state.pendingChats.contains(target.id)) {
+      await _reviewPending(cubit, [pane]);
+    } else {
+      await cubit.activateAndOpen(pane);
+    }
+    return !cubit.isClosed &&
+        generation == cubit.state.connectGeneration &&
+        !cubit.state.reconnecting &&
+        cubit.state.activeCatalogId == target.id;
   }
 
   Future<void> _reviewPending(
@@ -441,8 +512,10 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
     PairingWorkspaceNode ws,
     PairingClientCubit cubit,
     bool pinned,
+    Map<String, SessionInboxItem> signals,
   ) {
     return PairingWorkspaceGroup(
+      signals: signals,
       key: ValueKey(ws.workspaceId),
       pinned: pinned,
       onPin: () async {
@@ -461,7 +534,21 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
       // while mirroring, so this only matters in the tablet sidebar — where it
       // is the only cue that a row is "open" rather than just tapped.
       selectedCatalogId: state.activeCatalogId,
-      onOpenNode: cubit.activateAndOpen,
+      onOpenNode: (node) async {
+        final item = signals[node.catalogId];
+        if (item == null || !node.live) {
+          await cubit.activateAndOpen(node);
+          return;
+        }
+        final opened = await _openLive(cubit, (
+          id: item.id,
+          workspaceId: item.workspaceId,
+          workspace: item.workspace,
+          title: item.title,
+          chat: item.chat,
+        ), state.connectGeneration);
+        if (opened && !cubit.isClosed) cubit.sessionInbox.markRead(item);
+      },
       onNewChat: () async {
         final launch = await showPairedNewTab(context, cubit);
         if (!context.mounted || launch == null) return;
@@ -809,78 +896,3 @@ class _GroupSection extends StatelessWidget {
     );
   }
 }
-
-/// Cross-pane activity inbox on the phone: running panes first, then recent
-/// outcomes. Rows carry only a kind and a time — the host never sends bodies.
-class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({
-    required this.items,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  static const _maxRows = 4;
-
-  final List<PairingActivityItem> items;
-  final bool enabled;
-  final void Function(PairingActivityItem item) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final shown = items.take(_maxRows).toList();
-    return Card.filled(
-      color: mobileCardColor(context),
-      margin: EdgeInsets.zero,
-      child: Column(
-        children: [
-          for (final item in shown)
-            ListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-              leading: Icon(_activityIcon(item.entry.kind), size: 20),
-              title: Text(
-                item.pane.title.isEmpty
-                    ? l10n.agentActivityInbox
-                    : item.pane.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                _activityLabel(l10n, item.entry.kind),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              enabled: enabled,
-              onTap: enabled ? () => onTap(item) : null,
-            ),
-          if (items.length > _maxRows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                l10n.agentActivityMore(items.length - _maxRows),
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-IconData _activityIcon(AgentActivityKind kind) => switch (kind) {
-  AgentActivityKind.running => Icons.autorenew,
-  AgentActivityKind.completed => Icons.check_circle_outline,
-  AgentActivityKind.failed => Icons.error_outline,
-  AgentActivityKind.cancelled => Icons.cancel_outlined,
-  AgentActivityKind.unconfirmed => Icons.help_outline,
-};
-
-String _activityLabel(AppLocalizations l10n, AgentActivityKind kind) =>
-    switch (kind) {
-      AgentActivityKind.running => l10n.agentActivityRunning,
-      AgentActivityKind.completed => l10n.agentActivityCompleted,
-      AgentActivityKind.failed => l10n.agentActivityFailed,
-      AgentActivityKind.cancelled => l10n.agentActivityCancelled,
-      AgentActivityKind.unconfirmed => l10n.agentActivityUnconfirmed,
-    };

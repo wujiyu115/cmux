@@ -109,6 +109,40 @@ void main() {
     },
   );
 
+  test(
+    'session titles show an explicit agent, never an unused preference or arbitrary arguments',
+    () {
+      final group = WorkspaceTerminalGroup();
+      addTearDown(group.dispose);
+      WorkspaceTerminalEntry add(String command, {bool cli = false}) =>
+          group.addEntry(
+            cwd: '/tmp',
+            spec: const WorkspaceTerminalLocalSpec('/bin/bash'),
+            session: TerminalSession(
+              executable: '/bin/bash',
+              validateLaunch: false,
+              parseExecutable: false,
+            ),
+            select: true,
+            titleLabel: 'bash',
+            chatAgentCommand: command,
+            launchCli: cli,
+          );
+      expect(group.sessionTitle(add('pi')), 'bash');
+      expect(group.sessionTitle(add('pi --mode rpc')), 'bash');
+      expect(
+        group.sessionTitle(add('other --private-argument', cli: true)),
+        'bash',
+      );
+      final explicit = add('codex', cli: true);
+      expect(group.sessionTitle(explicit), 'codex');
+      group.renameSurface(group.surfaceForPane(explicit.id)!.id, 'Review');
+      expect(group.sessionTitle(explicit), 'Review');
+      group.renamePane(explicit.id, 'Review tests');
+      expect(group.sessionTitle(explicit), 'Review tests');
+    },
+  );
+
   test('openEntry uses explicit titleLabel when provided', () async {
     final connector = _RecordingConnector()..label = 'should-not-use';
     final connect = _RecordingConnectCoordinator(connector);

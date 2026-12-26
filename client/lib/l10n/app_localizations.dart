@@ -8671,6 +8671,108 @@ abstract class AppLocalizations {
   /// **'Activity'**
   String get agentActivityInbox;
 
+  /// No description provided for @inboxAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get inboxAll;
+
+  /// No description provided for @inboxWorkspaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspaces'**
+  String get inboxWorkspaces;
+
+  /// No description provided for @inboxSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get inboxSessions;
+
+  /// No description provided for @inboxNoSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No live sessions'**
+  String get inboxNoSessions;
+
+  /// No description provided for @inboxNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get inboxNotifications;
+
+  /// No description provided for @inboxNeedsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs you'**
+  String get inboxNeedsYou;
+
+  /// No description provided for @inboxUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get inboxUnread;
+
+  /// No description provided for @inboxRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get inboxRunning;
+
+  /// No description provided for @inboxInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get inboxInterrupted;
+
+  /// No description provided for @inboxSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search sessions or workspaces'**
+  String get inboxSearch;
+
+  /// No description provided for @inboxClearRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear read'**
+  String get inboxClearRead;
+
+  /// No description provided for @inboxMarkUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark unread'**
+  String get inboxMarkUnread;
+
+  /// No description provided for @inboxMarkRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark read'**
+  String get inboxMarkRead;
+
+  /// No description provided for @inboxNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching sessions'**
+  String get inboxNoMatches;
+
+  /// No description provided for @inboxEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent session activity'**
+  String get inboxEmpty;
+
+  /// No description provided for @inboxExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show sessions'**
+  String get inboxExpand;
+
+  /// No description provided for @inboxCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide sessions'**
+  String get inboxCollapse;
+
   /// No description provided for @agentActivityRunning.
   ///
   /// In en, this message translates to:

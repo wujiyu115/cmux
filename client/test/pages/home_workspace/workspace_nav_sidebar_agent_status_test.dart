@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:teampilot/cubits/agent_attention_cubit.dart';
 import 'package:teampilot/cubits/chat_cubit.dart';
 import 'package:teampilot/cubits/workspace_groups_cubit.dart';
+import 'package:teampilot/cubits/workbench/workbench_cubit.dart';
+import 'package:teampilot/cubits/workbench/workbench_tab.dart';
+import 'package:teampilot/pages/home_workspace/home_workspace_tab_scope.dart';
+import 'package:teampilot/services/chat/agent_activity.dart';
 import 'package:teampilot/l10n/app_localizations.dart';
 import 'package:teampilot/models/app_session.dart';
 import 'package:teampilot/models/workspace.dart';
@@ -41,6 +45,8 @@ void main() {
   Future<void> pumpSidebar(
     WidgetTester tester, {
     WorkspaceTerminalRegistry? terminalRegistry,
+    WorkbenchCubit? workbench,
+    ValueChanged<String>? onWorkspace,
   }) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -53,6 +59,15 @@ void main() {
       onHomeTap: () {},
       onCloseTab: (_) {},
     );
+    if (workbench != null) {
+      sidebar = BlocProvider<WorkbenchCubit>.value(
+        value: workbench,
+        child: HomeTabScope(
+          openWorkspace: (id, {activate = true}) => onWorkspace?.call(id),
+          child: SizedBox(width: 210, child: sidebar),
+        ),
+      );
+    }
     if (terminalRegistry != null) {
       sidebar = RepositoryProvider<WorkspaceTerminalRegistry>.value(
         value: terminalRegistry,
@@ -87,19 +102,78 @@ void main() {
         Workspace(workspaceId: 'ws-b', folders: const [], createdAt: 2),
       ],
       sessions: [
-        AppSession(
-          sessionId: 'session-a',
-          workspaceId: 'ws-a',
-          createdAt: 1,
-        ),
-        AppSession(
-          sessionId: 'session-b',
-          workspaceId: 'ws-b',
-          createdAt: 2,
-        ),
+        AppSession(sessionId: 'session-a', workspaceId: 'ws-a', createdAt: 1),
+        AppSession(sessionId: 'session-b', workspaceId: 'ws-b', createdAt: 2),
       ],
     );
   }
+
+  testWidgets(
+    'sidebar notifications select the exact workspace, tab and pane without spawning a shell',
+    (tester) async {
+      seedWorkspaces();
+      final registry = WorkspaceTerminalRegistry();
+      final workbench = WorkbenchCubit();
+      addTearDown(registry.disposeAll);
+      addTearDown(workbench.close);
+      final group = registry.groupFor('ws-b');
+      WorkspaceTerminalEntry add(String name) => group.addEntry(
+        cwd: '/tmp',
+        spec: const WorkspaceTerminalLocalSpec('/bin/bash'),
+        session: TerminalSession(
+          executable: '/bin/bash',
+          validateLaunch: false,
+          parseExecutable: false,
+        ),
+        titleLabel: name,
+        select: true,
+      );
+      final target = add('first');
+      final other = add('second');
+      final activity = registry.chatTranscripts.activity;
+      activity.publish(target.id, AgentActivityKind.completed);
+      String? selected;
+      await pumpSidebar(
+        tester,
+        terminalRegistry: registry,
+        workbench: workbench,
+        onWorkspace: (id) => selected = id,
+      );
+      Future<void> tap(String key) async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('session-nav-notifications');
+      expect(
+        find.byKey(ValueKey('session-inbox-unread-${target.id}')),
+        findsOneWidget,
+      );
+      await tap('session-inbox-row-${target.id}');
+      expect(selected, 'ws-b');
+      expect(group.activeId, target.id);
+      expect(
+        workbench.state.bucket('ws-b').activeTabId,
+        WorkbenchTabId.shell(group.surfaceForPane(target.id)!.id),
+      );
+      expect(
+        find.byKey(ValueKey('session-inbox-unread-${target.id}')),
+        findsNothing,
+      );
+      await tap('session-nav-sessions');
+      await tap('session-list-${other.id}');
+      expect(group.activeId, other.id);
+      expect(group.entries, hasLength(2));
+      group.removeEntry(target.id);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('session-list-${target.id}')), findsNothing);
+      await tap('session-nav-notifications');
+      expect(
+        find.byKey(ValueKey('session-inbox-row-${target.id}')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('idle workspace shows no indicator', (tester) async {
     seedWorkspaces();
@@ -146,27 +220,28 @@ void main() {
     expect(find.byIcon(Icons.front_hand_rounded), findsOneWidget);
   });
 
-  testWidgets('waiting on one session wins over working in the same workspace', (
-    tester,
-  ) async {
-    seedWorkspaces();
-    attentionCubit.applyEvent(
-      sessionId: 'session-a',
-      memberId: 'm1',
-      event: const AgentStatusEvent(state: AgentSeatAttention.working),
-      skipPermissions: false,
-    );
-    attentionCubit.applyEvent(
-      sessionId: 'session-a',
-      memberId: 'm2',
-      event: const AgentStatusEvent(state: AgentSeatAttention.waiting),
-      skipPermissions: false,
-    );
-    await pumpSidebar(tester);
+  testWidgets(
+    'waiting on one session wins over working in the same workspace',
+    (tester) async {
+      seedWorkspaces();
+      attentionCubit.applyEvent(
+        sessionId: 'session-a',
+        memberId: 'm1',
+        event: const AgentStatusEvent(state: AgentSeatAttention.working),
+        skipPermissions: false,
+      );
+      attentionCubit.applyEvent(
+        sessionId: 'session-a',
+        memberId: 'm2',
+        event: const AgentStatusEvent(state: AgentSeatAttention.waiting),
+        skipPermissions: false,
+      );
+      await pumpSidebar(tester);
 
-    expect(find.byType(SessionWorkingSpinner), findsNothing);
-    expect(find.byIcon(Icons.front_hand_rounded), findsOneWidget);
-  });
+      expect(find.byType(SessionWorkingSpinner), findsNothing);
+      expect(find.byIcon(Icons.front_hand_rounded), findsOneWidget);
+    },
+  );
 
   testWidgets('done and interrupted show distinct static icons', (
     tester,
@@ -215,16 +290,18 @@ void main() {
     seedWorkspaces();
     final registry = WorkspaceTerminalRegistry();
     addTearDown(registry.disposeAll);
-    final entry = registry.groupFor('ws-a').addEntry(
-      cwd: '/tmp',
-      spec: const WorkspaceTerminalLocalSpec('/bin/bash'),
-      session: TerminalSession(
-        executable: '/bin/bash',
-        validateLaunch: false,
-        parseExecutable: false,
-      ),
-      select: true,
-    );
+    final entry = registry
+        .groupFor('ws-a')
+        .addEntry(
+          cwd: '/tmp',
+          spec: const WorkspaceTerminalLocalSpec('/bin/bash'),
+          session: TerminalSession(
+            executable: '/bin/bash',
+            validateLaunch: false,
+            parseExecutable: false,
+          ),
+          select: true,
+        );
     final seatId = WorkspaceShellConnector.seatIdFor(entry.id);
     attentionCubit.applyEvent(
       sessionId: seatId,

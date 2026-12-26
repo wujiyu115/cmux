@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n_extensions.dart';
+import '../../models/session_inbox_item.dart';
 import '../../services/pairing/pairing_client.dart';
 import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
+import '../../widgets/notification/session_signal_badge.dart';
 import 'mobile_chrome.dart';
 import 'pairing_node_row.dart';
 
 /// One workspace and its terminals, as a collapsible row in the desktop detail
-/// list: chevron, folder, name, and the terminal count at the trailing edge
-/// (with a liveness dot), following the reference's tree.
+/// list: chevron, folder, name, activity counters at the trailing edge and the
+/// nested pane rows underneath — a compact, Orca-like tree.
 ///
 /// Hand-rolled rather than [TpDisclosure] / [ExpansionTile]: the children must
 /// stay unmounted while collapsed so a busy desktop does not build every pane on
@@ -28,6 +30,7 @@ class PairingWorkspaceGroup extends StatefulWidget {
     this.offline = false,
     this.pinned = false,
     this.onPin,
+    this.signals = const {},
   });
 
   final PairingWorkspaceNode workspace;
@@ -35,7 +38,14 @@ class PairingWorkspaceGroup extends StatefulWidget {
   final bool offline;
   final bool pinned;
   final VoidCallback? onPin;
+
+  /// Node key of the pane (or `launch:<workspaceId>`) the host is waking.
   final String? activatingKey;
+
+  /// Latest inbox signal per pane, keyed by `catalogId`. Absent entries mean
+  /// "nothing to report" for that pane; the workspace header aggregates them so
+  /// a collapsed workspace still advertises a pane waiting for the reader.
+  final Map<String, SessionInboxItem> signals;
 
   /// Catalog id of the terminal the tablet sidebar's right pane is mirroring, if
   /// it belongs to this workspace. Only ever set in the two-pane layout.
@@ -90,22 +100,43 @@ class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup>
     }
   }
 
+  /// Signal for a pane row, or null when the pane is gone / not live / quiet.
+  SessionSignal? _signalFor(PairingSessionNode pane) {
+    if (!pane.live) return null;
+    final catalogId = pane.catalogId;
+    if (catalogId == null) return null;
+    return widget.signals[catalogId]?.signal;
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final workspace = widget.workspace;
-    final liveCount = workspace.panes.where((n) => n.live).length;
+
+    var liveCount = 0;
+    var needsInput = 0;
+    var running = 0;
+    for (final pane in workspace.panes) {
+      if (!pane.live) continue;
+      liveCount++;
+      final catalogId = pane.catalogId;
+      if (catalogId == null) continue;
+      final item = widget.signals[catalogId];
+      if (item == null) continue;
+      if (item.needsInput) needsInput++;
+      if (item.running) running++;
+    }
 
     final matched =
         widget.search.isNotEmpty &&
         !workspace.title.toLowerCase().contains(widget.search);
     final open = _expanded || matched;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: mobileCardColor(context),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: mobileHairlineColor(context)),
         ),
         clipBehavior: Clip.antiAlias,
@@ -116,6 +147,8 @@ class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup>
               workspace: workspace,
               expanded: open,
               liveCount: liveCount,
+              needsInput: needsInput,
+              running: running,
               pinned: widget.pinned,
               onPin: widget.onPin,
               onTap: () {
@@ -137,6 +170,7 @@ class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup>
                   onOpenNode: widget.onOpenNode,
                   onDeleteNode: widget.onDeleteNode,
                   onNewChat: widget.onNewChat,
+                  signalFor: _signalFor,
                 ),
               ),
           ],
@@ -151,6 +185,8 @@ class _Summary extends StatelessWidget {
     required this.workspace,
     required this.expanded,
     required this.liveCount,
+    required this.needsInput,
+    required this.running,
     required this.pinned,
     required this.onPin,
     required this.onTap,
@@ -160,6 +196,8 @@ class _Summary extends StatelessWidget {
   final PairingWorkspaceNode workspace;
   final bool expanded;
   final int liveCount;
+  final int needsInput;
+  final int running;
   final bool pinned;
   final VoidCallback? onPin;
   final VoidCallback onTap;
@@ -171,6 +209,9 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final total = workspace.panes.length;
+    final title = workspace.title.isEmpty
+        ? workspace.workspaceId
+        : workspace.title;
 
     return InkWell(
       key: AppKeys.pairingWorkspaceHeader(workspace.workspaceId),
@@ -178,9 +219,9 @@ class _Summary extends StatelessWidget {
       onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(10),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
-          padding: const EdgeInsets.only(left: 12, right: 4),
+          padding: const EdgeInsets.only(left: 8, right: 2),
           child: Row(
             children: [
               AnimatedRotation(
@@ -188,50 +229,36 @@ class _Summary extends StatelessWidget {
                 duration: const Duration(milliseconds: 160),
                 child: Icon(
                   Icons.chevron_right,
-                  size: 17,
+                  size: 16,
                   color: cs.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 2),
               Icon(
                 expanded ? Icons.folder_open_rounded : Icons.folder_outlined,
-                size: 21,
+                size: 18,
                 color: expanded ? cs.primary : cs.onSurfaceVariant,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  workspace.title.isEmpty
-                      ? workspace.workspaceId
-                      : workspace.title,
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 14.5,
+                    height: 1.2,
                     fontWeight: FontWeight.w600,
                     color: cs.onSurface,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 8),
-              if (liveCount > 0) ...[
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: mobileOnlineColor(context),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                '$total',
-                style: appMonoTextStyle(
-                  context,
-                  fontSize: 12,
-                  color: cs.onSurfaceVariant,
-                ),
+              const SizedBox(width: 6),
+              _HeaderCounters(
+                liveCount: liveCount,
+                needsInput: needsInput,
+                running: running,
+                total: total,
               ),
               if (onPin != null)
                 IconButton(
@@ -239,11 +266,12 @@ class _Summary extends StatelessWidget {
                       ? context.l10n.mobileUnpinWorkspace
                       : context.l10n.mobilePinWorkspace,
                   onPressed: onPin,
+                  padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
-                    width: 44,
-                    height: 46,
+                    width: 40,
+                    height: 44,
                   ),
-                  iconSize: 18,
+                  iconSize: 17,
                   color: pinned ? cs.primary : cs.onSurfaceVariant,
                   icon: Icon(
                     pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
@@ -257,6 +285,125 @@ class _Summary extends StatelessWidget {
   }
 }
 
+/// Trailing activity cluster of a workspace row: the needs-input count (the one
+/// thing worth interrupting a reader for, visible even when the workspace is
+/// collapsed), a compact running indicator and the pane count.
+///
+/// Scaled at most 1.3× : these are counters, not reading text — letting them
+/// follow a 2–3× system scale would push the workspace title out of a 250dp
+/// row. Full-size meaning is preserved in the semantics labels.
+class _HeaderCounters extends StatelessWidget {
+  const _HeaderCounters({
+    required this.liveCount,
+    required this.needsInput,
+    required this.running,
+    required this.total,
+  });
+
+  final int liveCount;
+  final int needsInput;
+  final int running;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final cs = Theme.of(context).colorScheme;
+    final online = mobileOnlineColor(context);
+    final ink = cs.brightness == Brightness.dark ? Colors.white : Colors.black;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (needsInput > 0) ...[
+            Semantics(
+              label:
+                  '${sessionSignalLabel(l10n, SessionSignal.pending)} '
+                  '$needsInput',
+              excludeSemantics: true,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: cs.error,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$needsInput',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.1,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (running > 0)
+            Semantics(
+              label:
+                  '${sessionSignalLabel(l10n, SessionSignal.running)} '
+                  '$running',
+              excludeSemantics: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _OnlineDot(color: online),
+                  const SizedBox(width: 3),
+                  Text(
+                    '$running',
+                    maxLines: 1,
+                    style: appMonoTextStyle(
+                      context,
+                      fontSize: 11,
+                      height: 1.1,
+                      color: online,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (liveCount > 0)
+            _OnlineDot(color: online),
+          if (total > 0) ...[
+            const SizedBox(width: 6),
+            Text(
+              '$total',
+              maxLines: 1,
+              style: appMonoTextStyle(
+                context,
+                fontSize: 11.5,
+                height: 1.1,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OnlineDot extends StatelessWidget {
+  const _OnlineDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
 class _Body extends StatelessWidget {
   const _Body({
     required this.workspace,
@@ -266,6 +413,7 @@ class _Body extends StatelessWidget {
     required this.selectedCatalogId,
     required this.onNewChat,
     required this.search,
+    required this.signalFor,
   });
   final String search;
 
@@ -275,6 +423,7 @@ class _Body extends StatelessWidget {
   final VoidCallback? onNewChat;
   final ValueChanged<PairingSessionNode> onOpenNode;
   final ValueChanged<PairingSessionNode> onDeleteNode;
+  final SessionSignal? Function(PairingSessionNode) signalFor;
 
   @override
   Widget build(BuildContext context) {
@@ -293,6 +442,7 @@ class _Body extends StatelessWidget {
             selected:
                 selectedCatalogId != null &&
                 selectedCatalogId == pane.catalogId,
+            signal: signalFor(pane),
             onTap: () => onOpenNode(pane),
             onLongPress: () => onDeleteNode(pane),
           ),

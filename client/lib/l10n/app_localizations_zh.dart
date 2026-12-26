@@ -4581,6 +4581,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentActivityInbox => '活动';
 
   @override
+  String get inboxAll => '全部';
+
+  @override
+  String get inboxWorkspaces => '工作区';
+
+  @override
+  String get inboxSessions => '会话';
+
+  @override
+  String get inboxNoSessions => '暂无在线会话';
+
+  @override
+  String get inboxNotifications => '通知';
+
+  @override
+  String get inboxNeedsYou => '待处理';
+
+  @override
+  String get inboxUnread => '未读';
+
+  @override
+  String get inboxRunning => '运行中';
+
+  @override
+  String get inboxInterrupted => '已中断';
+
+  @override
+  String get inboxSearch => '搜索会话或工作区';
+
+  @override
+  String get inboxClearRead => '清除已读';
+
+  @override
+  String get inboxMarkUnread => '标为未读';
+
+  @override
+  String get inboxMarkRead => '标为已读';
+
+  @override
+  String get inboxNoMatches => '没有匹配的会话';
+
+  @override
+  String get inboxEmpty => '最近没有会话动态';
+
+  @override
+  String get inboxExpand => '展开会话';
+
+  @override
+  String get inboxCollapse => '收起会话';
+
+  @override
   String get agentActivityRunning => '运行中';
 
   @override

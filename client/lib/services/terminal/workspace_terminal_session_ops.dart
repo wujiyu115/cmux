@@ -61,6 +61,7 @@ class WorkspaceTerminalSessionOps {
       spec: spec,
       session: session,
       select: select,
+      launchCli: launchCli,
       chatAgentCommand: chatAgentCommand,
       titleLabel: label,
       followWorkspace: followWorkspace,

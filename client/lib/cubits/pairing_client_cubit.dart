@@ -17,6 +17,7 @@ import '../services/pairing/pairing_offer.dart';
 import '../services/pairing/pairing_upload_sender.dart';
 import '../services/pairing/upload_source.dart';
 import 'pairing_transfer_cubit.dart';
+import 'session_inbox_cubit.dart';
 
 /// One inbox row on the phone: a live pane plus the fact reported about it.
 class PairingActivityItem {
@@ -307,6 +308,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   }
 
   late final StreamSubscription<PairingClientState> _transferChanges;
+  final sessionInbox = SessionInboxCubit();
+
   late final transfers = PairingTransferCubit(
     online: (id) =>
         !isClosed &&
@@ -402,6 +405,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   /// A QR / deep link produced a valid offer — show the confirm screen.
   void beginPairing(PairingOffer offer) {
+    sessionInbox.reset();
     unawaited(transfers.cancel());
     _stopReconnecting();
     _disposeClientSync();
@@ -484,6 +488,10 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   /// Reconnects to an already-paired desktop using its stored device token.
   Future<void> connectToDesktop(PairedDesktop desktop) async {
+    if (desktop.hostPublicKeyB64 != _lastDesktop?.hostPublicKeyB64 ||
+        desktop.id != _lastDesktop?.id) {
+      sessionInbox.reset();
+    }
     await transfers.cancel();
     // Stamped before the dial, not after: a failed attempt must still leave
     // [_lastDesktop] pointing at the desktop the user tried, so the error
@@ -1507,6 +1515,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   @override
   Future<void> close() async {
     await _transferChanges.cancel();
+    await sessionInbox.close();
     await transfers.close();
     cancelUpload();
     _stopReconnecting();

@@ -4754,6 +4754,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentActivityInbox => 'Activity';
 
   @override
+  String get inboxAll => 'All';
+
+  @override
+  String get inboxWorkspaces => 'Workspaces';
+
+  @override
+  String get inboxSessions => 'Sessions';
+
+  @override
+  String get inboxNoSessions => 'No live sessions';
+
+  @override
+  String get inboxNotifications => 'Notifications';
+
+  @override
+  String get inboxNeedsYou => 'Needs you';
+
+  @override
+  String get inboxUnread => 'Unread';
+
+  @override
+  String get inboxRunning => 'Running';
+
+  @override
+  String get inboxInterrupted => 'Interrupted';
+
+  @override
+  String get inboxSearch => 'Search sessions or workspaces';
+
+  @override
+  String get inboxClearRead => 'Clear read';
+
+  @override
+  String get inboxMarkUnread => 'Mark unread';
+
+  @override
+  String get inboxMarkRead => 'Mark read';
+
+  @override
+  String get inboxNoMatches => 'No matching sessions';
+
+  @override
+  String get inboxEmpty => 'No recent session activity';
+
+  @override
+  String get inboxExpand => 'Show sessions';
+
+  @override
+  String get inboxCollapse => 'Hide sessions';
+
+  @override
   String get agentActivityRunning => 'Running';
 
   @override
