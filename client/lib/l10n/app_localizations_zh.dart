@@ -4917,7 +4917,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatPiForkHistoryTitle => '选择要从哪条消息创建分支';
 
   @override
-  String get chatPiForkHistoryHint => '新分支会保留到所选消息为止的对话。';
+  String get chatPiForkHistoryHint => '新分支只保留所选消息之前的对话，不包含这条消息。';
 
   @override
   String get chatPiForkHistoryEmpty => '还没有可用于创建分支的用户消息。';
@@ -4963,4 +4963,139 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agentGraphTemplateDelete => '删除模板';
+
+  @override
+  String get terminalCommandsMenuLabel => '命令库…';
+
+  @override
+  String get terminalCommandsTitle => '终端命令库';
+
+  @override
+  String get terminalCommandsPlainTextHint => '按工作区隔离保存在本机，明文存储。请勿保存密码、令牌等凭据。';
+
+  @override
+  String get terminalCommandsPasteHint => '选择命令只会把它输入到终端命令行，不会自动执行，需要你按回车。';
+
+  @override
+  String get terminalCommandsNameLabel => '名称';
+
+  @override
+  String get terminalCommandsNameHint => '例如：列出改动文件';
+
+  @override
+  String get terminalCommandsCommandLabel => '命令';
+
+  @override
+  String get terminalCommandsCommandHint => '单行命令，不能包含换行';
+
+  @override
+  String get terminalCommandsSave => '保存';
+
+  @override
+  String get terminalCommandsSaveFailed => '保存命令失败';
+
+  @override
+  String get terminalCommandsClose => '关闭';
+
+  @override
+  String get terminalCommandsEdit => '编辑';
+
+  @override
+  String get terminalCommandsUse => '输入到终端';
+
+  @override
+  String get terminalCommandsDelete => '删除';
+
+  @override
+  String get terminalCommandsDeleteFailed => '删除命令失败';
+
+  @override
+  String get terminalCommandsEmpty => '这个工作区还没有保存的命令。';
+
+  @override
+  String get terminalCommandsLimitReached => '这个工作区已保存 30 条命令，删除一条后可以再保存。';
+
+  @override
+  String get terminalCommandsEditing => '正在编辑已保存的命令';
+
+  @override
+  String get terminalCommandsCancelEdit => '取消';
+
+  @override
+  String get terminalCommandsErrorNameRequired => '请输入名称';
+
+  @override
+  String get terminalCommandsErrorCommandRequired => '请输入命令';
+
+  @override
+  String get terminalCommandsErrorUnsafe => '不能包含换行或控制字符';
+
+  @override
+  String get terminalCommandsErrorNameTooLong => '名称不能超过 60 个字符';
+
+  @override
+  String get terminalCommandsErrorCommandTooLong => '命令不能超过 2000 个字符';
+
+  @override
+  String get terminalCommandsUnavailable => '终端已不可用，未输入任何内容';
+
+  @override
+  String get agentGraphTimelineTitle => '执行时间线';
+
+  @override
+  String agentGraphTimelineLayer(Object index) {
+    return '第 $index 层';
+  }
+
+  @override
+  String agentGraphTimelineParallelHint(Object count) {
+    return '本层 $count 个任务可并行';
+  }
+
+  @override
+  String get agentGraphTimelineUnresolvedLayer => '依赖未解析';
+
+  @override
+  String get agentGraphTimelineNoAttempts => '尚未执行';
+
+  @override
+  String agentGraphTimelineHiddenLayers(Object count) {
+    return '还有 $count 层未显示';
+  }
+
+  @override
+  String agentGraphTimelineHiddenTasks(Object count) {
+    return '还有 $count 个任务未显示';
+  }
+
+  @override
+  String agentGraphTimelineHiddenAttempts(Object count) {
+    return '还有 $count 次执行未显示';
+  }
+
+  @override
+  String get chatSideQuestion => '旁问';
+
+  @override
+  String get chatSideQuestionHint =>
+      '原任务继续运行。旁问会在新 Pi 窗格中附上最近一次完成的回复摘录（如有，最多 1,200 字）。两个窗格使用同一目录，都能修改其中的文件。';
+
+  @override
+  String get chatSideQuestionFieldLabel => '旁问内容';
+
+  @override
+  String get chatSideQuestionFieldHint => '回车换行，不会发送。';
+
+  @override
+  String get chatSideQuestionConfirm => '新建并提问';
+
+  @override
+  String get chatSideQuestionTooLong => '旁问最多 8000 个字符，请精简后再试。';
+
+  @override
+  String get chatSideQuestionCommandNotAllowed =>
+      '以 / 或 ! 开头会被当作命令，请去掉开头的 / 或 ! 后再提问。';
+
+  @override
+  String get chatSideQuestionFailed => '无法发起旁问，请检查新窗格，避免重复提问。';
 }

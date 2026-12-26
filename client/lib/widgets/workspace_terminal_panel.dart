@@ -27,6 +27,8 @@ import '../services/chat/workspace_chat_transcript.dart';
 import '../services/chat/chat_composer_services.dart';
 import '../services/chat/chat_selection.dart';
 import '../services/chat/pi_branch.dart';
+import '../services/chat/pi_side_question.dart';
+import '../services/workbench/workbench_shell_launcher.dart';
 import '../services/chat/pi_rpc_chat.dart';
 import '../services/commands/terminal_split_command_registrar.dart';
 import '../services/cli/sessions/agent_cli_session_service.dart';
@@ -826,6 +828,28 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
         ),
         listTemplates: templates.templates,
         saveTemplate: (item) => templates.save(item, active: current),
+        onTemplateUsed: (scope, id) =>
+            templates.markUsed(scope, id, active: current),
+        sideQuestion: piLocal == null
+            ? null
+            : (sid, ticket, question) async {
+                if (!current()) return false;
+                final registry = _registry;
+                final group = _group;
+                final id = await openPiSideQuestion(
+                  registry: registry,
+                  launcher: context.read<WorkbenchShellLauncher>(),
+                  connector: _connector,
+                  sessions: sessions,
+                  paneId: entry.id,
+                  ticket: ticket,
+                  sessionId: sid,
+                  question: question,
+                  active: () =>
+                      identical(registry.locatePane(entry.id)?.$1, group),
+                );
+                return id != null;
+              },
         fork: piLocal != null
             ? () async {
                 if (!canBranch()) return false;

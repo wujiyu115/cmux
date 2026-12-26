@@ -9,6 +9,35 @@ import 'chat_composer_assist_trigger.dart';
 /// off a short (phone) viewport.
 const double chatComposerAssistTemplatesMaxHeight = 208;
 
+int _recentRank(Map<String, String> template) {
+  final raw = (template['lastUsed'] ?? '').trim();
+  final rank = int.tryParse(raw);
+  return rank == null || rank < 0 ? -1 : rank;
+}
+
+/// Most-recently used templates first (`lastUsed` ascending), then unused
+/// templates in the default workspace-then-alphabetical order.
+List<Map<String, String>> chatComposerOrderTemplates(
+  List<Map<String, String>> templates,
+) {
+  final base = chatComposerSortTemplates(templates);
+  final recent = <({int rank, int index, Map<String, String> item})>[];
+  final unused = <Map<String, String>>[];
+  for (final (index, item) in base.indexed) {
+    final rank = _recentRank(item);
+    if (rank < 0) {
+      unused.add(item);
+    } else {
+      recent.add((rank: rank, index: index, item: item));
+    }
+  }
+  recent.sort((a, b) {
+    final byRank = a.rank.compareTo(b.rank);
+    return byRank != 0 ? byRank : a.index.compareTo(b.index);
+  });
+  return [for (final entry in recent) entry.item, ...unused];
+}
+
 /// Inline prompt-template list shown above the composer input.
 class ChatComposerTemplatePanel extends StatelessWidget {
   const ChatComposerTemplatePanel({
@@ -33,7 +62,7 @@ class ChatComposerTemplatePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final sorted = chatComposerSortTemplates(templates);
+    final sorted = chatComposerOrderTemplates(templates);
     return Container(
       key: chatComposerAssistTemplatesPanelKey,
       margin: const EdgeInsets.only(bottom: 6),

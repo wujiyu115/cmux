@@ -1,6 +1,7 @@
 import '../../models/pane_mode.dart';
 import '../../models/runtime_target.dart';
 import '../chat/pi_branch.dart';
+import '../chat/pi_side_question.dart';
 import '../chat/pi_rpc_chat.dart';
 import '../chat/chat_composer_services.dart';
 import '../chat/agent_task_board.dart';
@@ -82,6 +83,29 @@ class PairingWorkbench {
         final items = await ChatComposerServices(group.workspaceId).templates();
         check();
         return {'items': items};
+      case 'templateUsed':
+        await ChatComposerServices(group.workspaceId).markUsed(
+          params['scope'] as String,
+          params['id'] as String,
+          active: valid,
+        );
+        check();
+        return {};
+      case 'sideQuestion':
+        final sideId = await openPiSideQuestion(
+          registry: registry,
+          launcher: launcher,
+          connector: connector,
+          sessions: sessions,
+          paneId: paneId,
+          ticket: params['ticket'] as String,
+          sessionId: params['sessionId'] as String,
+          question: params['question'] as String,
+          active: valid,
+        );
+        check();
+        if (sideId == null) throw StateError('Side question unavailable');
+        return {'catalogId': PairedSessionRef.paneCatalogId(sideId)};
       case 'saveTemplate':
         final ok = await ChatComposerServices(
           group.workspaceId,

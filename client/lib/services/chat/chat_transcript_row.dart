@@ -233,6 +233,7 @@ class ChatControls {
     this.error,
     this.workflow,
     this.turnOutcome,
+    this.sideTicket,
     this.outbox = const [],
     this.outboxRevision = 0,
     this.outboxPaused = false,
@@ -264,6 +265,7 @@ class ChatControls {
   /// Native Pi recovery activity while busy. Not a request for permission.
   final String? piPhase;
   final String? turnOutcome;
+  final String? sideTicket;
   final List<String> outbox;
   final int outboxRevision;
   final bool outboxPaused, outboxSending, outboxSupported;
@@ -288,6 +290,7 @@ class ChatControls {
     error: data['error'] as String?,
     workflow: ChatWorkflowState.fromJson(data['workflow']),
     turnOutcome: data['turnOutcome'] as String?,
+    sideTicket: data['sideTicket'] as String?,
     outbox:
         (data['outbox'] as List?)?.whereType<String>().toList(
           growable: false,
@@ -322,6 +325,7 @@ class ChatControls {
     'error': error,
     if (workflow case final state?) 'workflow': state.toJson(),
     if (turnOutcome != null) 'turnOutcome': turnOutcome,
+    if (sideTicket != null) 'sideTicket': sideTicket,
     if (outboxSupported) 'outboxRevision': outboxRevision,
     if (outbox.isNotEmpty) 'outbox': outbox,
     if (outboxPaused) 'outboxPaused': true,

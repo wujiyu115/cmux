@@ -33,6 +33,7 @@ import '../../../../services/chat/chat_review.dart';
 import '../../../../services/chat/pi_idle.dart';
 import '../../../../services/chat/pi_branch.dart';
 import 'chat_fork_history_sheet.dart';
+import 'chat_side_question.dart';
 
 /// Shared transcript and composer for terminal-backed and native conversations.
 class ChatTranscriptPane extends StatefulWidget {
@@ -48,6 +49,8 @@ class ChatTranscriptPane extends StatefulWidget {
     this.searchFiles,
     this.listTemplates,
     this.saveTemplate,
+    this.onTemplateUsed,
+    this.sideQuestion,
     this.fork,
     this.listForkMessages,
     this.forkFrom,
@@ -66,6 +69,9 @@ class ChatTranscriptPane extends StatefulWidget {
   final Future<List<String>> Function(String)? searchFiles;
   final Future<List<Map<String, String>>> Function()? listTemplates;
   final Future<bool> Function(Map<String, String>)? saveTemplate;
+  final Future<void> Function(String scope, String id)? onTemplateUsed;
+  final Future<bool> Function(String sessionId, String ticket, String question)?
+  sideQuestion;
   final Future<bool> Function()? fork;
 
   /// User messages of the current Pi session that a branch can start from.
@@ -235,6 +241,55 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     }
   }
 
+  bool _askingSide = false;
+  ({String session, String text})? _failedSideDraft;
+
+  Future<void> _askSide({String? shortcut}) async {
+    final state = widget.transcript.value;
+    final sid = state.sessionId;
+    final ticket = state.controls?.sideTicket;
+    if (_askingSide ||
+        sid == null ||
+        ticket == null ||
+        !widget.canSend ||
+        widget.sideQuestion == null ||
+        !state.busy) {
+      return;
+    }
+    final pane = _paneGeneration;
+    final draft = _composer.text;
+    setState(() => _askingSide = true);
+    String? question;
+    try {
+      question = await showChatSideQuestion(
+        context,
+        initialText:
+            shortcut ??
+            (_failedSideDraft?.session == sid ? _failedSideDraft!.text : ''),
+      );
+      if (question == null || !mounted || pane != _paneGeneration) return;
+      final latest = widget.transcript.value;
+      final ask = widget.sideQuestion;
+      final ok =
+          latest.sessionId == sid &&
+          latest.controls?.sideTicket == ticket &&
+          widget.canSend &&
+          ask != null &&
+          await ask(sid, ticket, question);
+      if (!mounted || pane != _paneGeneration) return;
+      _failedSideDraft = ok ? null : (session: sid, text: question);
+      if (ok && shortcut != null && _composer.text == draft) _composer.clear();
+    } on Object {
+      if (mounted && pane == _paneGeneration && question != null) {
+        _failedSideDraft = (session: sid, text: question);
+      }
+    } finally {
+      if (mounted && pane == _paneGeneration) {
+        setState(() => _askingSide = false);
+      }
+    }
+  }
+
   Future<void> _fork() async {
     final fork = widget.fork;
     if (fork == null || _forking) return;
@@ -329,6 +384,8 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     if (oldWidget.transcript != widget.transcript) {
       _forking = false;
       _forkHistoryLoading = false;
+      _askingSide = false;
+      _failedSideDraft = null;
       oldWidget.transcript.removeListener(_onTranscriptChanged);
       _deliveryCheck?.cancel();
       _pending = null;
@@ -528,6 +585,17 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   void _send() {
     final text = _composer.text.trim();
     final snapshot = widget.transcript.value;
+    if (snapshot.busy &&
+        snapshot.controls?.sideTicket != null &&
+        _files.isEmpty &&
+        widget.sideQuestion != null &&
+        _canType(snapshot)) {
+      final shortcut = RegExp(r'^/(?:btw|side)(?:\s+|$)').firstMatch(text);
+      if (shortcut != null) {
+        unawaited(_askSide(shortcut: text.substring(shortcut.end)));
+        return;
+      }
+    }
     if (_queuing ||
         _picking ||
         _sendingFiles ||
@@ -669,6 +737,13 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                   widget.agentStarting
                       ? context.l10n.chatPanePromptUndeliveredAgent
                       : context.l10n.chatPanePromptUndelivered,
+                  Icons.error_outline,
+                ),
+              if (_failedSideDraft != null &&
+                  _failedSideDraft?.session == snapshot.sessionId)
+                _buildNotice(
+                  context,
+                  context.l10n.chatSideQuestionFailed,
                   Icons.error_outline,
                 ),
               if (_actionFailed)
@@ -1173,7 +1248,23 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
                         searchFiles: widget.searchFiles,
                         listTemplates: widget.listTemplates,
                         saveTemplate: widget.saveTemplate,
+                        onTemplateUsed: widget.onTemplateUsed,
                         foreground: foreground,
+                      ),
+                    if (widget.sideQuestion != null &&
+                        widget.canSend &&
+                        snapshot.busy &&
+                        snapshot.controls?.sideTicket != null)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TpButton(
+                          variant: TpButtonVariant.secondary,
+                          size: TpControlSize.small,
+                          onPressed: _askingSide
+                              ? null
+                              : () => unawaited(_askSide()),
+                          child: Text(l10n.chatSideQuestion),
+                        ),
                       ),
                     if (snapshot.controls case final c?
                         when c.outbox.isNotEmpty && widget.onAction != null)

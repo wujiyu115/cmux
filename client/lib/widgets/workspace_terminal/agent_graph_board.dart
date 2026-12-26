@@ -9,6 +9,7 @@ import '../../services/chat/chat_transcript_registry.dart';
 import '../../services/chat/rpc_chat.dart';
 import '../../services/terminal/workspace_terminal_registry.dart';
 import 'agent_graph_templates_section.dart';
+import 'agent_graph_timeline.dart';
 import 'agent_workspace_card.dart';
 
 /// Desktop board section: build a dependency graph of agent tasks and run it
@@ -142,6 +143,7 @@ class _AgentGraphBoardState extends State<AgentGraphBoard> {
               ],
             ),
             _persistence(context, graph),
+            AgentGraphTimelineSection(tasks: graph.tasks),
             if (widget.templateStore ?? widget.registry.tasks.templateStore
                 case final templates?)
               AgentGraphTemplatesSection(graph: graph, store: templates),

@@ -9340,7 +9340,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatPiForkHistoryHint.
   ///
   /// In en, this message translates to:
-  /// **'The new branch keeps the conversation up to the message you pick.'**
+  /// **'The branch keeps the conversation before the selected message. The message itself is excluded.'**
   String get chatPiForkHistoryHint;
 
   /// No description provided for @chatPiForkHistoryEmpty.
@@ -9432,6 +9432,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete template'**
   String get agentGraphTemplateDelete;
+
+  /// No description provided for @terminalCommandsMenuLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Command library…'**
+  String get terminalCommandsMenuLabel;
+
+  /// No description provided for @terminalCommandsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal command library'**
+  String get terminalCommandsTitle;
+
+  /// No description provided for @terminalCommandsPlainTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved per workspace as plain text on this device. Never save passwords, tokens, or other credentials.'**
+  String get terminalCommandsPlainTextHint;
+
+  /// No description provided for @terminalCommandsPasteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choosing a command only types it into the terminal input line — nothing runs until you press Enter.'**
+  String get terminalCommandsPasteHint;
+
+  /// No description provided for @terminalCommandsNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get terminalCommandsNameLabel;
+
+  /// No description provided for @terminalCommandsNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. List changed files'**
+  String get terminalCommandsNameHint;
+
+  /// No description provided for @terminalCommandsCommandLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get terminalCommandsCommandLabel;
+
+  /// No description provided for @terminalCommandsCommandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Single line, no line breaks'**
+  String get terminalCommandsCommandHint;
+
+  /// No description provided for @terminalCommandsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get terminalCommandsSave;
+
+  /// No description provided for @terminalCommandsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the command'**
+  String get terminalCommandsSaveFailed;
+
+  /// No description provided for @terminalCommandsClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get terminalCommandsClose;
+
+  /// No description provided for @terminalCommandsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get terminalCommandsEdit;
+
+  /// No description provided for @terminalCommandsUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Type into terminal'**
+  String get terminalCommandsUse;
+
+  /// No description provided for @terminalCommandsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get terminalCommandsDelete;
+
+  /// No description provided for @terminalCommandsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the command'**
+  String get terminalCommandsDeleteFailed;
+
+  /// No description provided for @terminalCommandsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved commands in this workspace yet.'**
+  String get terminalCommandsEmpty;
+
+  /// No description provided for @terminalCommandsLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'This workspace already holds 30 commands — delete one to save another.'**
+  String get terminalCommandsLimitReached;
+
+  /// No description provided for @terminalCommandsEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing a saved command'**
+  String get terminalCommandsEditing;
+
+  /// No description provided for @terminalCommandsCancelEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get terminalCommandsCancelEdit;
+
+  /// No description provided for @terminalCommandsErrorNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name'**
+  String get terminalCommandsErrorNameRequired;
+
+  /// No description provided for @terminalCommandsErrorCommandRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a command'**
+  String get terminalCommandsErrorCommandRequired;
+
+  /// No description provided for @terminalCommandsErrorUnsafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Line breaks and control characters aren\'t allowed'**
+  String get terminalCommandsErrorUnsafe;
+
+  /// No description provided for @terminalCommandsErrorNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Name must be 60 characters or fewer'**
+  String get terminalCommandsErrorNameTooLong;
+
+  /// No description provided for @terminalCommandsErrorCommandTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Command must be 2000 characters or fewer'**
+  String get terminalCommandsErrorCommandTooLong;
+
+  /// No description provided for @terminalCommandsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That terminal is no longer available — nothing was typed'**
+  String get terminalCommandsUnavailable;
+
+  /// No description provided for @agentGraphTimelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Execution timeline'**
+  String get agentGraphTimelineTitle;
+
+  /// No description provided for @agentGraphTimelineLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer {index}'**
+  String agentGraphTimelineLayer(Object index);
+
+  /// No description provided for @agentGraphTimelineParallelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tasks in this layer can run in parallel'**
+  String agentGraphTimelineParallelHint(Object count);
+
+  /// No description provided for @agentGraphTimelineUnresolvedLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Unresolved dependencies'**
+  String get agentGraphTimelineUnresolvedLayer;
+
+  /// No description provided for @agentGraphTimelineNoAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'No attempts yet'**
+  String get agentGraphTimelineNoAttempts;
+
+  /// No description provided for @agentGraphTimelineHiddenLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more layers not shown'**
+  String agentGraphTimelineHiddenLayers(Object count);
+
+  /// No description provided for @agentGraphTimelineHiddenTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more tasks not shown'**
+  String agentGraphTimelineHiddenTasks(Object count);
+
+  /// No description provided for @agentGraphTimelineHiddenAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} earlier attempts not shown'**
+  String agentGraphTimelineHiddenAttempts(Object count);
+
+  /// No description provided for @chatSideQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Side question'**
+  String get chatSideQuestion;
+
+  /// No description provided for @chatSideQuestionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask in a new Pi pane in the same directory while this task continues. If available, up to 1,200 characters of the last completed reply will be included. Both panes can edit the same files.'**
+  String get chatSideQuestionHint;
+
+  /// No description provided for @chatSideQuestionFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your question'**
+  String get chatSideQuestionFieldLabel;
+
+  /// No description provided for @chatSideQuestionFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter adds a new line.'**
+  String get chatSideQuestionFieldHint;
+
+  /// No description provided for @chatSideQuestionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'New & ask'**
+  String get chatSideQuestionConfirm;
+
+  /// No description provided for @chatSideQuestionTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the question within 8000 characters.'**
+  String get chatSideQuestionTooLong;
+
+  /// No description provided for @chatSideQuestionCommandNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions starting with / or ! are treated as commands. Remove the leading / or ! first.'**
+  String get chatSideQuestionCommandNotAllowed;
+
+  /// No description provided for @chatSideQuestionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start the side question. Check the new pane and avoid asking twice.'**
+  String get chatSideQuestionFailed;
 }
 
 class _AppLocalizationsDelegate

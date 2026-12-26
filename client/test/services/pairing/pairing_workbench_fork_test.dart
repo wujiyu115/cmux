@@ -17,6 +17,7 @@ import 'package:teampilot/services/cli/sessions/agent_cli_session_service.dart';
 import 'package:teampilot/services/cli/sessions/agent_cli_sessions.dart';
 import 'package:teampilot/services/io/local_filesystem.dart';
 import 'package:teampilot/services/pairing/pairing_workbench.dart';
+import 'package:teampilot/services/pairing/session_catalog.dart';
 import 'package:teampilot/services/storage/app_storage.dart';
 import 'package:teampilot/services/storage/runtime_context.dart';
 import 'package:teampilot/services/terminal/terminal_session.dart';
@@ -166,7 +167,10 @@ void main() {
   final target = RuntimeTarget.local();
   const spec = _spec;
 
-  setUpAll(() => registerFallbackValue(_spec));
+  setUpAll(() {
+    registerFallbackValue(_spec);
+    registerFallbackValue(() => true);
+  });
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('tp-fork');
@@ -217,7 +221,11 @@ void main() {
   }) async {
     final harness = await _PiChat.open(target: target, directory: temp.path);
     addTearDown(harness.dispose);
-    harness.reply('get_state', {'sessionId': sessionId, 'messageCount': 0});
+    harness.reply('get_state', {
+      'sessionId': sessionId,
+      'messageCount': 0,
+      'model': {'provider': 'test', 'id': 'local'},
+    });
     await Future<void>.delayed(Duration.zero);
     expect(harness.chat.transcript.value.sessionId, sessionId);
     expect(harness.chat.transcript.value.controls?.ready, isTrue);
@@ -234,6 +242,77 @@ void main() {
     );
     return harness;
   }
+
+  test(
+    'side question only opens the subscribed profile and sends to the new pane once',
+    () async {
+      final entry = pane('one');
+      final main = await attachPi(entry);
+      main._events.add(utf8.encode('{"type":"agent_start"}\n'));
+      final pb = PairingWorkbench(
+        registry: registry,
+        launcher: launcher,
+        connector: _connectorFor(target),
+        sessions: sessions,
+      );
+      final params = <String, Object?>{
+        'sessionId': 'source-1',
+        'ticket': main.chat.transcript.value.controls!.sideTicket!,
+        'question': 'just a question',
+        'cwd': '/ignored',
+        'launch': 'ignored',
+        'environment': {'ignore': 'me'},
+      };
+      await expectLater(
+        pb.call(entry.id, 'sideQuestion', params, () => false),
+        throwsStateError,
+      );
+      await expectLater(
+        pb.call(entry.id, 'sideQuestion', {
+          ...params,
+          'sessionId': 'wrong',
+        }, () => true),
+        throwsStateError,
+      );
+      await expectLater(
+        pb.call(entry.id, 'sideQuestion', {
+          ...params,
+          'ticket': 'wrong',
+        }, () => true),
+        throwsStateError,
+      );
+      final child = pane('one');
+      final side = await attachPi(child, sessionId: 'side-1');
+      when(
+        () => launcher.openAndSelect(
+          workspaceId: 'one',
+          tabScopeId: 'one',
+          cwd: temp.path,
+          spec: spec,
+          followWorkspace: false,
+          launch: 'pi',
+          mounted: any(named: 'mounted'),
+        ),
+      ).thenAnswer((_) async => child);
+      final operation = pb.call(entry.id, 'sideQuestion', params, () => true);
+      await Future<void>.delayed(Duration.zero);
+      expect(main._calls.where((c) => c['type'] == 'prompt'), isEmpty);
+      expect(
+        side._calls.where((c) => c['type'] == 'prompt').single['message'],
+        'just a question',
+      );
+      side.reply('prompt', {});
+      expect(
+        (await operation)['catalogId'],
+        PairedSessionRef.paneCatalogId(child.id),
+      );
+      await expectLater(
+        pb.call(entry.id, 'sideQuestion', params, () => true),
+        throwsStateError,
+      );
+      expect(side._calls.where((c) => c['type'] == 'prompt'), hasLength(1));
+    },
+  );
 
   /// Writes the session file a branch must prove on disk before it is returned.
   Future<String> sessionFile(String id) async {

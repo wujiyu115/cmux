@@ -3,6 +3,9 @@ import 'dart:io';
 import 'pi_idle.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../models/runtime_target.dart';
 
 import 'chat_transcript_parser.dart';
 import 'pi_tool_progress.dart';
@@ -125,6 +128,68 @@ class PiRpcChat extends RpcChat {
   String? _lastStop;
   bool _stopping = false;
   int _turnGeneration = 0;
+  int _turnStart = 0;
+  String? _sideTicket, _previousReply;
+  bool _openingSide = false;
+
+  // A phone may request a side chat, but never supplies its context. Only
+  // settled visible text is eligible. Never read the active Pi session file.
+  String? get sideTicket =>
+      target.kind == RuntimeKind.local &&
+          connected &&
+          _ready &&
+          _actorBusy &&
+          !_stopping &&
+          !_messagesPending &&
+          !_openingSide &&
+          _model != null
+      ? _sideTicket
+      : null;
+
+  Future<T?> withSideQuestion<T>(
+    String ticket,
+    Future<T?> Function(String? reply, bool Function() current) open,
+  ) async {
+    if (sideTicket != ticket) return null;
+    final model = _model;
+    final session = _session;
+    bool current() =>
+        connected &&
+        _ready &&
+        _actorBusy &&
+        !_stopping &&
+        _sideTicket == ticket &&
+        _model == model &&
+        _session == session;
+    _openingSide = true;
+    refresh();
+    try {
+      return await open(_previousReply, current);
+    } finally {
+      _openingSide = false;
+      if (_sideTicket == ticket) _sideTicket = const Uuid().v4();
+      if (connected) refresh();
+    }
+  }
+
+  void _rememberReply() {
+    if (_lastStop != 'stop' || _turnOutcome != 'completed') return;
+    for (var i = _rows.length - 1; i >= _turnStart; i--) {
+      final row = _rows[i];
+      if (row.kind == ChatTranscriptRowKind.user) return;
+      if (row.kind != ChatTranscriptRowKind.assistant || row.running) continue;
+      final text = row.text.trim();
+      if (text.isEmpty) continue;
+      if (text.length <= 1200) {
+        _previousReply = text;
+      } else {
+        final end = (text.codeUnitAt(1198) & 0xfc00) == 0xd800 ? 1198 : 1199;
+        _previousReply = '${text.substring(0, end)}…';
+      }
+      return;
+    }
+  }
+
   final _stopRequests = <String, Completer<bool>>{};
   late final _outbox = PiOutboxController(
     changed: () => refresh(),
@@ -576,6 +641,8 @@ class PiRpcChat extends RpcChat {
           }
         }
       case 'agent_start':
+        _turnStart = _rows.length;
+        _sideTicket = const Uuid().v4();
         _turnGeneration++;
         _clearWatch();
         _lastStop = _turnOutcome = null;
@@ -660,6 +727,8 @@ class PiRpcChat extends RpcChat {
             : _lastStop == null || _lastStop == 'error'
             ? 'failed'
             : 'completed';
+        _sideTicket = null;
+        _rememberReply();
         if (_turnOutcome != 'completed') _outbox.pause();
         _clearWatch();
         _starting = null;
@@ -772,6 +841,7 @@ class PiRpcChat extends RpcChat {
         commands: _commands,
         dialog: _dialogs.values.firstOrNull,
         turnOutcome: _turnOutcome,
+        sideTicket: sideTicket,
         outboxSupported: true,
         outbox: _outbox.items,
         outboxPaused: _outbox.paused,
@@ -790,6 +860,7 @@ class PiRpcChat extends RpcChat {
 
   @override
   void onDisconnect() {
+    _sideTicket = null;
     if (_busy) _turnOutcome = 'unconfirmed';
     for (final check in _idleChecks.values) {
       check.complete(null);

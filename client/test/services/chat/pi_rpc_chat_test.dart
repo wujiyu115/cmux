@@ -10,6 +10,7 @@ import 'package:teampilot/models/runtime_target.dart';
 import 'package:teampilot/services/chat/chat_transcript_row.dart';
 import 'package:teampilot/services/chat/chat_attachment.dart';
 import 'package:teampilot/services/chat/pi_rpc_chat.dart';
+import 'package:teampilot/services/chat/pi_side_question.dart';
 import 'package:teampilot/services/terminal/workspace_terminal_session_ops.dart';
 
 class _Child extends Mock implements Process {}
@@ -88,6 +89,125 @@ void main() {
       expect(chat.transcript.value.busy, isTrue);
     },
   );
+  group('side question', () {
+    void begin() {
+      reply('get_state', {
+        'sessionId': 's',
+        'messageCount': 0,
+        'model': {'provider': 'test', 'id': 'local'},
+      });
+      emit({'type': 'agent_start'});
+    }
+
+    String ticket() => chat.transcript.value.controls!.sideTicket!;
+    test(
+      'only the last completed reply is shared and the ticket expires',
+      () async {
+        begin();
+        emit({
+          'type': 'message_end',
+          'message': {
+            'role': 'assistant',
+            'stopReason': 'stop',
+            'content': [
+              {'type': 'thinking', 'thinking': 'hidden'},
+              {'type': 'text', 'text': '${'a' * 1198}😀example'},
+            ],
+          },
+        });
+        emit({'type': 'agent_settled'});
+        expect(chat.transcript.value.controls!.sideTicket, isNull);
+        emit({'type': 'agent_start'});
+        emit({
+          'type': 'message_end',
+          'message': {
+            'role': 'assistant',
+            'content': [
+              {'type': 'text', 'text': 'in progress'},
+            ],
+          },
+        });
+        final original = ticket();
+        expect(
+          ChatControls.fromJson(
+            chat.transcript.value.controls!.toJson(),
+          ).sideTicket,
+          original,
+        );
+        await chat.withSideQuestion<bool>(original, (text, valid) async {
+          expect(text, '${'a' * 1198}…');
+          expect(valid(), isTrue);
+          emit({'type': 'agent_settled'});
+          emit({'type': 'agent_start'});
+          expect(valid(), isFalse);
+          return false;
+        });
+        expect(ticket(), isNot(original));
+        expect(
+          await chat.withSideQuestion<bool>(original, (_, _) async => true),
+          isNull,
+        );
+      },
+    );
+    test(
+      'rejects stale identity, commands and long input before opening',
+      () async {
+        begin();
+        final token = ticket();
+        Future<String?> ask(
+          String text, {
+          String sid = 's',
+          String? stamp,
+          bool active = true,
+        }) => dispatchPiSideQuestion(
+          source: chat,
+          sessionId: sid,
+          ticket: stamp ?? token,
+          question: text,
+          active: () => active,
+          open: (_) async => fail('unexpected open'),
+        );
+        for (final text in [
+          '',
+          '  ',
+          ' /compact',
+          '!pwd',
+          '\u0000',
+          'x' * 8001,
+        ]) {
+          expect(await ask(text), isNull);
+        }
+        expect(await ask('ok', sid: 'other'), isNull);
+        expect(await ask('ok', stamp: 'old'), isNull);
+        expect(await ask('ok', active: false), isNull);
+        expect(ticket(), token);
+      },
+    );
+    test(
+      'losing the subscription while opening never sends to the original',
+      () async {
+        begin();
+        var active = true;
+        final original = ticket();
+        final result = await dispatchPiSideQuestion(
+          source: chat,
+          sessionId: 's',
+          ticket: original,
+          question: 'side',
+          active: () => active,
+          open: (current) async {
+            expect(current(), isTrue);
+            active = false;
+            expect(current(), isFalse);
+            return (id: 'replaced', chat: chat, valid: () => true);
+          },
+        );
+        expect(result, isNull);
+        expect(ticket(), isNot(original));
+        expect(calls.where((e) => e['type'] == 'prompt'), isEmpty);
+      },
+    );
+  });
   test('only the explicit native option skips PTY launch', () {
     expect(
       chatAgentLaunchLine(mode: PaneMode.chat, command: 'pi --mode rpc'),

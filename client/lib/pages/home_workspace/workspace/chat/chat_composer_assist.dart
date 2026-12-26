@@ -25,6 +25,7 @@ class ChatComposerAssist extends StatefulWidget {
     this.searchFiles,
     this.listTemplates,
     this.saveTemplate,
+    this.onTemplateUsed,
     this.debounceDuration = const Duration(milliseconds: 140),
   });
 
@@ -45,6 +46,10 @@ class ChatComposerAssist extends StatefulWidget {
 
   /// Persists a template; an empty `body` deletes it.
   final Future<bool> Function(Map<String, String> template)? saveTemplate;
+
+  /// Fired asynchronously after a template is successfully filled into the
+  /// draft. Never blocks insertion and never sends the message.
+  final Future<void> Function(String scope, String id)? onTemplateUsed;
 
   final Duration debounceDuration;
 
@@ -287,6 +292,18 @@ class _ChatComposerAssistState extends State<ChatComposerAssist> {
       );
     }
     if (_templatesOpen) setState(() => _templatesOpen = false);
+    final id = (template['id'] ?? '').trim();
+    final onUsed = widget.onTemplateUsed;
+    if (id.isNotEmpty && onUsed != null) {
+      final scope = chatComposerTemplateScope(template);
+      unawaited(() async {
+        try {
+          await onUsed(scope, id);
+        } catch (_) {
+          // Recency bookkeeping failures never affect the inserted draft.
+        }
+      }());
+    }
   }
 
   String _selectedDraftText() {

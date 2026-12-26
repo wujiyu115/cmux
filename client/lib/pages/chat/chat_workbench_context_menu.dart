@@ -10,7 +10,10 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
 import '../../services/chat/chat_selection.dart';
+import '../../services/terminal/terminal_command_store.dart';
 import '../../services/terminal/terminal_export.dart';
+import '../../widgets/app_toast/app_toast.dart';
+import 'terminal_commands_dialog.dart';
 
 /// Right-click menu for the chat workbench terminal surface.
 Future<void> showChatWorkbenchTerminalContextMenu({
@@ -56,6 +59,11 @@ Future<void> showChatWorkbenchTerminalContextMenu({
       value: 'paste',
       icon: Icons.content_paste,
       label: mloc.pasteButtonLabel,
+    ),
+    TpActionMenuSpec.item(
+      value: 'commands',
+      icon: Icons.terminal,
+      label: menuContext.l10n.terminalCommandsMenuLabel,
     ),
     TpActionMenuSpec.item(
       value: 'addToChat',
@@ -121,6 +129,13 @@ Future<void> showChatWorkbenchTerminalContextMenu({
         );
         terminalController.clearSelection();
       }
+    case 'commands':
+      await _pasteSavedTerminalCommand(
+        menuContext: menuContext,
+        workspaceId: workspaceId,
+        terminalController: terminalController,
+        engine: engine,
+      );
     case 'addToChat':
       final text = terminalController.readSelectionText() ?? '';
       await ChatSelection.addFromMenu(
@@ -152,6 +167,68 @@ Future<void> showChatWorkbenchTerminalContextMenu({
       await onRestart();
     default:
       break;
+  }
+}
+
+/// Opens the workspace's terminal command library and types the chosen command
+/// into the terminal the menu was opened on.
+///
+/// The library only hands back a validated string; this is the one place that
+/// writes it, through the same bracketed-paste path as the clipboard paste and
+/// without a trailing carriage return, so nothing runs until the user submits.
+/// The clipboard is never read or written.
+Future<void> _pasteSavedTerminalCommand({
+  required BuildContext menuContext,
+  required String workspaceId,
+  required TerminalController terminalController,
+  required TerminalEngine engine,
+}) async {
+  final store = await TerminalCommandStore.open(workspaceId);
+  if (!menuContext.mounted) return;
+  final chosen = await showTerminalCommandsDialog(
+    context: menuContext,
+    store: store,
+  );
+  if (chosen == null) return;
+  if (!menuContext.mounted) return;
+  final paste = pasteSavedTerminalCommand(
+    terminalController: terminalController,
+    engine: engine,
+    command: chosen,
+  );
+  if (!paste) {
+    if (!menuContext.mounted) return;
+    AppToast.show(
+      menuContext,
+      message: menuContext.l10n.terminalCommandsUnavailable,
+      variant: TpToastVariant.error,
+      record: false,
+    );
+  }
+}
+
+/// Types one saved command into [engine] if — and only if — the text still
+/// validates and [terminalController] is still attached to that same engine.
+///
+/// Returns false when nothing was typed (unsafe text, or the source terminal
+/// went away while the dialog was open).
+bool pasteSavedTerminalCommand({
+  required TerminalController terminalController,
+  required TerminalEngine engine,
+  required String command,
+}) {
+  final verified = verifiedTerminalCommandForPaste(command);
+  if (verified == null) return false;
+  if (!identical(terminalController.engine, engine)) return false;
+  try {
+    terminalController.onTerminalInputStart();
+    engine.write(
+      alacritty_paste.pasteBytes(verified, modeFlags: engine.grid.modeFlags),
+    );
+    terminalController.clearSelection();
+    return true;
+  } on Object {
+    return false;
   }
 }
 

@@ -626,6 +626,36 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                                 ];
                               }
                             : null,
+                        onTemplateUsed: assist
+                            ? (scope, templateId) async {
+                                await cubit.workbench(id, 'templateUsed', {
+                                  'scope': scope,
+                                  'id': templateId,
+                                });
+                              }
+                            : null,
+                        sideQuestion: local
+                            ? (sid, ticket, question) async {
+                                if (!mounted ||
+                                    cubit.state.activeCatalogId != id) {
+                                  return false;
+                                }
+                                final result = await cubit
+                                    .workbench(id, 'sideQuestion', {
+                                      'sessionId': sid,
+                                      'ticket': ticket,
+                                      'question': question,
+                                    });
+                                final next = result['catalogId'];
+                                if (!mounted ||
+                                    cubit.state.activeCatalogId != id ||
+                                    next is! String) {
+                                  return false;
+                                }
+                                await cubit.openSession(next);
+                                return cubit.state.activeCatalogId == next;
+                              }
+                            : null,
                         saveTemplate: assist
                             ? (item) async =>
                                   (await cubit.workbench(id, 'saveTemplate', {

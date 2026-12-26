@@ -5105,7 +5105,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatPiForkHistoryHint =>
-      'The new branch keeps the conversation up to the message you pick.';
+      'The branch keeps the conversation before the selected message. The message itself is excluded.';
 
   @override
   String get chatPiForkHistoryEmpty => 'No user messages to branch from yet.';
@@ -5155,4 +5155,149 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentGraphTemplateDelete => 'Delete template';
+
+  @override
+  String get terminalCommandsMenuLabel => 'Command library…';
+
+  @override
+  String get terminalCommandsTitle => 'Terminal command library';
+
+  @override
+  String get terminalCommandsPlainTextHint =>
+      'Saved per workspace as plain text on this device. Never save passwords, tokens, or other credentials.';
+
+  @override
+  String get terminalCommandsPasteHint =>
+      'Choosing a command only types it into the terminal input line — nothing runs until you press Enter.';
+
+  @override
+  String get terminalCommandsNameLabel => 'Name';
+
+  @override
+  String get terminalCommandsNameHint => 'e.g. List changed files';
+
+  @override
+  String get terminalCommandsCommandLabel => 'Command';
+
+  @override
+  String get terminalCommandsCommandHint => 'Single line, no line breaks';
+
+  @override
+  String get terminalCommandsSave => 'Save';
+
+  @override
+  String get terminalCommandsSaveFailed => 'Couldn\'t save the command';
+
+  @override
+  String get terminalCommandsClose => 'Close';
+
+  @override
+  String get terminalCommandsEdit => 'Edit';
+
+  @override
+  String get terminalCommandsUse => 'Type into terminal';
+
+  @override
+  String get terminalCommandsDelete => 'Delete';
+
+  @override
+  String get terminalCommandsDeleteFailed => 'Couldn\'t delete the command';
+
+  @override
+  String get terminalCommandsEmpty =>
+      'No saved commands in this workspace yet.';
+
+  @override
+  String get terminalCommandsLimitReached =>
+      'This workspace already holds 30 commands — delete one to save another.';
+
+  @override
+  String get terminalCommandsEditing => 'Editing a saved command';
+
+  @override
+  String get terminalCommandsCancelEdit => 'Cancel';
+
+  @override
+  String get terminalCommandsErrorNameRequired => 'Enter a name';
+
+  @override
+  String get terminalCommandsErrorCommandRequired => 'Enter a command';
+
+  @override
+  String get terminalCommandsErrorUnsafe =>
+      'Line breaks and control characters aren\'t allowed';
+
+  @override
+  String get terminalCommandsErrorNameTooLong =>
+      'Name must be 60 characters or fewer';
+
+  @override
+  String get terminalCommandsErrorCommandTooLong =>
+      'Command must be 2000 characters or fewer';
+
+  @override
+  String get terminalCommandsUnavailable =>
+      'That terminal is no longer available — nothing was typed';
+
+  @override
+  String get agentGraphTimelineTitle => 'Execution timeline';
+
+  @override
+  String agentGraphTimelineLayer(Object index) {
+    return 'Layer $index';
+  }
+
+  @override
+  String agentGraphTimelineParallelHint(Object count) {
+    return '$count tasks in this layer can run in parallel';
+  }
+
+  @override
+  String get agentGraphTimelineUnresolvedLayer => 'Unresolved dependencies';
+
+  @override
+  String get agentGraphTimelineNoAttempts => 'No attempts yet';
+
+  @override
+  String agentGraphTimelineHiddenLayers(Object count) {
+    return '$count more layers not shown';
+  }
+
+  @override
+  String agentGraphTimelineHiddenTasks(Object count) {
+    return '$count more tasks not shown';
+  }
+
+  @override
+  String agentGraphTimelineHiddenAttempts(Object count) {
+    return '$count earlier attempts not shown';
+  }
+
+  @override
+  String get chatSideQuestion => 'Side question';
+
+  @override
+  String get chatSideQuestionHint =>
+      'Ask in a new Pi pane in the same directory while this task continues. If available, up to 1,200 characters of the last completed reply will be included. Both panes can edit the same files.';
+
+  @override
+  String get chatSideQuestionFieldLabel => 'Your question';
+
+  @override
+  String get chatSideQuestionFieldHint => 'Enter adds a new line.';
+
+  @override
+  String get chatSideQuestionConfirm => 'New & ask';
+
+  @override
+  String get chatSideQuestionTooLong =>
+      'Keep the question within 8000 characters.';
+
+  @override
+  String get chatSideQuestionCommandNotAllowed =>
+      'Questions starting with / or ! are treated as commands. Remove the leading / or ! first.';
+
+  @override
+  String get chatSideQuestionFailed =>
+      'Could not start the side question. Check the new pane and avoid asking twice.';
 }

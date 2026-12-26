@@ -18,11 +18,27 @@
 
 ## Pi history forks
 
-`listPiForkMessages` opens a separate local RPC child against the exact session id and reads Pi's `get_fork_messages` list. Only user-message `entryId` values can start a fork; the list is bounded to 200 items and 2,000 code units per item. `forkPiBranch` validates the selected id against that list, issues Pi `fork`, and requires a new persisted session that passes a fresh reopen check. The source session file is never written. A missing capability, unknown entry, extension cancellation, failed receipt, timeout, unchanged id or persistence probe failure returns no branch. The paired host limits mirror list text to 600 code units and accepts only the selected entry id; it does not accept a command, path or session id from the phone. The original whole-session `clone` path remains available for callers that do not choose a message. A side question during an active turn is not implemented.
+`listPiForkMessages` opens a separate local RPC child against the exact session id and reads Pi's `get_fork_messages` list. Only user-message `entryId` values can start a fork; the list is bounded to 200 items and 2,000 code units per item. `forkPiBranch` validates the selected id against that list, issues Pi `fork`, and requires a new persisted session that passes a fresh reopen check. The source session file is never written. A missing capability, unknown entry, extension cancellation, failed receipt, timeout, unchanged id or persistence probe failure returns no branch. The paired host limits mirror list text to 600 code units. It checks the supplied session ID against the subscribed pane and the selected entry against Pi's list. The host resolves the command, profile and directory. The branch contains the history before the selected user message. The whole-session `clone` path remains available when no entry is selected.
+
+## Side questions during a local Pi turn
+
+`PiRpcChat` publishes a one-use `sideTicket` during a live local turn. `ChatTranscriptPane` offers a separate question dialog on desktop and paired phones. Pressing Enter on `/side` or `/btw` while the capability is active opens the same confirmation step. A phone submits its session ID, ticket and question through `workbench.call`. The desktop verifies the subscription and live Pi instance, hides the ticket during launch and invalidates it at settlement or disconnect. A duplicate request cannot re-use the ticket.
+
+`openPiSideQuestion` opens a fresh Pi pane with the same profile and directory. It checks that the child has a different session ID, an empty transcript, no pending input and the same provider/model before calling `dispatchConfirmed` once. The question is limited to 8,000 UTF-16 code units. Only the last successful visible assistant reply observed by the source during this run can be appended as reference text, capped at 1,200 units. This path never reopens the active session file. The processes share filesystem access. Their approvals, outboxes and histories remain independent. A timeout can leave an empty pane or an unconfirmed send. Neither condition triggers automatic resubmission.
+
+## Prompt recency and terminal commands
+
+A successful insertion into a chat draft calls `markUsed` with a scope and ID. The desktop validates both against current templates and stores up to 50 references per workspace. The same rank is applied on the paired phone. A recent-use write failure does not invalidate the draft.
+
+The desktop terminal context menu opens a separate `TerminalCommandStore`. Each workspace can store 30 plaintext commands. The editor preserves pasted line breaks for validation. C0, DEL, C1 and Unicode line separators are rejected at save, read and paste. Selection uses the original terminal engine and its paste mode without adding a submit key. No pairing action reads or runs stored terminal commands.
 
 ## Task templates
 
 `AgentGraphTemplateStore` keeps plaintext templates under a home-scoped preference prefix, isolated from the graph store. Templates keep only names, task titles, prompts, dependencies and summary/approval flags; panes, worktrees, attempts and runtime state are excluded. The store folds writes and limits 20 templates, 80-character names, 50 tasks and 8,000-character prompts. Malformed rows are skipped without discarding valid templates. Applying a template requires a paused graph with no in-flight workspace mutation, creates fresh task ids in topological order, and rolls back the added tasks in reverse if validation or insertion fails. Template management is desktop-only; the phone does not receive template definitions or write access.
+
+## Graph timeline
+
+The desktop graph board computes dependency layers on expansion. It groups nodes whose predecessors have already appeared in earlier layers and displays recent attempts within each node. The view limits rendering to eight layers, eight tasks per layer and four attempts per task, with omission counts. It reads the current graph without polling. The scheduler still checks concurrency, worker availability, upstream success and approval independently.
 
 ## Collaboration boundaries
 

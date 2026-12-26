@@ -16,6 +16,7 @@ Widget _host({
   Future<List<String>> Function(String query)? searchFiles,
   Future<List<Map<String, String>>> Function()? listTemplates,
   Future<bool> Function(Map<String, String> template)? saveTemplate,
+  Future<void> Function(String scope, String id)? onTemplateUsed,
   double width = 720,
 }) {
   final theme = ThemeData(useMaterial3: true);
@@ -43,6 +44,7 @@ Widget _host({
                 searchFiles: searchFiles,
                 listTemplates: listTemplates,
                 saveTemplate: saveTemplate,
+                onTemplateUsed: onTemplateUsed,
                 debounceDuration: const Duration(milliseconds: 10),
               ),
               TextField(controller: controller, focusNode: focus),
@@ -142,6 +144,41 @@ void main() {
         {'id': '3', 'title': 'Alpha', 'body': 'g', 'scope': 'global'},
       ]);
       expect(sorted.map((t) => t['title']), ['Beta', 'Alpha', 'Zeta']);
+    });
+
+    test('orders recently used templates first and keeps unused order', () {
+      final ordered = chatComposerOrderTemplates([
+        {'id': '1', 'title': 'Zeta', 'body': 'g', 'scope': 'global'},
+        {'id': '2', 'title': 'Beta', 'body': 'w', 'scope': 'workspace'},
+        {
+          'id': '3',
+          'title': 'Alpha',
+          'body': 'g',
+          'scope': 'global',
+          'lastUsed': '1',
+        },
+        {
+          'id': '4',
+          'title': 'Delta',
+          'body': 'w',
+          'scope': 'workspace',
+          'lastUsed': '0',
+        },
+        {
+          'id': '5',
+          'title': 'Echo',
+          'body': 'w',
+          'scope': 'workspace',
+          'lastUsed': 'bad',
+        },
+      ]);
+      expect(ordered.map((t) => t['title']), [
+        'Delta',
+        'Alpha',
+        'Beta',
+        'Echo',
+        'Zeta',
+      ]);
     });
   });
 
@@ -401,6 +438,117 @@ void main() {
       expect(saved.single['title'], 'Explain code');
       expect(saved.single['body'], 'Explain {{input}} simply');
       expect(saved.single['scope'], 'workspace');
+    });
+
+    testWidgets(
+      'reports template usage asynchronously without blocking draft',
+      (tester) async {
+        final controller = TextEditingController();
+        final focus = FocusNode();
+        addTearDown(controller.dispose);
+        addTearDown(focus.dispose);
+
+        final pending = Completer<void>();
+        final calls = <(String, String)>[];
+        final templates = <Map<String, String>>[
+          {
+            'id': 'tpl-1',
+            'title': 'Review diff',
+            'body': 'Review {{input}}',
+            'scope': 'workspace',
+          },
+          {
+            'id': 'tpl-g',
+            'title': 'Global',
+            'body': 'Global body',
+            'scope': 'global',
+          },
+          {
+            'id': '',
+            'title': 'NoId',
+            'body': 'No id body',
+            'scope': 'workspace',
+          },
+        ];
+
+        await tester.pumpWidget(
+          _host(
+            controller: controller,
+            focus: focus,
+            listTemplates: () async => templates,
+            saveTemplate: (_) async => true,
+            onTemplateUsed: (scope, id) {
+              calls.add((scope, id));
+              return pending.future;
+            },
+          ),
+        );
+        focus.requestFocus();
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), 'a.dart');
+        await tester.pump();
+
+        await tester.tap(find.byKey(chatComposerAssistTemplatesToggleKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(chatComposerAssistTemplateRowKey('tpl-1')));
+        await tester.pump();
+
+        expect(_text(controller), 'Review a.dart');
+        expect(find.byKey(chatComposerAssistTemplatesPanelKey), findsNothing);
+        expect(calls, [('workspace', 'tpl-1')]);
+        expect(pending.isCompleted, isFalse);
+
+        pending.complete();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('template usage callback failures and empty ids are harmless', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      final focus = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focus.dispose);
+
+      final calls = <(String, String)>[];
+      final templates = <Map<String, String>>[
+        {'id': 'boom', 'title': 'Boom', 'body': 'Boom body', 'scope': 'global'},
+        {'id': '', 'title': 'NoId', 'body': 'No id body', 'scope': 'workspace'},
+      ];
+
+      await tester.pumpWidget(
+        _host(
+          controller: controller,
+          focus: focus,
+          listTemplates: () async => templates,
+          onTemplateUsed: (scope, id) async {
+            calls.add((scope, id));
+            throw StateError('boom');
+          },
+        ),
+      );
+      focus.requestFocus();
+      await tester.pump();
+
+      await tester.tap(find.byKey(chatComposerAssistTemplatesToggleKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(chatComposerAssistTemplateRowKey('NoId')));
+      await tester.pump();
+      expect(calls, isEmpty);
+      expect(_text(controller), 'No id body');
+
+      controller.clear();
+      await tester.pump();
+      await tester.tap(find.byKey(chatComposerAssistTemplatesToggleKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(chatComposerAssistTemplateRowKey('boom')));
+      await tester.pump();
+      await tester.pump();
+      expect(calls, [('global', 'boom')]);
+      expect(tester.takeException(), isNull);
+      expect(_text(controller), 'Boom body');
     });
 
     testWidgets('stays inside a narrow composer without overflow', (
