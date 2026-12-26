@@ -17,6 +17,30 @@ class AgentWorkspace {
 
 enum AgentMergeState { unchanged, fastForward, clean, conflict, unavailable }
 
+enum AgentWorkspaceDiffKind { committed, pending, conflict }
+
+class AgentWorkspaceDiff {
+  const AgentWorkspaceDiff({
+    required this.patch,
+    this.truncated = false,
+    this.binary = false,
+  });
+  final String patch;
+  final bool truncated, binary;
+}
+
+/// Optional local capability. A paired workspace report never grants access
+/// to file contents.
+abstract interface class AgentWorkspaceDiffOps {
+  Future<AgentWorkspaceDiff?> readDiff(
+    AgentWorkspace tree,
+    AgentWorkspaceReport expected,
+    AgentWorkspaceDiffKind kind,
+    String path, {
+    required bool Function() active,
+  });
+}
+
 class AgentWorkspaceReport {
   const AgentWorkspaceReport({
     required this.sourceHead,

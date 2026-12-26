@@ -388,6 +388,52 @@ void main() {
   );
 
   test(
+    'workbench guard follows one subscription even on the same pane',
+    () async {
+      final guards = <bool Function()>[];
+      final rpc = PairingRpcHandler(
+        catalog: catalog,
+        send: sent.add,
+        uploadOpener: noopUploadOpener,
+        workbench: (id, action, args, active) async {
+          guards.add(active);
+          return {'ok': true};
+        },
+      );
+      addTearDown(rpc.dispose);
+      void call(String method, Map<String, Object?> params) => rpc.handle(
+        PairingCodec.decode(
+          _json({'id': 1, 'method': method, 'params': params}),
+        ),
+      );
+      call('terminal.subscribe', {'catalogId': 'ws:p1'});
+      for (final op in ['preview', 'apply']) {
+        call('workbench.call', {
+          'sub': 1,
+          'action': 'graphAssignment',
+          'op': op,
+        });
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(guards, hasLength(2));
+      expect(guards.first, same(guards.last));
+      expect(guards.first(), isTrue);
+      call('terminal.unsubscribe', {'sub': 1});
+      call('terminal.subscribe', {'catalogId': 'ws:p1'});
+      call('workbench.call', {
+        'sub': 2,
+        'action': 'graphAssignment',
+        'op': 'apply',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(guards, hasLength(3));
+      expect(guards.last, isNot(same(guards.first)));
+      expect(guards.first(), isFalse);
+      expect(guards.last(), isTrue);
+    },
+  );
+
+  test(
     'save consumes one preview and only uses the file that was read',
     () async {
       final saved = <Map<String, Object?>>[];

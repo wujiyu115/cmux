@@ -100,6 +100,56 @@ mixin AgentGraphWorkspaces on ChangeNotifier {
         workspaceOps?.matches(workspaceId, pane, tree) == true;
   }
 
+  bool canReadWorkspaceDiff(String id, AgentWorkspaceReport expected) {
+    if (_closed || _merging || workspaceOps is! AgentWorkspaceDiffOps) {
+      return false;
+    }
+    final entry = task(id);
+    return entry != null &&
+        entry.workspace != null &&
+        identical(entry.report, expected) &&
+        !entry.workspaceBusy &&
+        !entry.workspaceError &&
+        !entry.running &&
+        entry.isolationSource == null &&
+        expected.merge != AgentMergeState.unavailable;
+  }
+
+  Future<AgentWorkspaceDiff?> readWorkspaceDiff(
+    String id,
+    AgentWorkspaceReport expected,
+    AgentWorkspaceDiffKind kind,
+    String path,
+  ) async {
+    if (!canReadWorkspaceDiff(id, expected)) return null;
+    final paths = switch (kind) {
+      AgentWorkspaceDiffKind.committed => expected.committed,
+      AgentWorkspaceDiffKind.pending => expected.pending,
+      AgentWorkspaceDiffKind.conflict => expected.conflicts,
+    };
+    if (path.isEmpty || !paths.contains(path)) return null;
+    final entry = task(id)!;
+    final tree = entry.workspace!;
+    final reader = workspaceOps as AgentWorkspaceDiffOps;
+    bool active() =>
+        canReadWorkspaceDiff(id, expected) &&
+        identical(workspaceOps, reader) &&
+        identical(task(id), entry) &&
+        identical(entry.workspace, tree);
+    try {
+      final result = await reader.readDiff(
+        tree,
+        expected,
+        kind,
+        path,
+        active: active,
+      );
+      return active() ? result : null;
+    } on Object {
+      return null;
+    }
+  }
+
   bool canMerge(String id) {
     final entry = task(id);
     final tree = entry?.workspace;

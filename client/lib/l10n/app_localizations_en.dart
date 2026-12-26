@@ -5466,4 +5466,125 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileGraphTemplateTaskUnit => 'tasks';
+
+  @override
+  String get agentWorkspaceDiffHint =>
+      'Select a file to preview its read-only diff.';
+
+  @override
+  String get agentWorkspaceDiffTitle => 'Read-only file diff';
+
+  @override
+  String get agentWorkspaceDiffClose => 'Close';
+
+  @override
+  String get agentWorkspaceDiffLoading => 'Loading diff…';
+
+  @override
+  String get agentWorkspaceDiffFailed =>
+      'This file cannot be previewed (untracked or sensitive file).';
+
+  @override
+  String get agentWorkspaceDiffBinary =>
+      'Binary file — no text diff available.';
+
+  @override
+  String get agentWorkspaceDiffTruncated =>
+      'Diff truncated — only the beginning is shown.';
+
+  @override
+  String get agentWorkspaceDiffEmpty => 'No textual changes to show.';
+
+  @override
+  String get agentWorkspaceDiffStale =>
+      'The workspace report changed. Reopen the diff.';
+
+  @override
+  String get agentWorkspaceDiffBase => 'Base commit';
+
+  @override
+  String get agentWorkspaceDiffTaskCommit => 'Task commit';
+
+  @override
+  String get agentWorkspaceDiffTaskHead => 'Task HEAD';
+
+  @override
+  String get agentWorkspaceDiffTargetCommit => 'Target commit';
+
+  @override
+  String get agentWorkspaceDiffCommittedHint => 'Base commit → task commit';
+
+  @override
+  String get agentWorkspaceDiffPendingHint =>
+      'Task HEAD → current tracked file content';
+
+  @override
+  String get agentWorkspaceDiffConflictHint =>
+      'Target commit → task commit (conflict preview, not the merged result)';
+
+  @override
+  String get mobileGraphAssignmentTitle => 'Task assignment';
+
+  @override
+  String get mobileGraphAssignmentUnavailable =>
+      'This desktop version cannot assign panes from here.';
+
+  @override
+  String get mobileGraphAssignmentNotice =>
+      'All panes share this workspace directory. Assigning only matches tasks to panes and never starts them.';
+
+  @override
+  String get mobileGraphAssignmentSelectHint =>
+      'Select panes in the order they should be matched.';
+
+  @override
+  String get mobileGraphAssignmentPane => 'Pane';
+
+  @override
+  String get mobileGraphAssignmentTask => 'Task';
+
+  @override
+  String get mobileGraphAssignmentPreview => 'Preview';
+
+  @override
+  String get mobileGraphAssignmentApply => 'Apply assignment';
+
+  @override
+  String get mobileGraphAssignmentPreviewing => 'Building preview…';
+
+  @override
+  String get mobileGraphAssignmentPreviewFailed =>
+      'Could not build the preview. Refresh and try again.';
+
+  @override
+  String get mobileGraphAssignmentApplyFailed =>
+      'Could not apply the assignment. Refresh and try again.';
+
+  @override
+  String get mobileGraphAssignmentRefreshFailed =>
+      'The assignment was applied, but the graph could not be refreshed. Refresh and try again.';
+
+  @override
+  String get mobileGraphAssignmentStale =>
+      'The graph changed, so the preview was discarded. Preview again.';
+
+  @override
+  String get mobileGraphAssignmentApplied => 'Assignment applied.';
+
+  @override
+  String get mobileGraphAssignmentConfirmTitle => 'Apply this assignment?';
+
+  @override
+  String get mobileGraphAssignmentConfirmBody =>
+      'Check each task and pane below. Nothing starts automatically.';
+
+  @override
+  String get mobileGraphAssignmentEmpty => 'No tasks to assign.';
+
+  @override
+  String get mobileGraphAssignmentNoPanes => 'No panes to assign.';
+
+  @override
+  String get mobileGraphAssignmentNeedPaused =>
+      'Pause scheduling and wait for running tasks before assigning panes.';
 }

@@ -9,6 +9,7 @@ import '../terminal/workspace_shell_connector.dart';
 import '../terminal/workspace_terminal_registry.dart';
 import '../workbench/workbench_shell_launcher.dart';
 import 'agent_workspace.dart';
+import 'agent_workspace_diff.dart';
 import 'agent_workspace_inspector.dart';
 import 'agent_workspace_ops.dart';
 import 'agent_worktree_creator.dart';
@@ -17,7 +18,7 @@ import 'workspace_chat_transcript.dart';
 
 /// Desktop composition root for the task board. No worktree parameters are
 /// accepted from paired devices or restored task JSON.
-class LocalAgentWorkspaces implements AgentWorkspaceOps {
+class LocalAgentWorkspaces implements AgentWorkspaceOps, AgentWorkspaceDiffOps {
   LocalAgentWorkspaces({
     required this.registry,
     required this.launcher,
@@ -35,6 +36,20 @@ class LocalAgentWorkspaces implements AgentWorkspaceOps {
   final _creator = AgentWorktreeCreator();
   final _inspector = AgentWorkspaceInspector();
   late final _fastForward = AgentFastForward(inspect);
+  late final _diffReader = AgentWorkspaceDiffReader(inspect: inspect);
+  final _diffLock = Lock();
+
+  @override
+  Future<AgentWorkspaceDiff?> readDiff(
+    AgentWorkspace tree,
+    AgentWorkspaceReport expected,
+    AgentWorkspaceDiffKind kind,
+    String path, {
+    required bool Function() active,
+  }) => _diffLock.synchronized(() async {
+    if (!active()) return null;
+    return _diffReader.read(tree, expected, kind, path, active: active);
+  });
 
   PiRpcChat? _worker(String group, String pane) {
     final entry = registry.locatePane(pane);

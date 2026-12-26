@@ -42,6 +42,10 @@ class _Subscription {
   int previewVersion = 0;
   ({List<String> parts, String original, String scope})? preview;
   bool saving = false;
+
+  // Stable identity for a reviewed batch, never taken from the wire. Even a
+  // new subscription to the same pane receives a different callback.
+  bool Function()? workbenchActive;
 }
 
 /// The pane identity comes exclusively from this connection's subscription.
@@ -383,6 +387,12 @@ class PairingRpcHandler {
     _replyResult(id, const {'ok': true});
   }
 
+  bool Function() _workbenchGuard(_Subscription sub) =>
+      () =>
+          !_disposed &&
+          identical(_subs[sub.sub], sub) &&
+          identical(_catalog.resolve(sub.catalogId)?.session, sub.session);
+
   Future<void> _workbenchCall(Object? id, Map<String, Object?> params) async {
     final call = _workbench;
     final sub = _subs[params['sub']];
@@ -396,10 +406,7 @@ class PairingRpcHandler {
       _replyError(id, 'workbench.call unavailable');
       return;
     }
-    bool active() =>
-        !_disposed &&
-        identical(_subs[sub.sub], sub) &&
-        identical(_catalog.resolve(sub.catalogId)?.session, sub.session);
+    final active = sub.workbenchActive ??= _workbenchGuard(sub);
     final save = action == 'save';
     if ((save || action == 'files') && sub.saving) {
       _replyError(id, 'file busy');

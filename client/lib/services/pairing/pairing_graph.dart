@@ -29,10 +29,11 @@ Map<String, Object?> pairingGraphCall(
     final id = group.workspaceId;
     return {
       ..._view(graph, workers),
+      'assignmentVersion': 1,
+      'workspaceMutation': graph?.workspaceMutation ?? false,
       if (root != null && id.trim().isNotEmpty) ...{
         'templateVersion': 1,
         'templateTicket': graphTemplateTicket(graph, root.forWorkspace(id)),
-        'workspaceMutation': graph?.workspaceMutation ?? false,
       },
     };
   }

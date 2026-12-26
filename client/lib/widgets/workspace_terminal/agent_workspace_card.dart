@@ -5,6 +5,7 @@ import '../../l10n/l10n_extensions.dart';
 import '../../services/chat/agent_graph.dart';
 import '../../services/chat/agent_graph_runner.dart';
 import '../../services/chat/agent_workspace.dart';
+import 'agent_workspace_diff_dialog.dart';
 
 /// Per-task worktree entry for the desktop task graph: creates an isolated
 /// worktree and replaces the task's pane binding, refreshes the read-only
@@ -26,6 +27,7 @@ class AgentWorkspaceCard extends StatefulWidget {
 
 class _AgentWorkspaceCardState extends State<AgentWorkspaceCard> {
   bool _confirming = false;
+  bool _openingDiff = false;
   AgentWorkspaceReport? _expected;
 
   AgentTaskGraph get _graph => widget.graph;
@@ -44,6 +46,31 @@ class _AgentWorkspaceCardState extends State<AgentWorkspaceCard> {
       _confirming = false;
       _expected = null;
     });
+  }
+
+  /// Opens the read-only diff for one file. Only called from a file entry that
+  /// [AgentTaskGraph.canReadWorkspaceDiff] already allowed, and the patch is
+  /// read by the dialog on demand. Guards repeated taps until it closes.
+  Future<void> _openDiff(
+    AgentWorkspaceReport report,
+    AgentWorkspaceDiffKind kind,
+    String path,
+  ) async {
+    if (_openingDiff || !mounted) return;
+    if (!_graph.canReadWorkspaceDiff(_task.id, report)) return;
+    _openingDiff = true;
+    try {
+      await showAgentWorkspaceDiffDialog(
+        context: context,
+        graph: _graph,
+        taskId: _task.id,
+        expected: report,
+        kind: kind,
+        path: path,
+      );
+    } finally {
+      _openingDiff = false;
+    }
   }
 
   Future<void> _merge(AgentWorkspaceReport expected) async {
@@ -168,14 +195,33 @@ class _AgentWorkspaceCardState extends State<AgentWorkspaceCard> {
               style: TextStyle(color: errorColor),
             ),
           ),
-        _files(context, l.agentWorkspaceCommitted, report.committed),
-        _files(context, l.agentWorkspacePending, report.pending),
+        _files(
+          context,
+          l.agentWorkspaceCommitted,
+          report.committed,
+          report: report,
+          kind: AgentWorkspaceDiffKind.committed,
+        ),
+        _files(
+          context,
+          l.agentWorkspacePending,
+          report.pending,
+          report: report,
+          kind: AgentWorkspaceDiffKind.pending,
+        ),
         _files(
           context,
           l.agentWorkspaceConflicts,
           report.conflicts,
           color: errorColor,
+          report: report,
+          kind: AgentWorkspaceDiffKind.conflict,
         ),
+        if (_hasFiles(report) && _graph.canReadWorkspaceDiff(_task.id, report))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(l.agentWorkspaceDiffHint),
+          ),
         if (report.truncated)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -269,13 +315,26 @@ class _AgentWorkspaceCardState extends State<AgentWorkspaceCard> {
     ),
   );
 
+  bool _hasFiles(AgentWorkspaceReport report) =>
+      report.committed.isNotEmpty ||
+      report.pending.isNotEmpty ||
+      report.conflicts.isNotEmpty;
+
   Widget _files(
     BuildContext context,
     String label,
     List<String> files, {
     Color? color,
+    AgentWorkspaceReport? report,
+    AgentWorkspaceDiffKind? kind,
   }) {
     if (files.isEmpty) return const SizedBox.shrink();
+    final style = color == null ? null : TextStyle(color: color);
+    final entries = report != null && kind != null
+        ? (_graph.canReadWorkspaceDiff(_task.id, report)
+              ? _fileEntries(context, files, style, report, kind)
+              : null)
+        : null;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
@@ -283,12 +342,35 @@ class _AgentWorkspaceCardState extends State<AgentWorkspaceCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: Theme.of(context).textTheme.labelSmall),
-          for (final file in files)
-            Text(file, style: color == null ? null : TextStyle(color: color)),
+          if (entries != null)
+            Padding(padding: const EdgeInsets.only(top: 2), child: entries)
+          else
+            for (final file in files) Text(file, style: style),
         ],
       ),
     );
   }
+
+  Widget _fileEntries(
+    BuildContext context,
+    List<String> files,
+    TextStyle? style,
+    AgentWorkspaceReport report,
+    AgentWorkspaceDiffKind kind,
+  ) => Wrap(
+    spacing: 4,
+    runSpacing: 4,
+    children: [
+      for (final file in files)
+        TpButton(
+          key: ValueKey('agent-workspace-diff-${kind.name}-$file'),
+          variant: TpButtonVariant.ghost,
+          size: TpControlSize.small,
+          onPressed: () => _openDiff(report, kind, file),
+          child: Text(file, style: style),
+        ),
+    ],
+  );
 }
 
 bool _sameReport(AgentWorkspaceReport a, AgentWorkspaceReport b) =>

@@ -14,6 +14,10 @@
 
 `AgentGraphWorkspaces` schedules a read-only report after a settled run. Automatic checks share a serial queue, while independent Git reads inside one check may overlap. The inspector verifies both roots, branches, common Git directory and ancestry. It compares the recorded base to the task HEAD and reports uncommitted paths separately. A divergent branch uses `git merge-tree --write-tree` for preflight only. This command can add Git objects without updating the target checkout, index or branch. Each category retains up to 100 file names. The phone sees at most five validated relative names per category. The Git runner still buffers command output before parsing.
 
+The local diff reader is an explicit desktop-only capability. `readWorkspaceDiff` checks that the task still exposes the exact report object and then reads one file already listed under that report category. The reader re-inspects both worktrees, requires matching branch and common Git directory records, and compares the reviewed heads with fresh values. Committed files compare base to task HEAD; pending files require a tracked path before comparing task HEAD with the index and worktree; conflict rows compare target to task HEAD as a preview. No merge result is implied.
+
+Git receives fixed flags disabling ext-diff, textconv, color, renames, pagers and optional locks. Paths must be safe relative literals and pass the sensitive-file filter. Untracked files are rejected. Output is capped at 128 KiB with UTF-8 trimming and a bounded stderr buffer; binary and truncated states are separate from read failures. Each read is serialized locally and discarded if the report, task binding, or active callback changes. External Git clients and concurrent edits are detected through the fresh inspection but are not frozen by a cross-process lock, and untracked conflict or dirty data remain outside this preview.
+
 `AgentFastForward` serializes merges and rechecks the reviewed pair of commits, branch identities and working tree status. Git receives the reviewed object ID with `--ff-only`, `--no-autostash` and `--no-overwrite-ignore`. Only an explicit desktop confirmation can initiate it. External Git clients do not share the application lock. The review snapshot and worktree operation handles are deliberately transient. Saved tasks cannot replay a merge or supply a path to Git after restart.
 
 ## Pi history forks
@@ -45,6 +49,8 @@ The graph board computes dependency layers on expansion. The desktop view limits
 ## Batch assignment
 
 The desktop can preview assignments while a graph is paused with no running tasks or workspace mutations. The user selects idle native panes. Tasks are grouped by dependency depth and assigned round-robin in selection order. Previously attempted, bound or isolated tasks are excluded. Confirmation rechecks task and pane identity, current availability, selection and dependencies. `assignNewTasks` updates the bindings and clears approvals synchronously before publishing one graph change. Dispatch still requires starting the graph and satisfying each approval gate.
+
+Paired preview and apply use the same planner. Each connection subscription supplies a stable in-process owner identity that never comes from the wire. A preview caches at most one frozen plan for that owner, with bounded entries and a short expiry. Apply accepts only the opaque ticket, rechecks this subscription, workspace, graph instance and revision, and revalidates the pane instances before making a single graph update. Closing the subscription or opening a new one invalidates the old ticket. The phone cannot specify worker IDs, paths, prompts or launch commands; old desktops simply omit the assignment capability.
 
 ## Collaboration boundaries
 

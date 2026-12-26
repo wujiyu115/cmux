@@ -5249,4 +5249,109 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mobileGraphTemplateTaskUnit => '个任务';
+
+  @override
+  String get agentWorkspaceDiffHint => '选择文件以预览只读差异。';
+
+  @override
+  String get agentWorkspaceDiffTitle => '只读文件差异';
+
+  @override
+  String get agentWorkspaceDiffClose => '关闭';
+
+  @override
+  String get agentWorkspaceDiffLoading => '正在加载差异…';
+
+  @override
+  String get agentWorkspaceDiffFailed => '无法预览该文件（未跟踪或敏感文件）。';
+
+  @override
+  String get agentWorkspaceDiffBinary => '二进制文件，无法显示文本差异。';
+
+  @override
+  String get agentWorkspaceDiffTruncated => '差异已截断，仅显示开头部分。';
+
+  @override
+  String get agentWorkspaceDiffEmpty => '没有文本差异。';
+
+  @override
+  String get agentWorkspaceDiffStale => '工作树报告已更新，请重新打开差异。';
+
+  @override
+  String get agentWorkspaceDiffBase => '基点提交';
+
+  @override
+  String get agentWorkspaceDiffTaskCommit => '任务提交';
+
+  @override
+  String get agentWorkspaceDiffTaskHead => '任务 HEAD';
+
+  @override
+  String get agentWorkspaceDiffTargetCommit => '目标提交';
+
+  @override
+  String get agentWorkspaceDiffCommittedHint => '基点提交 → 任务提交';
+
+  @override
+  String get agentWorkspaceDiffPendingHint => '任务 HEAD → 跟踪文件当前内容';
+
+  @override
+  String get agentWorkspaceDiffConflictHint => '目标提交 → 任务提交（冲突预览，不是合并结果）';
+
+  @override
+  String get mobileGraphAssignmentTitle => '任务分配';
+
+  @override
+  String get mobileGraphAssignmentUnavailable => '此电脑版本无法在此分配窗格。';
+
+  @override
+  String get mobileGraphAssignmentNotice => '所有窗格共享该工作区目录。分配只把任务对应到窗格，不会自动运行。';
+
+  @override
+  String get mobileGraphAssignmentSelectHint => '按分配顺序依次选择窗格。';
+
+  @override
+  String get mobileGraphAssignmentPane => '窗格';
+
+  @override
+  String get mobileGraphAssignmentTask => '任务';
+
+  @override
+  String get mobileGraphAssignmentPreview => '预览';
+
+  @override
+  String get mobileGraphAssignmentApply => '应用分配';
+
+  @override
+  String get mobileGraphAssignmentPreviewing => '正在生成预览…';
+
+  @override
+  String get mobileGraphAssignmentPreviewFailed => '无法生成预览，请刷新后重试。';
+
+  @override
+  String get mobileGraphAssignmentApplyFailed => '应用分配失败，请刷新后重试。';
+
+  @override
+  String get mobileGraphAssignmentRefreshFailed => '分配已应用，但任务图刷新失败，请刷新重试。';
+
+  @override
+  String get mobileGraphAssignmentStale => '任务图已变化，预览已作废，请重新预览。';
+
+  @override
+  String get mobileGraphAssignmentApplied => '分配已应用。';
+
+  @override
+  String get mobileGraphAssignmentConfirmTitle => '应用这份分配？';
+
+  @override
+  String get mobileGraphAssignmentConfirmBody => '请核对下面的任务与窗格，确认后才会应用，不会自动运行。';
+
+  @override
+  String get mobileGraphAssignmentEmpty => '没有可分配的任务。';
+
+  @override
+  String get mobileGraphAssignmentNoPanes => '没有可分配窗格。';
+
+  @override
+  String get mobileGraphAssignmentNeedPaused => '请先暂停调度并等待正在执行的任务结束后再分配窗格。';
 }

@@ -29,7 +29,24 @@ AgentWorkspaceReport snapshot({bool dirty = false}) => AgentWorkspaceReport(
   merge: AgentMergeState.fastForward,
 );
 
-class _Ops implements AgentWorkspaceOps {
+class _Ops implements AgentWorkspaceOps, AgentWorkspaceDiffOps {
+  int diffReads = 0;
+  Completer<void>? diffGate;
+  bool? validAtEnd;
+  @override
+  Future<AgentWorkspaceDiff?> readDiff(
+    AgentWorkspace tree,
+    AgentWorkspaceReport expected,
+    AgentWorkspaceDiffKind kind,
+    String path, {
+    required bool Function() active,
+  }) async {
+    diffReads++;
+    await diffGate?.future;
+    validAtEnd = active();
+    return const AgentWorkspaceDiff(patch: 'diff content');
+  }
+
   int creations = 0, launches = 0, reads = 0, merges = 0;
   bool failLaunch = false, active = true, dirty = false, valid = true;
   Completer<void>? creationGate, mergeGate;
@@ -154,6 +171,62 @@ void main() {
       expect(ops.reads, 1); // Revalidate the existing tree before reopening.
     },
   );
+  test('review only opens a file in the exact report category', () async {
+    await settle();
+    final report = graph.task(id)!.report!;
+    expect(graph.canReadWorkspaceDiff(id, report), isTrue);
+    expect(graph.canReadWorkspaceDiff(id, snapshot()), isFalse);
+    expect(
+      await graph.readWorkspaceDiff(
+        id,
+        report,
+        AgentWorkspaceDiffKind.pending,
+        'README',
+      ),
+      isNull,
+    );
+    expect(
+      await graph.readWorkspaceDiff(
+        id,
+        report,
+        AgentWorkspaceDiffKind.committed,
+        'other',
+      ),
+      isNull,
+    );
+    final result = await graph.readWorkspaceDiff(
+      id,
+      report,
+      AgentWorkspaceDiffKind.committed,
+      'README',
+    );
+    expect(result?.patch, 'diff content');
+    expect(ops.diffReads, 1);
+    expect(ops.merges, 0);
+    expect(graph.task(id)!.report, same(report));
+  });
+
+  test(
+    'refreshing a report invalidates the outstanding diff without blocking the graph',
+    () async {
+      await settle();
+      final report = graph.task(id)!.report!;
+      ops.diffGate = Completer<void>();
+      final result = graph.readWorkspaceDiff(
+        id,
+        report,
+        AgentWorkspaceDiffKind.committed,
+        'README',
+      );
+      expect(await graph.inspectWorkspace(id), isTrue);
+      ops.diffGate!.complete();
+      expect(await result, isNull);
+      expect(ops.validAtEnd, isFalse);
+      expect(graph.canReadWorkspaceDiff(id, report), isFalse);
+      expect(graph.canReadWorkspaceDiff(id, graph.task(id)!.report!), isTrue);
+    },
+  );
+
   test('closing the source mid-create cannot launch a replacement', () async {
     ops.creationGate = Completer<void>();
     final first = graph.isolate(id);

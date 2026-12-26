@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -15,9 +17,14 @@ class _CardGraph extends AgentTaskGraph {
 
   bool isolateAllowed = true;
   bool mergeAllowed = false;
+  bool readAllowed = false;
+  AgentWorkspaceDiff? diffResult;
+  Completer<AgentWorkspaceDiff?>? pendingRead;
   final isolateCalls = <String>[];
   final inspectCalls = <String>[];
   final mergeCalls = <(String, AgentWorkspaceReport)>[];
+  final canReadCalls = <(String, AgentWorkspaceReport)>[];
+  final readCalls = <(String, AgentWorkspaceDiffKind, String)>[];
 
   @override
   bool canIsolate(String id) => isolateAllowed;
@@ -41,6 +48,25 @@ class _CardGraph extends AgentTaskGraph {
   Future<bool> mergeWorkspace(String id, AgentWorkspaceReport expected) async {
     mergeCalls.add((id, expected));
     return true;
+  }
+
+  @override
+  bool canReadWorkspaceDiff(String id, AgentWorkspaceReport expected) {
+    canReadCalls.add((id, expected));
+    return readAllowed && identical(task(id)?.report, expected);
+  }
+
+  @override
+  Future<AgentWorkspaceDiff?> readWorkspaceDiff(
+    String id,
+    AgentWorkspaceReport expected,
+    AgentWorkspaceDiffKind kind,
+    String path,
+  ) {
+    readCalls.add((id, kind, path));
+    final pending = pendingRead;
+    if (pending != null) return pending.future;
+    return Future.value(diffResult);
   }
 }
 
@@ -276,6 +302,80 @@ void main() {
     graph.notifyListeners();
     await tester.pumpAndSettle();
     expect(find.text('Confirm fast-forward'), findsNothing);
+    expect(graph.mergeCalls, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only offers file entries when diffs are readable', (
+    tester,
+  ) async {
+    final (:graph, :task) = _setup();
+    addTearDown(graph.dispose);
+    task
+      ..workspace = _workspace
+      ..report = _report;
+    await tester.pumpWidget(_app(graph, task));
+    await tester.pumpAndSettle();
+    expect(find.text('lib/a.dart'), findsOneWidget);
+    expect(find.widgetWithText(TpButton, 'lib/a.dart'), findsNothing);
+    expect(find.textContaining('preview its read-only diff'), findsNothing);
+
+    graph.readAllowed = true;
+    graph.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TpButton, 'lib/a.dart'), findsOneWidget);
+    expect(find.widgetWithText(TpButton, 'lib/b.dart'), findsOneWidget);
+    expect(find.textContaining('preview its read-only diff'), findsOneWidget);
+    expect(graph.readCalls, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reads a file diff on demand and ignores repeated taps', (
+    tester,
+  ) async {
+    final (:graph, :task) = _setup();
+    addTearDown(graph.dispose);
+    graph
+      ..readAllowed = true
+      ..pendingRead = Completer<AgentWorkspaceDiff?>();
+    task
+      ..workspace = _workspace
+      ..report = _report;
+    await tester.pumpWidget(_app(graph, task));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TpButton, 'lib/b.dart'));
+    await tester.tap(
+      find.widgetWithText(TpButton, 'lib/b.dart'),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(graph.readCalls, [
+      (task.id, AgentWorkspaceDiffKind.pending, 'lib/b.dart'),
+    ]);
+    expect(graph.canReadCalls.every((c) => identical(c.$2, _report)), isTrue);
+    expect(find.text('Read-only file diff'), findsOneWidget);
+    expect(find.text('Loading diff…'), findsOneWidget);
+    expect(graph.inspectCalls, isEmpty);
+    expect(graph.mergeCalls, isEmpty);
+
+    graph.pendingRead!.complete(
+      const AgentWorkspaceDiff(
+        patch:
+            'diff --git a/lib/b.dart b/lib/b.dart\n'
+            '@@ -1,1 +1,1 @@\n'
+            '-old line\n'
+            '+new line\n',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('old line'), findsOneWidget);
+    expect(find.text('new line'), findsOneWidget);
+    expect(graph.readCalls, hasLength(1));
+
+    await tester.tap(find.widgetWithText(TpButton, 'Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Read-only file diff'), findsNothing);
     expect(graph.mergeCalls, isEmpty);
     expect(tester.takeException(), isNull);
   });

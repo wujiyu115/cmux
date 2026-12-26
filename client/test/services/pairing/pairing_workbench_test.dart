@@ -123,6 +123,71 @@ void main() {
   );
 
   test(
+    'graph assignment previews for one owner and applies bindings without dispatch',
+    () async {
+      final entry = pane('one');
+      final agent = _Agent();
+      when(() => agent.transcript).thenReturn(
+        ValueNotifier(
+          const ChatTranscriptSnapshot(controls: ChatControls(ready: true)),
+        ),
+      );
+      registry.chatTranscripts.register(
+        entry.id,
+        ChatTranscriptSession(
+          paneId: entry.id,
+          resolveContext: workbench.sessions.resolveContextFor,
+          target: () => target,
+          directory: () => temp.path,
+          startedAt: DateTime.now(),
+          rpc: agent,
+        ),
+      );
+      final graph = registry.chatTranscripts.tasks.graphFor('one');
+      final task = graph.add(title: 'Plan', prompt: 'work')!;
+      bool firstOwner() => true;
+
+      final preview = await workbench.call(entry.id, 'graphAssignment', {
+        'op': 'preview',
+        'panes': [entry.id],
+        'workerId': 'injected',
+      }, firstOwner);
+      expect(preview['ok'], isTrue);
+      final ticket = preview['ticket'] as String;
+      expect((preview['entries'] as List).single, {
+        'task': task,
+        'pane': entry.id,
+        'title': 'Plan',
+        'label': '',
+      });
+      expect(graph.revision, 1);
+      final rejected = await workbench.call(entry.id, 'graphAssignment', {
+        'op': 'apply',
+        'ticket': ticket,
+      }, () => true);
+      expect(rejected['ok'], isFalse);
+      expect(graph.task(task)!.workerId, isNull);
+      final applied = await workbench.call(entry.id, 'graphAssignment', {
+        'op': 'apply',
+        'ticket': ticket,
+      }, firstOwner);
+      expect(applied['ok'], isTrue);
+      expect(graph.task(task)!.workerId, entry.id);
+      expect(graph.stopped, isTrue);
+      expect(graph.running, isFalse);
+      expect(
+        (await workbench.call(entry.id, 'graphAssignment', {
+          'op': 'apply',
+          'ticket': ticket,
+        }, firstOwner))['ok'],
+        isFalse,
+      );
+      verifyNever(() => agent.act(any(), any()));
+      verifyZeroInteractions(launcher);
+    },
+  );
+
+  test(
     'only subscribed workspace agents receive jobs and stale job controls are rejected',
     () async {
       final a = pane('one');

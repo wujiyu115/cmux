@@ -9966,6 +9966,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'tasks'**
   String get mobileGraphTemplateTaskUnit;
+
+  /// No description provided for @agentWorkspaceDiffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a file to preview its read-only diff.'**
+  String get agentWorkspaceDiffHint;
+
+  /// No description provided for @agentWorkspaceDiffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only file diff'**
+  String get agentWorkspaceDiffTitle;
+
+  /// No description provided for @agentWorkspaceDiffClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get agentWorkspaceDiffClose;
+
+  /// No description provided for @agentWorkspaceDiffLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading diff…'**
+  String get agentWorkspaceDiffLoading;
+
+  /// No description provided for @agentWorkspaceDiffFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be previewed (untracked or sensitive file).'**
+  String get agentWorkspaceDiffFailed;
+
+  /// No description provided for @agentWorkspaceDiffBinary.
+  ///
+  /// In en, this message translates to:
+  /// **'Binary file — no text diff available.'**
+  String get agentWorkspaceDiffBinary;
+
+  /// No description provided for @agentWorkspaceDiffTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Diff truncated — only the beginning is shown.'**
+  String get agentWorkspaceDiffTruncated;
+
+  /// No description provided for @agentWorkspaceDiffEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No textual changes to show.'**
+  String get agentWorkspaceDiffEmpty;
+
+  /// No description provided for @agentWorkspaceDiffStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The workspace report changed. Reopen the diff.'**
+  String get agentWorkspaceDiffStale;
+
+  /// No description provided for @agentWorkspaceDiffBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Base commit'**
+  String get agentWorkspaceDiffBase;
+
+  /// No description provided for @agentWorkspaceDiffTaskCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Task commit'**
+  String get agentWorkspaceDiffTaskCommit;
+
+  /// No description provided for @agentWorkspaceDiffTaskHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Task HEAD'**
+  String get agentWorkspaceDiffTaskHead;
+
+  /// No description provided for @agentWorkspaceDiffTargetCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Target commit'**
+  String get agentWorkspaceDiffTargetCommit;
+
+  /// No description provided for @agentWorkspaceDiffCommittedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Base commit → task commit'**
+  String get agentWorkspaceDiffCommittedHint;
+
+  /// No description provided for @agentWorkspaceDiffPendingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Task HEAD → current tracked file content'**
+  String get agentWorkspaceDiffPendingHint;
+
+  /// No description provided for @agentWorkspaceDiffConflictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Target commit → task commit (conflict preview, not the merged result)'**
+  String get agentWorkspaceDiffConflictHint;
+
+  /// No description provided for @mobileGraphAssignmentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task assignment'**
+  String get mobileGraphAssignmentTitle;
+
+  /// No description provided for @mobileGraphAssignmentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop version cannot assign panes from here.'**
+  String get mobileGraphAssignmentUnavailable;
+
+  /// No description provided for @mobileGraphAssignmentNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'All panes share this workspace directory. Assigning only matches tasks to panes and never starts them.'**
+  String get mobileGraphAssignmentNotice;
+
+  /// No description provided for @mobileGraphAssignmentSelectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select panes in the order they should be matched.'**
+  String get mobileGraphAssignmentSelectHint;
+
+  /// No description provided for @mobileGraphAssignmentPane.
+  ///
+  /// In en, this message translates to:
+  /// **'Pane'**
+  String get mobileGraphAssignmentPane;
+
+  /// No description provided for @mobileGraphAssignmentTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get mobileGraphAssignmentTask;
+
+  /// No description provided for @mobileGraphAssignmentPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get mobileGraphAssignmentPreview;
+
+  /// No description provided for @mobileGraphAssignmentApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply assignment'**
+  String get mobileGraphAssignmentApply;
+
+  /// No description provided for @mobileGraphAssignmentPreviewing.
+  ///
+  /// In en, this message translates to:
+  /// **'Building preview…'**
+  String get mobileGraphAssignmentPreviewing;
+
+  /// No description provided for @mobileGraphAssignmentPreviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not build the preview. Refresh and try again.'**
+  String get mobileGraphAssignmentPreviewFailed;
+
+  /// No description provided for @mobileGraphAssignmentApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply the assignment. Refresh and try again.'**
+  String get mobileGraphAssignmentApplyFailed;
+
+  /// No description provided for @mobileGraphAssignmentRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The assignment was applied, but the graph could not be refreshed. Refresh and try again.'**
+  String get mobileGraphAssignmentRefreshFailed;
+
+  /// No description provided for @mobileGraphAssignmentStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The graph changed, so the preview was discarded. Preview again.'**
+  String get mobileGraphAssignmentStale;
+
+  /// No description provided for @mobileGraphAssignmentApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignment applied.'**
+  String get mobileGraphAssignmentApplied;
+
+  /// No description provided for @mobileGraphAssignmentConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply this assignment?'**
+  String get mobileGraphAssignmentConfirmTitle;
+
+  /// No description provided for @mobileGraphAssignmentConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check each task and pane below. Nothing starts automatically.'**
+  String get mobileGraphAssignmentConfirmBody;
+
+  /// No description provided for @mobileGraphAssignmentEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks to assign.'**
+  String get mobileGraphAssignmentEmpty;
+
+  /// No description provided for @mobileGraphAssignmentNoPanes.
+  ///
+  /// In en, this message translates to:
+  /// **'No panes to assign.'**
+  String get mobileGraphAssignmentNoPanes;
+
+  /// No description provided for @mobileGraphAssignmentNeedPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause scheduling and wait for running tasks before assigning panes.'**
+  String get mobileGraphAssignmentNeedPaused;
 }
 
 class _AppLocalizationsDelegate

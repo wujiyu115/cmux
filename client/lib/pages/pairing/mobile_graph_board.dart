@@ -164,6 +164,16 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             subtitle: Text(paused ? l.mobileGraphPaused : l.mobileGraphActive),
           ),
           if (tasks.isNotEmpty) MobileGraphTimeline(tasks: tasks),
+          if (data['assignmentVersion'] == 1 && tasks.isNotEmpty)
+            MobileGraphAssignment(
+              key: ValueKey('assignment-${host.widget.catalogId}'),
+              state: data,
+              enabled: host.current && !host._acting,
+              call: (args) => host.call('graphAssignment', args),
+              refresh: () async {
+                if (mounted) await _send(const {'op': 'state'});
+              },
+            ),
           if (data['templateVersion'] == 1 && data['templateTicket'] is String)
             MobileGraphTemplates(
               key: ValueKey(host.widget.catalogId),
