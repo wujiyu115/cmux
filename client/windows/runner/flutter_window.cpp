@@ -43,7 +43,7 @@ bool FlutterWindow::OnCreate() {
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
   ResizeSplashOverlay(hwnd);
 
-  // TeamPilot shows before window_manager.setTitleBarStyle(hidden). Mark the
+  // KiteTerm shows before window_manager.setTitleBarStyle(hidden). Mark the
   // HWND now so Shell never treats the caption-less window as rude fullscreen
   // (auto-hide taskbar still pops when maximized). Cleared only for true
   // fullscreen by the vendored window_manager.

@@ -2,7 +2,7 @@
 
 Guidance for Claude Code and other AI assistants working in this repository.
 
-**TeamPilot** is a Flutter desktop client (`client/`, package `teampilot`, data ID `com.hhoa.teampilot`) that manages **workspaces** and embeds **interactive terminal sessions** inside them. It is a workspace-oriented terminal multiplexer with a built-in IDE (file tree, editor, Git, worktrees) and Claude **agent-status notifications**. The home UI is an Apifox-style workspace shell.
+**KiteTerm** is a Flutter desktop client (`client/`, package `teampilot`, data ID `com.hhoa.teampilot`) that manages **workspaces** and embeds **interactive terminal sessions** inside them. It is a workspace-oriented terminal multiplexer with a built-in IDE (file tree, editor, Git, worktrees) and Claude **agent-status notifications**. The home UI is an Apifox-style workspace shell.
 
 Every pane runs a **real shell** — a local PTY on desktop, or SSH (always on Android, optional on desktop) — so whatever you type is a program the shell owns.
 
@@ -77,7 +77,7 @@ Embedded terminals render with **flutter_alacritty** (Alacritty-based Rust engin
 
 ### Agent-status notifications
 
-The one surviving AI-adjacent feature. Shared agent hooks (installed by `AgentHookInstaller`) post CLI lifecycle events to an app-wide loopback HTTP **`AgentStatusGateway`** (`POST /agent-status`); events are normalized and matched back to the originating session, then surfaced as desktop notifications when an agent finishes a turn or needs permission. Covered CLIs: **Claude Code** (`~/.claude/settings.json`), **Qoder** (`~/.qoder/settings.json`), **Codex** (`~/.codex/hooks.json`), and the pi family — **oh-my-pi** (`~/.omp/agent/hooks/pre/teampilot-status.ts`) and raw **pi** (`~/.pi/agent/extensions/teampilot-status.ts`) — all report Claude-Code-shaped payloads, so one normalizer path serves them all. Claude/Qoder/Codex installs are additive merges that strip only TeamPilot's own entries; the pi-family installs are TS extension modules (the module file *is* the install). The user's other hook tooling (Orca, rtk, …) is left untouched.
+The one surviving AI-adjacent feature. Shared agent hooks (installed by `AgentHookInstaller`) post CLI lifecycle events to an app-wide loopback HTTP **`AgentStatusGateway`** (`POST /agent-status`); events are normalized and matched back to the originating session, then surfaced as desktop notifications when an agent finishes a turn or needs permission. Covered CLIs: **Claude Code** (`~/.claude/settings.json`), **Qoder** (`~/.qoder/settings.json`), **Codex** (`~/.codex/hooks.json`), and the pi family — **oh-my-pi** (`~/.omp/agent/hooks/pre/teampilot-status.ts`) and raw **pi** (`~/.pi/agent/extensions/teampilot-status.ts`) — all report Claude-Code-shaped payloads, so one normalizer path serves them all. Claude/Qoder/Codex installs are additive merges that strip only KiteTerm's own entries; the pi-family installs are TS extension modules (the module file *is* the install). The user's other hook tooling (Orca, rtk, …) is left untouched.
 
 - Code: `client/lib/services/agent_status/` (gateway, HTTP handler, normalizer, seat lookup, hook installer; `remote/` carries the reverse-tunnel delivery for SSH).
 - Notifications: `client/lib/services/notification/` (`AgentAttentionNotificationService`, `TerminalIdleNotificationService`, `DesktopSystemNotifier`).
@@ -91,7 +91,7 @@ The one surviving AI-adjacent feature. Shared agent hooks (installed by `AgentHo
 |---------|------------|-------------------|
 | `native` | `LocalFilesystem` | App Support; new workspaces use `DefaultWorkspaceDirectory` (Documents), not `Directory.current` |
 | `wsl` | `WslFilesystem` | WSL `$HOME`; app data `~/.local/share/com.hhoa.teampilot` in distro |
-| `ssh` | `SftpFilesystem` | Remote home + remote TeamPilot app dir |
+| `ssh` | `SftpFilesystem` | Remote home + remote KiteTerm app dir |
 
 **`<teampilotRoot>`** = `AppPaths.basePath` / `AppStorage.appDataRoot`. Full tree: [docs/workspace-storage-layout.md](docs/workspace-storage-layout.md); code: `WorkspaceLayout` (`workspace_layout.dart`), `AppPaths` (`app_storage.dart`).
 

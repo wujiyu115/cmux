@@ -36,7 +36,7 @@ typedef PairingTargetResolver = Future<String> Function(String? rawTargetId);
 ///
 /// A local Windows browse additionally advertises the machine's drive roots, so
 /// the phone can reach a volume other than the one the default root sits on
-/// (`C:\Users\…\TeamPilot` is where a local browse starts, and nothing in a
+/// (`C:\Users\…\KiteTerm` is where a local browse starts, and nothing in a
 /// single directory tree can name `D:\`).
 class PairingHostDirBrowser {
   PairingHostDirBrowser({

@@ -12,7 +12,7 @@ import '../io/filesystem.dart';
 
 /// Persists noteworthy errors locally under `{appDataRoot}/logs/errors.jsonl`.
 ///
-/// TeamPilot has no remote error-reporting API; this file is for support/debug.
+/// KiteTerm has no remote error-reporting API; this file is for support/debug.
 class ErrorLogService {
   ErrorLogService({Filesystem? fs}) : _fs = fs ?? AppStorage.fs;
 

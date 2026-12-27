@@ -1,10 +1,16 @@
 # 字号模型重构方案
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+把字号与界面缩放拆成两个独立概念，给出对齐 VS Code 的绝对逻辑 px 模型和迁移换算方式。
+
+![字号从现状到迁移落地的四步流程](visuals/font-size-model.svg)
+
 **状态：已实现。** 目标是对齐 VS Code 的字号模型，消除「文字大小」与「界面缩放」的语义重叠：字号改为绝对逻辑 px（`uiFontSize` / `monoFontSize`），「界面缩放」基线由 `1/dpr` 改为 `1.0`（dpr 交回 Flutter 原生处理）。迁移在 `LayoutPreferences.fromJson` 内静态完成，文字/图标视觉零变化（间距随文字恢复设计比例）。
 
 ## 1. 现状
 
-设置页「外观」卡片已按 5 个子分组组织（主题 / 字体与字号 / 显示缩放 / 语言与区域 / 编辑器行为，见 [layout_appearance_in_layout_section.dart](client/lib/pages/config/layout_appearance_in_layout_section.dart)）。其中与字体/字号相关的设置项共 5 个：
+设置页「外观」卡片已按 5 个子分组组织（主题 / 字体与字号 / 显示缩放 / 语言与区域 / 编辑器行为，见 [layout_appearance_in_layout_section.dart](../client/lib/pages/config/layout_appearance_in_layout_section.dart)）。其中与字体/字号相关的设置项共 5 个：
 
 | 设置项 | 持久化字段 | UI 控件 | 作用范围 |
 |---|---|---|---|
@@ -16,9 +22,9 @@
 
 ### 问题
 
-1. **「文字大小」与「界面缩放」语义重叠。** 两者档位名完全相同（紧凑/标准/宽松/自定义%）且都乘在文字上：`_resolveThemes` 的 `effectiveTextMult` 乘进 `AppTypographyScale.multiplier`（[main.dart](client/lib/main.dart) `_resolveThemes`），`effectiveZoom` 通过 `UiZoom` 也乘文字（同文件 `build`）。差别仅在前者不带图标和间距。用户调两个旋钮都能让字变大，无法预期选哪个。
+1. **「文字大小」与「界面缩放」语义重叠。** 两者档位名完全相同（紧凑/标准/宽松/自定义%）且都乘在文字上：`_resolveThemes` 的 `effectiveTextMult` 乘进 `AppTypographyScale.multiplier`（[main.dart](../client/lib/main.dart) `_resolveThemes`），`effectiveZoom` 通过 `UiZoom` 也乘文字（同文件 `build`）。差别仅在前者不带图标和间距。用户调两个旋钮都能让字变大，无法预期选哪个。
 
-2. **等宽字号是三级嵌套。** 最终字号为 `terminalBase × multiplier × terminalMultiplier × monoFontScale`（[app_typography_scale.dart](client/lib/theme/app_typography_scale.dart) `AppTypographyScale.terminal`），四个因子连乘，其中 `multiplier` 已含 OS 基线 ×「文字大小」档位，`monoFontScale` 来自「等宽字号」，改任一个都要靠心算。
+2. **等宽字号是三级嵌套。** 最终字号为 `terminalBase × multiplier × terminalMultiplier × monoFontScale`（[app_typography_scale.dart](../client/lib/theme/app_typography_scale.dart) `AppTypographyScale.terminal`），四个因子连乘，其中 `multiplier` 已含 OS 基线 ×「文字大小」档位，`monoFontScale` 来自「等宽字号」，改任一个都要靠心算。
 
 3. **`TypographyScaleSetting` 与 `MonoFontSizeSetting` 是两份近乎重复的实现。** 两者都是「档位段选 + 自定义百分比输入」，逻辑同构、代码各写一遍。
 
@@ -59,7 +65,7 @@
 **删除字段**：`typographyScale`、`typographyScaleCustomMultiplier`、`monoFontScale`。
 **新增字段**：`uiFontSize`（默认 14）、`monoFontSize`（默认 14）。
 
-字体**不合并**：终端是 `CustomPaint` 自行排格（[terminal_fonts.dart](client/lib/services/terminal/terminal_fonts.dart)），且默认等宽字体 `JetBrainsMono NFM` 带 Nerd Font 图标字形；换成比例字体会导致列错位与图标字形丢失。两个字体选择器视觉上已归入「字体与字号」分组（§1），各自独立过滤候选（`FontCatalog` 已按 `FontRole` 分区）。
+字体**不合并**：终端是 `CustomPaint` 自行排格（[terminal_fonts.dart](../client/lib/services/terminal/terminal_fonts.dart)），且默认等宽字体 `JetBrainsMono NFM` 带 Nerd Font 图标字形；换成比例字体会导致列错位与图标字形丢失。两个字体选择器视觉上已归入「字体与字号」分组（§1），各自独立过滤候选（`FontCatalog` 已按 `FontRole` 分区）。
 
 ### 与 VS Code 的差异
 
@@ -82,7 +88,7 @@
 | `AppTypographyScale.terminal` | `terminalBase × multiplier × terminalMultiplier × monoFontScale` | `monoFontSize` |
 | `AppTypographyScale.mono`（编辑器 / diff） | `monoBase × multiplier × monoFontScale` | `monoFontSize` |
 | `control`（控件高度，`TpControlMetrics.fromScale`） | 跟随 `multiplier` | 跟随新 `multiplier`（自动） |
-| `iconScale`（[tp_icon_sizes.dart](client/packages/shared_ui/lib/src/theme/tokens/tp_icon_sizes.dart) `resolveIconMultiplier`） | `1.32 × (1 + (presetMult − 1) × 0.75)`，OS 基线被显式除掉，再经 `UiZoom(1/dpr)` → **物理尺寸恒定** | 同一阻尼公式（`presetMult` → `uiFontSize/14`），**再除以 dpr**：zoom 基线变 1.0 后保持图标物理尺寸恒定的现有行为 |
+| `iconScale`（[tp_icon_sizes.dart](../client/packages/shared_ui/lib/src/theme/tokens/tp_icon_sizes.dart) `resolveIconMultiplier`） | `1.32 × (1 + (presetMult − 1) × 0.75)`，OS 基线被显式除掉，再经 `UiZoom(1/dpr)` → **物理尺寸恒定** | 同一阻尼公式（`presetMult` → `uiFontSize/14`），**再除以 dpr**：zoom 基线变 1.0 后保持图标物理尺寸恒定的现有行为 |
 | `UiZoom` 有效缩放 | `clampUiZoom((1/dpr) × zoom档位倍率)` | `clampUiZoom(zoom档位倍率)`（基线 1.0；`autoUiZoomForDevicePixelRatio`、`UiZoomBaseline` 随之删除） |
 | `TpSpacing`（间距） | 画布 design px × `UiZoom(1/dpr)` → **物理尺寸恒定**（逻辑尺寸 = design/dpr） | 画布 design px × `UiZoom(1)` → **逻辑尺寸恒定**（物理 = design × dpr），与文字同步随系统缩放 |
 
@@ -129,7 +135,7 @@
 2. **极端小字号被 clamp。** 老 `custom` 下限 0.5 → 7px，新下限 10px；老 mono 极端组合（0.5×0.7）→ ~5px，新下限 8px。仅影响刻意调到极端的用户。
 3. **HiDPI 间距比例变化**（§4 末行）：一次性、与文字恢复设计比例，视为修正而非回退。
 
-`注意`：`AppTextScaleBoundary`（[app_text_scale_boundary.dart](client/lib/widgets/app_text_scale_boundary.dart)）已在渲染期把 `MediaQuery.textScaler` 归零；`_resolveThemes` 中对 `systemMq.textScaler` / `devicePixelRatio` 的基线读取随决策 A 全部停止（dpr 仅图标公式仍需，见 §4）。
+`注意`：`AppTextScaleBoundary`（[app_text_scale_boundary.dart](../client/lib/widgets/app_text_scale_boundary.dart)）已在渲染期把 `MediaQuery.textScaler` 归零；`_resolveThemes` 中对 `systemMq.textScaler` / `devicePixelRatio` 的基线读取随决策 A 全部停止（dpr 仅图标公式仍需，见 §4）。
 
 ## 6. 影响面
 

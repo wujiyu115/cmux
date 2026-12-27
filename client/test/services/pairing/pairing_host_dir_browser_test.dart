@@ -10,7 +10,7 @@ import '../../support/in_memory_filesystem.dart';
 PairingHostDirBrowser _browser(
   Filesystem fs, {
   Map<String, String?> homes = const {},
-  String defaultLocalRoot = '/docs/TeamPilot',
+  String defaultLocalRoot = '/docs/KiteTerm',
   Set<String> knownTargets = const {'wsl:Ubuntu', 'ssh:box'},
   List<String>? filesystemCalls,
   Duration? resolveTimeout,
@@ -46,17 +46,17 @@ void main() {
       'a local browse with no path starts at the default workspace root',
       () async {
         final fs = InMemoryFilesystem();
-        await fs.ensureDir('/docs/TeamPilot/proj');
+        await fs.ensureDir('/docs/KiteTerm/proj');
         final listing = await _browser(fs).browse(null);
 
-        expect(listing.path, '/docs/TeamPilot');
+        expect(listing.path, '/docs/KiteTerm');
         expect(listing.dirs, ['proj']);
       },
     );
 
     test('an empty targetId is the default plane, same as none', () async {
       final fs = InMemoryFilesystem();
-      await fs.ensureDir('/docs/TeamPilot');
+      await fs.ensureDir('/docs/KiteTerm');
       final calls = <String>[];
       await _browser(fs, filesystemCalls: calls).browse(null, targetId: '');
 
@@ -94,7 +94,7 @@ void main() {
     test('an explicit path wins over both defaults', () async {
       final fs = InMemoryFilesystem();
       await fs.ensureDir('/home/me/code/app');
-      await fs.ensureDir('/docs/TeamPilot');
+      await fs.ensureDir('/docs/KiteTerm');
       final listing = await _browser(
         fs,
         homes: const {'wsl:Ubuntu': '/home/me'},
@@ -106,10 +106,10 @@ void main() {
 
     test('a whitespace-only path counts as no path', () async {
       final fs = InMemoryFilesystem();
-      await fs.ensureDir('/docs/TeamPilot');
+      await fs.ensureDir('/docs/KiteTerm');
       final listing = await _browser(fs).browse('   ');
 
-      expect(listing.path, '/docs/TeamPilot');
+      expect(listing.path, '/docs/KiteTerm');
     });
 
     test(
@@ -154,9 +154,9 @@ void main() {
 
     test('a local browse carries the machine drive roots', () async {
       // The whole point of the field: a Windows browse starts inside one volume
-      // (`Documents/TeamPilot` on C:) and no directory tree can name D:.
+      // (`Documents/KiteTerm` on C:) and no directory tree can name D:.
       final fs = InMemoryFilesystem();
-      await fs.ensureDir('/docs/TeamPilot');
+      await fs.ensureDir('/docs/KiteTerm');
       final listing = await _browser(
         fs,
         drives: const [r'C:\', r'D:\'],
@@ -185,7 +185,7 @@ void main() {
 
     test('a non-Windows local browse carries no drive roots', () async {
       final fs = InMemoryFilesystem();
-      await fs.ensureDir('/docs/TeamPilot');
+      await fs.ensureDir('/docs/KiteTerm');
       final listing = await _browser(fs).browse(null);
 
       expect(listing.roots, isEmpty);

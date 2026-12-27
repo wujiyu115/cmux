@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/app/boot_progress.dart';
+import '../../widgets/team_pilot_brand_logo.dart';
 
 /// Bootstrap gate UI. On desktop the native splash covers this until bootstrap
 /// completes; on Android [flutter_native_splash] covers it until
@@ -17,7 +18,8 @@ import '../../services/app/boot_progress.dart';
 class AppBootstrapLoadingPage extends StatefulWidget {
   const AppBootstrapLoadingPage({super.key});
 
-  static const _splashLogo = 'assets/icons/icon_bg.png';
+  /// Mirrors the native splash: deep-night navy with the centered mark.
+  static const _splashBackground = TeamPilotBrandLogoColors.brandMidnight;
 
   /// How long startup may sit silently before the page explains itself.
   static const _stallAfter = Duration(seconds: 8);
@@ -48,17 +50,12 @@ class _AppBootstrapLoadingPageState extends State<AppBootstrapLoadingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF),
+      backgroundColor: AppBootstrapLoadingPage._splashBackground,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Image(
-              image: AssetImage(AppBootstrapLoadingPage._splashLogo),
-              width: 256,
-              height: 256,
-              filterQuality: FilterQuality.medium,
-            ),
+            const TeamPilotBrandLogo(size: 128, showPlate: false),
             if (_stalled) const _StallDiagnostics(),
           ],
         ),
@@ -111,13 +108,13 @@ class _StallDiagnosticsState extends State<_StallDiagnostics> {
             children: [
               const Text(
                 'Still starting…',
-                style: TextStyle(color: Color(0xFF444444), fontSize: 14),
+                style: TextStyle(color: Color(0xFFE6EEF9), fontSize: 14),
               ),
               const SizedBox(height: 6),
               Text(
                 '$stage — ${stuckSeconds}s',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF888888), fontSize: 12),
+                style: const TextStyle(color: Color(0xFF9FB2CE), fontSize: 12),
               ),
             ],
           );

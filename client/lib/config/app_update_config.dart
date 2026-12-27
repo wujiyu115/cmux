@@ -1,4 +1,4 @@
-/// GitHub Releases source for in-app TeamPilot updates.
+/// GitHub Releases source for in-app KiteTerm updates.
 ///
 /// Override at build time for forks or mirrors:
 /// `--dart-define=APP_UPDATE_GITHUB_OWNER=...`

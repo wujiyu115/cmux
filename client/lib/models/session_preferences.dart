@@ -81,7 +81,7 @@ class SessionPreferences {
   final int terminalScrollbackLines;
 
   /// When true, a plain left-click on a link/file-path in the embedded terminal
-  /// is handled in-app (open in editor / TeamPilot's URI opener) instead of
+  /// is handled in-app (open in editor / KiteTerm's URI opener) instead of
   /// being forwarded to the running program (which may launch an external app).
   /// Ctrl/Cmd-click always opens in-app regardless of this setting.
   final bool terminalLinkClickOpensInApp;

@@ -97,7 +97,7 @@ class TerminalSurface {
   }
 
   /// Encodes to the C# `SurfaceState` JSON shape. `zoomedPaneId` is a
-  /// TeamPilot-only extension (absent from the C# model).
+  /// KiteTerm-only extension (absent from the C# model).
   Map<String, Object?> toJson() {
     return {
       'id': id,

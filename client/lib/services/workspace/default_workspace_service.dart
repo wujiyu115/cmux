@@ -10,7 +10,7 @@ abstract final class DefaultWorkspaceService {
 
   static const defaultDisplay = 'Default';
 
-  /// Built-in personal workspace folder: `<Documents>/TeamPilot`.
+  /// Built-in personal workspace folder: `<Documents>/KiteTerm`.
   static Future<String> resolvePrimaryPath() =>
       DefaultWorkspaceDirectory.resolveDefaultWorkspacePath();
 

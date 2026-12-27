@@ -1,5 +1,11 @@
 # Chat mode / terminal mode
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+How a pane chooses between terminal and chat, how Pi sessions own queues, forks and worktrees, and which rules keep paired phones in sync.
+
+![Launch mode, transcript, Pi queue and worktree flow](visuals/chat-mode-design.svg)
+
 ## Pi queue ownership and background sessions
 
 `PiOutboxController` owns editable, in-memory text drafts on the desktop. Each mutation checks a revision. Mirrors may reuse unchanged items only against the corresponding baseline. One acknowledged dispatch removes the sent item. Rejection or a lost connection keeps unsent text paused. Pi owns messages after `steer` or `follow_up` succeeds. `stopRecover` asks Pi for the remaining texts with `clear_queue`, pauses them in the outbox and only then aborts the same active turn. A late clear can return text but cannot cancel a subsequent run.
@@ -66,7 +72,7 @@ Mentions share Quick Open's file index. The host checks relative path segments a
 
 日期：2026-11 ｜ 参考实现：[stablyai/orca](https://github.com/stablyai/orca) `main`（MIT，仅静态阅读源码 + 官方文档，未运行）
 
-本文说明 Orca 的两类聊天和 TeamPilot 的实现。最新功能与验证情况见[开发进度](chat-progress.md)。
+本文说明 Orca 的两类聊天和 KiteTerm 的实现。最新功能与验证情况见[开发进度](chat-progress.md)。
 
 | 智能体 | 新窗口原生启动命令 | 协议 |
 |---|---|---|
@@ -124,11 +130,11 @@ Mentions share Quick Open's file index. The host checks relative path segments a
 
 Orca 里 `Settings → Agents` 每个 agent 一行 `Chat | CLI`，决定**新会话**用哪种形态；已存在的会话保持原形态（「changing an agent's Chat or CLI choice does not convert existing sessions」）。你截图里那句「Chat UI 已开启 / 新智能体默认以聊天模式启动」就是这条。
 
-TeamPilot 抄的是同一条语义，只是作用在 pane 上：`设置 → 会话 → 新窗口默认模式` + `聊天模式的启动命令`，新窗口/分屏按它创建，已开着的窗口不受影响（§3.1）。
+KiteTerm 抄的是同一条语义，只是作用在 pane 上：`设置 → 会话 → 新窗口默认模式` + `聊天模式的启动命令`，新窗口/分屏按它创建，已开着的窗口不受影响（§3.1）。
 
 ---
 
-## 2. TeamPilot 的两条聊天路径
+## 2. KiteTerm 的两条聊天路径
 
 ### 2.1 终端承载
 

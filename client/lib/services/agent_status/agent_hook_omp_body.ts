@@ -1,9 +1,9 @@
-// TeamPilot agent-status forwarder for oh-my-pi (managed — do not edit).
+// KiteTerm agent-status forwarder for oh-my-pi (managed — do not edit).
 // Reference copy of `agentHookOmpScriptBody` in agent_hook_installer.dart —
 // omp discovers this module from ~/.omp/agent/hooks/pre/ and binds the default
 // export's pi.on handlers to the runtime event bus. Seat identity comes from
 // the PTY env stamped at connect; absent env => registers nothing, so a plain
-// `omp` run outside TeamPilot is untouched.
+// `omp` run outside KiteTerm is untouched.
 const url = process.env.TEAMPILOT_AGENT_STATUS_URL;
 const seatSession = process.env.TEAMPILOT_SESSION;
 const seatMember = process.env.TEAMPILOT_MEMBER;
@@ -55,7 +55,7 @@ export default function (pi) {
 		} catch {}
 	};
 
-	// omp event -> Claude-Code-shaped payload the TeamPilot normalizer reads.
+	// omp event -> Claude-Code-shaped payload the KiteTerm normalizer reads.
 	pi.on("agent_start", () => post({ hook_event_name: "UserPromptSubmit" }));
 	pi.on("tool_call", (event) => post({
 		hook_event_name: "PreToolUse",

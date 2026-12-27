@@ -1,4 +1,10 @@
-# TeamPilot 聊天与智能体开发进度
+# KiteTerm 聊天与智能体开发进度
+
+[KiteTerm](../README.md) / [Docs](README.md)
+
+按批次记录聊天与多智能体能力的落地状态、验证证据和剩余缺口，可用来判断某项功能现在能用到哪一步。
+
+![批次协作、任务图、独立工作树与手机编排进度](visuals/chat-progress.svg)
 
 本表按原待办顺序跟踪，最后一组拆成自动化和内容管理两项。基线为 `54dfce56` 和工作区已有的 Codex 原生实现。协议细节见[聊天模式设计](chat-mode-design.md)。
 
@@ -120,7 +126,7 @@
 
 ## 2026-12-26 Pi 主力会话适配
 
-- 对标来源为 Orca 主分支近期 Pi 修复：[#83423](https://github.com/stablyai/orca/pull/83423) 环境目录和 `~/`、[#83421](https://github.com/stablyai/orca/pull/83421) 重试后的提供商错误、[#82860](https://github.com/stablyai/orca/pull/82860) 扩展消息与会话收尾竞态、[#82973](https://github.com/stablyai/orca/pull/82973) 提示已开始验证、[#82951](https://github.com/stablyai/orca/pull/82951) 参数中的推理等级。TeamPilot 原生 RPC 通过事件和自身命令表直接获取模型与推理等级，不解析用户额外启动参数。
+- 对标来源为 Orca 主分支近期 Pi 修复：[#83423](https://github.com/stablyai/orca/pull/83423) 环境目录和 `~/`、[#83421](https://github.com/stablyai/orca/pull/83421) 重试后的提供商错误、[#82860](https://github.com/stablyai/orca/pull/82860) 扩展消息与会话收尾竞态、[#82973](https://github.com/stablyai/orca/pull/82973) 提示已开始验证、[#82951](https://github.com/stablyai/orca/pull/82951) 参数中的推理等级。KiteTerm 原生 RPC 通过事件和自身命令表直接获取模型与推理等级，不解析用户额外启动参数。
 
 - 参考 Orca 对 Pi 会话空闲、扩展忙时可靠收尾、`PI_CODING_AGENT_DIR` 展开和提示重试的处理，区分 `agent_end` 与真正停止自动工作的 `agent_settled`。自动重试、压缩恢复、动态排队期间保持忙碌。
 - Pi 原生聊天增加纯文本立即引导、下一轮跟进及实际队列数；回答扩展 UI 问题仍绑定当前请求。历史菜单恢复 Pi 改为原生 `pi --mode rpc --session` 并回放历史，SSH 重连握手前也保留恢复 ID。默认本地会话扫描支持环境目录和 `~/`。
@@ -149,7 +155,7 @@
 
 ## 2026-12-25 手机工作台
 
-从手机镜像右上角进入工作台，底部可切换窗格、智能体、文件、Git 和历史。工作区列表支持指定 CLI 新建聊天。操作范围和保存规则见 [手机工作台](../README.md#手机工作台) 和 [配对协议说明](chat-mode-design.md#26-配对手机工作台)。
+从手机镜像右上角进入工作台，底部可切换窗格、智能体、文件、Git 和历史。工作区列表支持指定 CLI 新建聊天。操作范围和保存规则见 [手机工作台](mobile.md#手机工作台) 和 [配对协议说明](chat-mode-design.md#26-配对手机工作台)。
 
 - MuMu 竖屏通过 ADB 反向端口连接隔离宿主，验证配对、CLI 选择菜单、切换窗格、聊天和终端视图互切、预览和编辑临时文件。重新打开文件后，手机内容与宿主磁盘一致。
 - 手机与配对专项 472 项通过。包含真实临时 Git 仓库的单文件暂存和取消暂存、两个写入者的冲突处理、WSL 路径转换、任务派发范围、过期订阅与任务操作，以及窄屏编辑失败保留草稿。Windows Debug 构建成功。

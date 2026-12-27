@@ -1,10 +1,16 @@
-# Orca 功能对标与 TeamPilot 集成方案
+# Orca 功能对标与 KiteTerm 集成方案
 
-2026-12-26 核对。TeamPilot 代码基线为 `a5cc8d33`。本文覆盖近期桌面、配对手机和原生聊天的增量。优先减少用户找工作区、发送命令、等待聊天刷新的成本。
+[KiteTerm](../README.md) / [Docs](README.md)
+
+对照 Orca 各版本的能力清单，记录 KiteTerm 已集成的项、验收范围和仍待验证的边界。
+
+![本轮、第二批、第三批与桌面端集成结果](visuals/orca-integration-plan.svg)
+
+2026-12-26 核对。KiteTerm 代码基线为 `a5cc8d33`。本文覆盖近期桌面、配对手机和原生聊天的增量。优先减少用户找工作区、发送命令、等待聊天刷新的成本。
 
 ## 证据与版本
 
-| 来源 | 核对到的能力 | 对 TeamPilot 的意义 |
+| 来源 | 核对到的能力 | 对 KiteTerm 的意义 |
 |---|---|---|
 | [Orca 桌面 v1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) | 固定常用项、待处理角标、Claude 子智能体详情、折叠内容搜索、截图滚动优化、远程终端不等慢 Git | 主入口按当前工作区和窗格组织。审批和任务状态可以复用现有智能体事件 |
 | [Android 0.0.84 预发布](https://github.com/stablyai/orca/releases/tag/android-v0.0.84) | 本机置顶、终端回车、工作流实时进度、回合结束展示变更、放宽相机和麦克风要求 | 手机先做高频操作，工作流进度需要桌面能提供结构化事件 |
@@ -20,7 +26,7 @@
 - 复用 `PairedDesktop` 保存工作区 ID，按配对 ID 和主机公钥核对归属。旧配置缺少 `pins` 时按空集合读取。两台电脑即使有同名工作区也各自保存。删除配对时一并移除，撤销删除时带回。
 - `PairingClientCubit` 串行处理配对记录写入，避免自动重连更新地址时覆盖刚点的图钉。置顶操作不发网络请求。
 - `pairing_workspace_tree.dart` 按组一次分桶，用 `SliverList.builder` 延迟创建行，工作区 ID 用作稳定键。分组从逐组遍历全部工作区的 `O(G × W)` 降为 `O(W + G log G)`，其中 `G` 为组数、`W` 为工作区数。标题及在线筛选还要遍历窗格。手动展开的工作区保留状态，单个工作区内的窗格仍一起构建。
-- 复用 TeamPilot 工作区作为常用入口。当前没有独立的 Bot、群聊文件夹、跨设备收藏同步或置顶项拖拽排序。
+- 复用 KiteTerm 工作区作为常用入口。当前没有独立的 Bot、群聊文件夹、跨设备收藏同步或置顶项拖拽排序。
 
 ### 2. 手机终端快捷回车与设备支持
 
@@ -61,7 +67,7 @@
 
 ## 第三批集成结果与验收范围
 
-本次核对 [Orca 正式版 v1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) 和 [主分支 e89569e](https://github.com/stablyai/orca/tree/e89569e10607ffffd8c7b932bb841b62247e882f/docs/site/content/docs)。下面的功能来自主分支文档与已合入的改动，正式版不一定全部包含。Pi 能力以本机 1.8.0 的 `docs/rpc-commands.md` 为准。优先级与验收条件是 TeamPilot 的建议。
+本次核对 [Orca 正式版 v1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) 和 [主分支 e89569e](https://github.com/stablyai/orca/tree/e89569e10607ffffd8c7b932bb841b62247e882f/docs/site/content/docs)。下面的功能来自主分支文档与已合入的改动，正式版不一定全部包含。Pi 能力以本机 1.8.0 的 `docs/rpc-commands.md` 为准。优先级与验收条件是 KiteTerm 的建议。
 
 ### Pi 停止和失败状态
 
@@ -76,7 +82,7 @@
 - Pi 支持从本地空闲会话克隆当前分支，也支持按 `get_fork_messages` 返回的历史用户消息 `entryId` 分叉到新会话。桌面和配对手机都可以在任务运行时新开旁问。
 - 任务图支持依赖、并发、暂停、取消、失败重试、派发前审批、按需传递前置任务回复摘录和可选的重启恢复。定时任务可按用户消息、上轮失败或本地 Git HEAD 变化进行检查。本机 Pi 的独立工作树入口见第五批；任务模板的保存、应用和删除见第六批。
 
-| 顺序 | 能力与参考 | TeamPilot 接入点与验收 |
+| 顺序 | 能力与参考 | KiteTerm 接入点与验收 |
 |---|---|---|
 | 1 | [文件引用与选区加入聊天](https://orca.dev/docs/agents/native-chat#composer) | 复用 `QuickOpenIndexRegistry` 和现有匹配器。`@` 只插入相对路径，编辑器和终端选区明确操作后才加入草稿。手机按当前订阅查询，宿主校验工作区、敏感路径和链接。只回传前 20 项，输入时不重新遍历目录，过期结果直接丢弃。 |
 | 2 | [可编辑的待发消息](https://orca.dev/docs/agents/native-chat#composer) | 桌面持有未交给 Pi 的消息卡，手机按版本编辑、删除、排序。Pi 已接收的队列单独标记，不能假设可以逐条撤销。保留现有显式排队习惯，失败后暂停，断线不重发。同一条消息只能由一个队列持有。 |

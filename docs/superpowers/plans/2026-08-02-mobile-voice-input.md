@@ -1,5 +1,9 @@
 # 移动端语音输入 Implementation Plan
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![语音输入](../../visuals/archive-voice.svg)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 移动端 pairing 镜像的 Composer 面板新增麦克风按钮，口述内容经三个可切换的识别后端转成文本，插入输入框光标处由用户过目后发送。
@@ -997,9 +1001,9 @@ cd client && flutter pub get
 
 ```xml
 	<key>NSMicrophoneUsageDescription</key>
-	<string>TeamPilot uses the microphone for voice input in the terminal composer.</string>
+	<string>KiteTerm uses the microphone for voice input in the terminal composer.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>TeamPilot uses speech recognition to turn your voice into terminal input.</string>
+	<string>KiteTerm uses speech recognition to turn your voice into terminal input.</string>
 ```
 
 缺 `NSMicrophoneUsageDescription` 时 iOS 会在请求麦克风的瞬间直接杀进程，不是返回 false。

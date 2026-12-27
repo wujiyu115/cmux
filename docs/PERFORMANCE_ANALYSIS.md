@@ -1,5 +1,11 @@
 # Performance snapshot analysis
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+Command reference for turning an exported DevTools JSON into a ranked hotspot report.
+
+![From export to regression check](visuals/PERFORMANCE_ANALYSIS.svg)
+
 Offline CLI for Flutter **DevTools Performance** JSON exports. Use it to triage jank (slow frames), timeline hotspots, widget rebuild stats, and regressions between two recordings — especially when handing traces to an AI assistant.
 
 **Entry point:** `client/tool/analyze_performance_json.dart`  
@@ -21,7 +27,7 @@ Optional: enable **Rebuild Stats** in DevTools before recording if you need `reb
 
 ### Automated capture (live app — real local data)
 
-Records **startup → open a real workspace** against your on-disk TeamPilot data (`~/.local/share/com.hhoa.teampilot` on Linux). Uses a debug-only loopback driver (no Computer Use, no mock harness).
+Records **startup → open a real workspace** against your on-disk KiteTerm data (`~/.local/share/com.hhoa.teampilot` on Linux). Uses a debug-only loopback driver (no Computer Use, no mock harness).
 
 ```bash
 cd client

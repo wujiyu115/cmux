@@ -1,6 +1,12 @@
 # Performance optimization
 
-How TeamPilot keeps heavy UI opens feeling instant. For measuring jank with
+[KiteTerm](../README.md) / [Docs](README.md)
+
+The progressive paint rules and warmup habits that keep heavy opens responsive.
+
+![Progressive paint open sequence](visuals/PERFORMANCE.svg)
+
+How KiteTerm keeps heavy UI opens feeling instant. For measuring jank with
 DevTools exports, see [PERFORMANCE_ANALYSIS.md](PERFORMANCE_ANALYSIS.md).
 
 ## Goals

@@ -1,5 +1,9 @@
 # Mobile Composer Panel Implementation Plan
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![撰写并发送多行文本](../../visuals/archive-composer.svg)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give the mobile pairing mirror a multi-line composer panel that shares the bottom slot with the existing shortcut-key bar: edit a command locally, send it in one go, optionally without a trailing Return.

@@ -4,7 +4,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../services/app/platform_utils.dart';
 import '../widgets/desktop_window_title_bar.dart';
 
-/// TeamPilot toast overlay defaults for [TpToastWrapper].
+/// KiteTerm toast overlay defaults for [TpToastWrapper].
 TpToastConfig buildTeamPilotToastConfig() {
   return TpToastConfig(
     alignment: AlignmentDirectional.topEnd,

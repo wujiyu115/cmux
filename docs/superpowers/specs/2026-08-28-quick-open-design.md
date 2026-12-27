@@ -1,5 +1,9 @@
 # Quick Open (Ctrl+P) — Design
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![Quick Open](../../visuals/archive-open.svg)
+
 Date: 2026-08-28
 Status: Approved (user: "直接执行吧")
 

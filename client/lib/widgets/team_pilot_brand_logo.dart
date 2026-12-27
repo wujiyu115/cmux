@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-/// Overrides for the three fills in [TeamPilotBrandLogo.assetPath].
+/// Palette for the three fills in [TeamPilotBrandLogo.assetPath].
 ///
-/// Omitted shades use [TeamPilotBrandLogoColors.fromColorScheme] for that slot.
+/// The asset ships with three flat fills. By default they render in the brand
+/// palette (blue / teal / amber) on a deep-night plate. Omitted shades fall
+/// back to [TeamPilotBrandLogoColors.brand].
 class TeamPilotBrandLogoColors {
   const TeamPilotBrandLogoColors({
     this.shadeDark,
@@ -12,20 +14,43 @@ class TeamPilotBrandLogoColors {
     this.shadeLight,
   });
 
-  /// Darkest ribbon segment (`#4770DC` in the asset).
+  /// Deep-night navy plate behind the mark.
+  static const Color brandMidnight = Color(0xFF0B1220);
+
+  /// Lifted top of the plate gradient.
+  static const Color plateTop = Color(0xFF15233B);
+
+  /// Brand blue (`#528BFF`), also the darkest ribbon segment.
+  static const Color brandBlue = Color(0xFF528BFF);
+
+  /// Brand teal (`#56F2CF`), also the middle ribbon segment.
+  static const Color brandTeal = Color(0xFF56F2CF);
+
+  /// Brand amber (`#FFB65C`), also the lightest ribbon segment.
+  static const Color brandAmber = Color(0xFFFFB65C);
+
+  /// Darkest ribbon segment (`#528BFF` in the asset).
   final Color? shadeDark;
 
-  /// Middle segment (`#6F94F4`).
+  /// Middle segment (`#56F2CF`).
   final Color? shadeMid;
 
-  /// Lightest segment (`#97B4FF`).
+  /// Lightest segment (`#FFB65C`).
   final Color? shadeLight;
 
-  static const Color assetShadeDark = Color(0xFF4770DC);
-  static const Color assetShadeMid = Color(0xFF6F94F4);
-  static const Color assetShadeLight = Color(0xFF97B4FF);
+  static const Color assetShadeDark = brandBlue;
+  static const Color assetShadeMid = brandTeal;
+  static const Color assetShadeLight = brandAmber;
 
-  /// Theme-aligned three-tone palette ([ColorScheme.primary] / blend / [secondary]).
+  /// Default three-tone brand palette.
+  static const TeamPilotBrandLogoColors brand = TeamPilotBrandLogoColors(
+    shadeDark: brandBlue,
+    shadeMid: brandTeal,
+    shadeLight: brandAmber,
+  );
+
+  /// Opt-in theme-aligned three-tone palette
+  /// ([ColorScheme.primary] / blend / [secondary]).
   factory TeamPilotBrandLogoColors.fromColorScheme(ColorScheme scheme) {
     return TeamPilotBrandLogoColors(
       shadeDark: scheme.primary,
@@ -55,11 +80,13 @@ class TeamPilotBrandLogoColors {
   }
 }
 
-/// TeamPilot brand mark (title bar, rails, etc.) from [assetPath].
+/// KiteTerm brand mark (title bar, rails, welcome, splash) from [assetPath].
 ///
-/// By default, fills follow [ColorScheme.primary] and [ColorScheme.secondary].
-/// Pass [color] for a flat monochrome mark, or [colors] to override individual
-/// shades.
+/// By default the mark renders in the brand palette on a deep-night rounded
+/// plate, so it stays legible on both light and dark themes. Pass [color] for
+/// a flat monochrome mark without the plate, or [colors] to override individual
+/// shades. Pass `showPlate: false` when the mark sits on its own dark surface
+/// (the bootstrap splash paints `#0B1220` itself).
 class TeamPilotBrandLogo extends StatelessWidget {
   const TeamPilotBrandLogo({
     this.size,
@@ -67,6 +94,7 @@ class TeamPilotBrandLogo extends StatelessWidget {
     this.colors,
     this.gradientStart,
     this.gradientEnd,
+    this.showPlate = true,
     super.key,
   });
 
@@ -76,31 +104,37 @@ class TeamPilotBrandLogo extends StatelessWidget {
   /// (follows the app's text-size / icon theme scale).
   final double? size;
 
-  /// Tints the whole mark to one color (skips theme three-tone mapping).
+  /// Tints the whole mark to one color (draws no plate unless a gradient is
+  /// also given).
   final Color? color;
 
-  /// Per-shade overrides; omitted shades use the active [ColorScheme].
+  /// Per-shade overrides; omitted shades use [TeamPilotBrandLogoColors.brand].
   final TeamPilotBrandLogoColors? colors;
 
-  /// When set (with [gradientEnd]), draws a rounded gradient plate behind the mark.
+  /// When set (with [gradientEnd]), draws a rounded gradient plate behind the
+  /// mark instead of the default deep-night plate.
   final Color? gradientStart;
   final Color? gradientEnd;
+
+  /// Whether the rounded plate is drawn behind the mark.
+  final bool showPlate;
 
   @override
   Widget build(BuildContext context) {
     final resolvedSize =
         size ?? IconTheme.of(context).size ?? context.tpIconSizes.md;
-    final mark = _buildMark(context, resolvedSize);
-
     final start = gradientStart;
     final end = gradientEnd;
-    if (start == null && end == null) {
-      return mark;
+    final drawPlate =
+        showPlate && (color == null || start != null || end != null);
+    if (!drawPlate) {
+      return _buildMark(resolvedSize);
     }
 
-    final cs = Theme.of(context).colorScheme;
     final cornerRadius = resolvedSize * 7 / 24;
-    final inset = resolvedSize * 4 / 24;
+    final insetRatio = resolvedSize < 28 ? 0.125 : 4 / 24;
+    final inset = resolvedSize * insetRatio;
+    final borderWidth = resolvedSize >= 48 ? 1.0 : 0.75;
 
     return Container(
       width: resolvedSize,
@@ -109,36 +143,41 @@ class TeamPilotBrandLogo extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [start ?? cs.primary, end ?? cs.tertiary],
+          colors: [
+            start ?? TeamPilotBrandLogoColors.plateTop,
+            end ?? TeamPilotBrandLogoColors.brandMidnight,
+          ],
         ),
         borderRadius: BorderRadius.circular(cornerRadius),
+        border: Border.all(
+          color: TeamPilotBrandLogoColors.brandBlue.withValues(alpha: 0.32),
+          width: borderWidth,
+        ),
       ),
       padding: EdgeInsets.all(inset),
-      child: mark,
+      child: _buildMark(resolvedSize - inset * 2 - borderWidth),
     );
   }
 
-  Widget _buildMark(BuildContext context, double resolvedSize) {
+  Widget _buildMark(double markSize) {
     if (color != null) {
       return SvgPicture.asset(
         assetPath,
-        width: resolvedSize,
-        height: resolvedSize,
+        width: markSize,
+        height: markSize,
         fit: BoxFit.contain,
         colorFilter: ColorFilter.mode(color!, BlendMode.srcIn),
       );
     }
 
-    final scheme = Theme.of(context).colorScheme;
-    final themePalette = TeamPilotBrandLogoColors.fromColorScheme(scheme);
     final palette = (colors ?? const TeamPilotBrandLogoColors())
-        .mergeWith(themePalette)
+        .mergeWith(TeamPilotBrandLogoColors.brand)
         .requireAll();
 
     return SvgPicture.asset(
       assetPath,
-      width: resolvedSize,
-      height: resolvedSize,
+      width: markSize,
+      height: markSize,
       fit: BoxFit.contain,
       colorMapper: _TeamPilotBrandLogoColorMapper(palette),
     );

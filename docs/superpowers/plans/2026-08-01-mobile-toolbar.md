@@ -1,5 +1,9 @@
 # Mobile Terminal Shortcut Toolbar Implementation Plan
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![手机终端快捷操作](../../visuals/archive-toolbar.svg)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give the cmux mobile pairing mirror a 44px shortcut-key toolbar (16 key groups, one-shot Ctrl/Alt, arrow auto-repeat, reorderable customize page, usage counters), ported from Nexterm.

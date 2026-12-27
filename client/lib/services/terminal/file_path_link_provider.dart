@@ -9,7 +9,7 @@ import 'terminal_uri_opener.dart';
 /// Detects file paths in terminal output and makes only existing files
 /// clickable via async filesystem validation. Injected into TerminalView as a
 /// [TerminalLinkProvider]. Path semantics + filesystem validation live here in
-/// TeamPilot, keeping flutter_alacritty IO-free.
+/// KiteTerm, keeping flutter_alacritty IO-free.
 class FilePathLinkProvider extends TerminalLinkProvider {
   FilePathLinkProvider({
     required this.fs,

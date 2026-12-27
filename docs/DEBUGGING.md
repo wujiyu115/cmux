@@ -1,5 +1,11 @@
 # Debugging Guide
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+A search-first routine for bugs that surface outside your own code.
+
+![Bug investigation in four steps](visuals/DEBUGGING.svg)
+
 Follow a systematic process when investigating bugs. Do NOT jump to fixes before understanding the root cause. **The most critical step is searching online — someone else has almost certainly hit the same bug and may have already found the real fix.**
 
 ## Process (in priority order)

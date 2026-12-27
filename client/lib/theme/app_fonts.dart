@@ -9,7 +9,7 @@ import 'font_catalog.dart';
 
 export 'app_font_resolver.dart' show AppFontResolver, ResolvedFonts;
 
-/// Central **font family** names for TeamPilot UI.
+/// Central **font family** names for KiteTerm UI.
 ///
 /// **Font sizes** are configured in [AppTypographyScale] (`app_typography_scale.dart`)
 /// — edit `*Base` constants or `standard` / `compact` / `comfortable` multipliers.

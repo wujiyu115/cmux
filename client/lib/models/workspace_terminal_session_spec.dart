@@ -17,7 +17,7 @@ sealed class WorkspaceTerminalSessionSpec {
   };
 }
 
-/// Interactive shell on the TeamPilot host (local PTY / Windows COMSPEC).
+/// Interactive shell on the KiteTerm host (local PTY / Windows COMSPEC).
 @immutable
 final class WorkspaceTerminalLocalSpec extends WorkspaceTerminalSessionSpec {
   const WorkspaceTerminalLocalSpec(this.shellPath);

@@ -1,5 +1,5 @@
 name: mock_model_gateway
-description: Multi-protocol mock model gateway for TeamPilot CLI matrix tests
+description: Multi-protocol mock model gateway for KiteTerm CLI matrix tests
 version: 0.1.0
 publish_to: none
 

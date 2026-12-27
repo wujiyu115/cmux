@@ -2,7 +2,8 @@
   "@@locale": "en",
   "copy": "copy",
   "settings": "Settings",
-  "settingsPageSubtitle": "Manage FlashskyAI team and model settings.",
+  "appBrandName": "KiteTerm",
+  "settingsPageSubtitle": "Manage KiteTerm appearance, sessions and connections.",
   "layout": "Layout",
   "save": "Save",
   "ok": "OK",
@@ -64,7 +65,7 @@
   "fontMonoDescription": "Terminal, editor, and diffs. Takes effect after restart.",
   "monoFontSizeTitle": "Monospace font size",
   "monoFontSizeDescription": "Font size in pixels for terminal, editor, and diffs.",
-  "fontChangeAppliesOnRestart": "Font saved. Restart TeamPilot to apply.",
+  "fontChangeAppliesOnRestart": "Font saved. Restart KiteTerm to apply.",
   "fontOptionSystem": "System",
   "fontOptionNotoSansSc": "Noto Sans SC",
   "fontOptionJetbrainsMono": "JetBrains Mono",
@@ -413,7 +414,7 @@
   "sshProfilesPageTitle": "SSH remote hosts",
   "sshProfilesPageSubtitle": "Connect to existing machines over SSH for files, terminals, Git, and workspaces.",
   "sshProfilesTargetsTitle": "Targets",
-  "sshProfilesTargetsSubtitle": "Add a remote host to connect from TeamPilot.",
+  "sshProfilesTargetsSubtitle": "Add a remote host to connect from KiteTerm.",
   "sshProfilesImport": "Import",
   "sshProfilesImportUnavailable": "Import from ~/.ssh/config is not available yet.",
   "sshProfilesAddTarget": "Add target",
@@ -458,7 +459,7 @@
     }
   },
   "sshHostKeyUnknownTitle": "Verify SSH host key",
-  "sshHostKeyUnknownBody": "TeamPilot has not seen {host} before. Confirm the fingerprint matches this machine before trusting it.",
+  "sshHostKeyUnknownBody": "KiteTerm has not seen {host} before. Confirm the fingerprint matches this machine before trusting it.",
   "@sshHostKeyUnknownBody": {
     "placeholders": {
       "host": {
@@ -467,7 +468,7 @@
     }
   },
   "sshHostKeyMismatchTitle": "SSH host key changed",
-  "sshHostKeyMismatchBody": "The host key for {host} does not match the one TeamPilot saved earlier. This can happen after a reinstall — or if someone is intercepting the connection.",
+  "sshHostKeyMismatchBody": "The host key for {host} does not match the one KiteTerm saved earlier. This can happen after a reinstall — or if someone is intercepting the connection.",
   "@sshHostKeyMismatchBody": {
     "placeholders": {
       "host": {
@@ -561,8 +562,8 @@
   "editorGotoLineSubmit": "Go",
   "editorBinaryFileHint": "Binary files open with the system default app.",
   "editorFileNotFound": "File not found",
-  "editorFileTooLarge": "File is too large to edit in TeamPilot (max 2 MB).",
-  "editorImageTooLarge": "Image is too large to preview in TeamPilot (max 25 MB).",
+  "editorFileTooLarge": "File is too large to edit in KiteTerm (max 2 MB).",
+  "editorImageTooLarge": "Image is too large to preview in KiteTerm (max 25 MB).",
   "editorImageDecodeFailed": "Could not decode this image.",
   "editorCouldNotReadFile": "Could not read file",
   "editorFileReadOnly": "File is read-only",
@@ -856,7 +857,7 @@
   "terminalScrollbackLinesTitle": "Terminal scrollback lines",
   "terminalScrollbackLinesDescription": "Maximum lines kept in each session terminal buffer",
   "terminalLinkClickOpensInAppTitle": "Open terminal links in app",
-  "terminalLinkClickOpensInAppDescription": "Left-click links and file paths to open them in TeamPilot instead of the running program. Ctrl/Cmd-click always opens in app.",
+  "terminalLinkClickOpensInAppDescription": "Left-click links and file paths to open them in KiteTerm instead of the running program. Ctrl/Cmd-click always opens in app.",
   "terminalParkedSendPending": "Sent, awaiting receipt: {content}",
   "@terminalParkedSendPending": {
     "placeholders": {
@@ -913,7 +914,7 @@
   "barkPushTest": "Send test",
   "barkPushTestOk": "Test push delivered.",
   "barkPushTestFailed": "Test push failed",
-  "barkPushTestTitle": "TeamPilot",
+  "barkPushTestTitle": "KiteTerm",
   "barkPushTestBody": "Push channel works.",
   "notifyWhileWatchingTitle": "Notify even while watching",
   "notifyWhileWatchingDescription": "When enabled (default), notify even if the app is focused and you are looking at the very terminal that reported. Turn off to stay undisturbed about the terminal you are already watching.",
@@ -938,7 +939,7 @@
   "rootSandboxEnvOptInTitle": "Inject IS_SANDBOX for root",
   "rootSandboxEnvOptInSubtitle": "Keep skip-permissions when Claude runs as root.",
   "rootSandboxEnvConfirmTitle": "Enable root sandbox env?",
-  "rootSandboxEnvConfirmBody": "TeamPilot will set IS_SANDBOX=1 when launching Claude as root on {host}, keeping --dangerously-skip-permissions. Only enable on machines you trust.",
+  "rootSandboxEnvConfirmBody": "KiteTerm will set IS_SANDBOX=1 when launching Claude as root on {host}, keeping --dangerously-skip-permissions. Only enable on machines you trust.",
   "@rootSandboxEnvConfirmBody": {
     "placeholders": {
       "host": {}
@@ -977,7 +978,7 @@
   "workspaceDeadTargetRemapFailed": "Could not remap machine.",
   "workspaceDeadTargetRemapFromLaunch": "Remap machine…",
   "homeTargetTitle": "Home device",
-  "homeTargetSubtitle": "Where TeamPilot stores teams, workspaces, and config (the control plane). Switching uses a separate data tree; nothing is migrated automatically.",
+  "homeTargetSubtitle": "Where KiteTerm stores teams, workspaces, and config (the control plane). Switching uses a separate data tree; nothing is migrated automatically.",
   "bootstrapStartupFailed": "Startup failed: {error}",
   "@bootstrapStartupFailed": {
     "placeholders": {
@@ -1033,7 +1034,7 @@
   "appProviderToolCursor": "Cursor",
   "notes": "Notes",
   "aboutTitle": "About",
-  "aboutPageSubtitle": "TeamPilot version and application updates.",
+  "aboutPageSubtitle": "KiteTerm version and application updates.",
   "aboutGitHub": "GitHub",
   "aboutCurrentVersion": "Current version",
   "aboutVersionLoading": "Loading…",
@@ -1078,7 +1079,7 @@
   "debugLogCopyAll": "Copy the whole log",
   "debugLogCopied": "Log copied",
   "logViewerTitle": "Logs",
-  "logViewerSubtitle": "Application and error logs under your TeamPilot app data folder.",
+  "logViewerSubtitle": "Application and error logs under your KiteTerm app data folder.",
   "logViewerSearchHint": "Search logs…",
   "logViewerWrapLines": "Wrap lines",
   "logViewerReverseOrder": "Newest first",
@@ -1573,11 +1574,11 @@
   "pairingScan": "Scan",
   "pairingRemove": "Remove",
   "pairingNoPairedDesktops": "No paired desktops yet.",
-  "pairingEmptyHint": "Open TeamPilot on your desktop, enable device pairing, and scan the QR code it shows.",
+  "pairingEmptyHint": "Open KiteTerm on your desktop, enable device pairing, and scan the QR code it shows.",
   "pairingScanQrCode": "Scan QR code",
   "pairingWaitingForConnection": "Waiting for connection…",
   "pairingEnterManually": "Enter manually",
-  "pairingPointAtQr": "Point at the QR code shown in TeamPilot on your desktop.",
+  "pairingPointAtQr": "Point at the QR code shown in KiteTerm on your desktop.",
   "pairingEnterPairingCode": "Enter pairing code",
   "pairingCodeHint": "teampilot://pair?code=… or the raw code",
   "pairingInvalidCode": "Not a valid pairing code or link.",
@@ -1679,7 +1680,7 @@
   "mobileToChat": "Show chat",
   "mobileToTerminal": "Show terminal",
   "mobileReload": "Refresh",
-  "mobileWorkbenchFailed": "Desktop action unavailable. Refresh the pane or update TeamPilot on the desktop.",
+  "mobileWorkbenchFailed": "Desktop action unavailable. Refresh the pane or update KiteTerm on the desktop.",
   "mobileFileFailed": "Cannot open this item. Preview supports accessible UTF-8 text files up to 128 KiB in this folder.",
   "mobileLimited": "Showing a limited list. Narrow the scope on the desktop to see more.",
   "mobileNoFiles": "No files to display",
@@ -2277,7 +2278,7 @@
   "agentPrecheckSkip": "Skip when nothing changed",
   "agentPrecheckPause": "Pause after a failure",
   "mobileGraphTab": "Task graph",
-  "mobileGraphUnsupported": "This desktop version has no task graph. Update TeamPilot on the desktop.",
+  "mobileGraphUnsupported": "This desktop version has no task graph. Update KiteTerm on the desktop.",
   "mobileGraphSummary": "{running} running · {total} tasks",
   "@mobileGraphSummary": {
     "placeholders": {

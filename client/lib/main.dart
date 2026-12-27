@@ -476,7 +476,7 @@ Future<void> _reportStartupFailure(Object error, StackTrace stackTrace) async {
     await showInitErrorApp(error: error, stackTrace: stackTrace);
   } on Object catch (nested, nestedStack) {
     showFatalTextApp(
-      title: 'TeamPilot failed to start',
+      title: 'KiteTerm failed to start',
       detail: [
         '$error',
         '$stackTrace',
@@ -560,7 +560,7 @@ Future<void> _bootStartup() async {
       size: initialSize,
       minimumSize: const Size(800, 500),
       center: false,
-      title: 'TeamPilot',
+      title: 'KiteTerm',
       // Transparent client background: the frameless shell paints its own
       // chrome edge-to-edge, so a solid (white) window bg only bled through as
       // a bright rim around the app. Transparent removes that rim.
@@ -1036,7 +1036,7 @@ class _TeamPilotMaterialAppState extends State<_TeamPilotMaterialApp> {
       config: buildTeamPilotToastConfig(),
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
-        title: 'TeamPilot',
+        title: 'KiteTerm',
         theme: themes.light,
         darkTheme: themes.dark,
         themeMode: _themeModeFromPrefs(widget.themeMode),

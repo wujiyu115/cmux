@@ -1,5 +1,11 @@
 # 颜色主题统一方案(VS Code 化)
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+说明如何把主题色与终端配色两个旋钮合并为单一颜色主题注册表，以及亮暗槽如何按 VS Code 模型选择。
+
+![从分散设置到统一主题注册表的四步流程](visuals/theme-model.svg)
+
 **状态:设计稿,实现中。** 把「主题色」「终端配色」两个互不联动的旋钮合并为一个颜色主题选择器;主题自带亮暗,亮/暗槽各选一个,对齐 VS Code `workbench.colorTheme` + `preferredLight/DarkColorTheme` + `autoDetectColorScheme` 模型。
 
 ## 1. 现状(问题)

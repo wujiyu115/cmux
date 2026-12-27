@@ -52,7 +52,7 @@ class TerminalThemePreview extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'user@teampilot',
+                        text: 'user@${l10n.appBrandName.toLowerCase()}',
                         style: mono.copyWith(color: accent),
                       ),
                       TextSpan(text: ':~/project ', style: mono),

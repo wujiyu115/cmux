@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="238" viewBox="0 0 1120 238" role="img" aria-labelledby="title desc">
+  <title id="title">从桌面到手机，接着用同一个窗格</title>
+  <desc id="desc">工作区 (添加仓库目录) → 终端窗格 (运行 Shell 或智能体) → 设备配对 (在电脑上显示二维码) → 手机接管 (查看输出与回复)</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".4"><stop stop-color="#0B1220"/><stop offset="1" stop-color="#102141"/></linearGradient>
+    <clipPath id="frame"><rect width="1120" height="238" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)" font-family="Segoe UI,Arial,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,sans-serif">
+    <rect width="1120" height="238" fill="url(#night)"/>
+    <g fill="none" stroke="#396594" stroke-opacity=".4" transform="rotate(-22 913 139)">
+      <ellipse cx="913" cy="139" rx="250" ry="94"/><ellipse cx="913" cy="139" rx="290" ry="112" stroke-dasharray="4 6"/>
+      <circle cx="913" cy="45" r="4" fill="#56F2CF"/>
+    </g>
+    <path d="M32 30l9 8-9 8m15 0h12" fill="none" stroke="#56F2CF" stroke-width="4" stroke-linecap="round"/>
+    <text x="77" y="47" fill="#E9F2FF" font-size="25" font-weight="bold">从桌面到手机，接着用同一个窗格</text>
+    <g transform="translate(28 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M2 7V5Q2 4 3 4H9L11 7H21Q22 7 22 8V19Q22 20 21 20H3Q2 20 2 19Z M2 10H22" transform="translate(19 16) scale(1.1)" fill="none" stroke="#56F2CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#56F2CF" font-family="Consolas,monospace" font-size="17" text-anchor="end">01</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">工作区</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">添加仓库目录</text>
+    </g>
+    <path d="M282 142h12m-5-5 5 5-5 5" stroke="#90ABC9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g transform="translate(300 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M2 4H22V20H2Z M10 4V20M10 12H22" transform="translate(19 16) scale(1.1)" fill="none" stroke="#72A5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#72A5FF" font-family="Consolas,monospace" font-size="17" text-anchor="end">02</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">终端窗格</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">运行 Shell 或智能体</text>
+    </g>
+    <path d="M554 142h12m-5-5 5 5-5 5" stroke="#90ABC9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g transform="translate(572 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M8 10L5 13a5 5 0 0 0 7 7L15 17M16 14L19 11a5 5 0 0 0-7-7L9 7M9 15L15 9" transform="translate(19 16) scale(1.1)" fill="none" stroke="#B6A3FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#B6A3FF" font-family="Consolas,monospace" font-size="17" text-anchor="end">03</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">设备配对</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">在电脑上显示二维码</text>
+    </g>
+    <path d="M826 142h12m-5-5 5 5-5 5" stroke="#90ABC9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g transform="translate(844 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2Z M11 18H13 M10 5H14" transform="translate(19 16) scale(1.1)" fill="none" stroke="#FFB65C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#FFB65C" font-family="Consolas,monospace" font-size="17" text-anchor="end">04</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">手机接管</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">查看输出与回复</text>
+    </g>
+  </g>
+</svg>

@@ -1,5 +1,9 @@
 # Pairing 文件传输与图片上传（子项目 D）
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![配对文件传输](../../visuals/archive-transfer.svg)
+
 日期：2026-08-02
 状态：设计已确认，待实现
 前置：子项目 C 已合入 main（`docs/superpowers/specs/2026-08-02-mobile-voice-input-design.md`）

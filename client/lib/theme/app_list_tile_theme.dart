@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Shared [ListTile] defaults for TeamPilot.
+/// Shared [ListTile] defaults for KiteTerm.
 ///
 /// Do not use [ListTile.dense] — in Material 3 it pins title/subtitle to fixed
 /// 13/12 logical px and bypasses [AppTypographyScale]. Compact rows come from

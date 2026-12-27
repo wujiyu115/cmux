@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-/// Central **font size** configuration for TeamPilot UI.
+/// Central **font size** configuration for KiteTerm UI.
 ///
 /// Font sizes are absolute logical px, mirroring VS Code's `editor.fontSize`
 /// / `terminal.integrated.fontSize` model: [LayoutPreferences.uiFontSize] and

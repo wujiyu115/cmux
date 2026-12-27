@@ -16,7 +16,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '设置';
 
   @override
-  String get settingsPageSubtitle => '管理 FlashskyAI 团队和模型设置。';
+  String get appBrandName => 'KiteTerm';
+
+  @override
+  String get settingsPageSubtitle => '管理 KiteTerm 的外观、会话和连接。';
 
   @override
   String get layout => '通用';
@@ -186,7 +189,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get monoFontSizeDescription => '终端、编辑器与 diff 的像素字号。';
 
   @override
-  String get fontChangeAppliesOnRestart => '字体已保存，重启 TeamPilot 后生效。';
+  String get fontChangeAppliesOnRestart => '字体已保存，重启 KiteTerm 后生效。';
 
   @override
   String get fontOptionSystem => '系统';
@@ -994,7 +997,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sshProfilesTargetsTitle => '目标';
 
   @override
-  String get sshProfilesTargetsSubtitle => '添加远程主机以在 TeamPilot 中连接到它。';
+  String get sshProfilesTargetsSubtitle => '添加远程主机以在 KiteTerm 中连接到它。';
 
   @override
   String get sshProfilesImport => '导入';
@@ -1073,7 +1076,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String sshHostKeyUnknownBody(String host) {
-    return 'TeamPilot 尚未见过 $host。请确认指纹与该机器一致后再信任。';
+    return 'KiteTerm 尚未见过 $host。请确认指纹与该机器一致后再信任。';
   }
 
   @override
@@ -1081,7 +1084,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String sshHostKeyMismatchBody(String host) {
-    return '$host 的主机密钥与 TeamPilot 先前保存的不一致。可能是系统重装，也可能是连接被劫持。';
+    return '$host 的主机密钥与 KiteTerm 先前保存的不一致。可能是系统重装，也可能是连接被劫持。';
   }
 
   @override
@@ -1278,10 +1281,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorFileNotFound => '找不到文件';
 
   @override
-  String get editorFileTooLarge => '文件过大，无法在 TeamPilot 中编辑（上限 2 MB）。';
+  String get editorFileTooLarge => '文件过大，无法在 KiteTerm 中编辑（上限 2 MB）。';
 
   @override
-  String get editorImageTooLarge => '图片过大，无法在 TeamPilot 中预览（上限 25 MB）。';
+  String get editorImageTooLarge => '图片过大，无法在 KiteTerm 中预览（上限 25 MB）。';
 
   @override
   String get editorImageDecodeFailed => '无法解码此图片。';
@@ -1829,7 +1832,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get terminalLinkClickOpensInAppDescription =>
-      '左键点击链接和文件路径时在 TeamPilot 内打开，而不是交给正在运行的程序。Ctrl/Cmd+点击始终在应用内打开。';
+      '左键点击链接和文件路径时在 KiteTerm 内打开，而不是交给正在运行的程序。Ctrl/Cmd+点击始终在应用内打开。';
 
   @override
   String terminalParkedSendPending(String content) {
@@ -1960,7 +1963,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get barkPushTestFailed => '测试推送失败';
 
   @override
-  String get barkPushTestTitle => 'TeamPilot';
+  String get barkPushTestTitle => 'KiteTerm';
 
   @override
   String get barkPushTestBody => '推送通道正常。';
@@ -2025,7 +2028,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String rootSandboxEnvConfirmBody(Object host) {
-    return '在 $host 上以 root 启动 Claude 时，TeamPilot 将设置 IS_SANDBOX=1 并保留 --dangerously-skip-permissions。请仅对你信任的机器开启。';
+    return '在 $host 上以 root 启动 Claude 时，KiteTerm 将设置 IS_SANDBOX=1 并保留 --dangerously-skip-permissions。请仅对你信任的机器开启。';
   }
 
   @override
@@ -2115,7 +2118,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeTargetSubtitle =>
-      'TeamPilot 存放团队、工作区与配置的位置（控制面）。切换会使用独立的数据目录，不会自动迁移。';
+      'KiteTerm 存放团队、工作区与配置的位置（控制面）。切换会使用独立的数据目录，不会自动迁移。';
 
   @override
   String bootstrapStartupFailed(String error) {
@@ -2246,7 +2249,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutTitle => '关于';
 
   @override
-  String get aboutPageSubtitle => 'TeamPilot 版本与应用更新。';
+  String get aboutPageSubtitle => 'KiteTerm 版本与应用更新。';
 
   @override
   String get aboutGitHub => 'GitHub';
@@ -3291,7 +3294,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairingNoPairedDesktops => '暂无已配对的桌面。';
 
   @override
-  String get pairingEmptyHint => '在桌面端打开 TeamPilot，启用设备配对，然后扫描显示的二维码。';
+  String get pairingEmptyHint => '在桌面端打开 KiteTerm，启用设备配对，然后扫描显示的二维码。';
 
   @override
   String get pairingScanQrCode => '扫描二维码';
@@ -3303,7 +3306,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairingEnterManually => '手动输入';
 
   @override
-  String get pairingPointAtQr => '对准桌面端 TeamPilot 显示的二维码。';
+  String get pairingPointAtQr => '对准桌面端 KiteTerm 显示的二维码。';
 
   @override
   String get pairingEnterPairingCode => '输入配对码';
@@ -3552,7 +3555,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileReload => '刷新';
 
   @override
-  String get mobileWorkbenchFailed => '桌面操作不可用，请刷新窗格或更新电脑上的 TeamPilot。';
+  String get mobileWorkbenchFailed => '桌面操作不可用，请刷新窗格或更新电脑上的 KiteTerm。';
 
   @override
   String get mobileFileFailed =>
@@ -4895,7 +4898,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileGraphTab => '任务图';
 
   @override
-  String get mobileGraphUnsupported => '当前桌面版本不支持任务图，请在桌面端更新 TeamPilot。';
+  String get mobileGraphUnsupported => '当前桌面版本不支持任务图，请在桌面端更新 KiteTerm。';
 
   @override
   String mobileGraphSummary(int running, int total) {

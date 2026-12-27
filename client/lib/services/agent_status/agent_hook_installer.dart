@@ -87,7 +87,7 @@ const _managedEvents = <_ManagedHookEvent>[
 ///   Seat identity is NOT baked into the command — it is read at run time from
 ///   the PTY env (`TEAMPILOT_AGENT_STATUS_URL` / `_SESSION` / `_MEMBER`,
 ///   stamped at connect). Env-absent → the script drains stdin and exits 0, so
-///   a plain `claude` / `qoder` / `codex` run outside TeamPilot is untouched.
+///   a plain `claude` / `qoder` / `codex` run outside KiteTerm is untouched.
 /// - **Additive merge** into each CLI's own settings file — Claude
 ///   `~/.claude/settings.json`, Qoder `~/.qoder/settings.json`, Codex
 ///   `~/.codex/hooks.json` — respecting `CLAUDE_CONFIG_DIR` / `CODEX_HOME`. A
@@ -480,9 +480,9 @@ class AgentHookInstaller {
 }
 
 /// Shared prologue: drain stdin and no-op unless the pane was stamped with
-/// TeamPilot seat identity.
+/// KiteTerm seat identity.
 const _scriptPrologue = '''#!/bin/sh
-# TeamPilot agent-status forwarder (managed — do not edit).
+# KiteTerm agent-status forwarder (managed — do not edit).
 # Identity comes from the PTY env stamped at connect; absent env => no-op.
 if [ -z "\$TEAMPILOT_AGENT_STATUS_URL" ] || [ -z "\$TEAMPILOT_SESSION" ] || [ -z "\$TEAMPILOT_MEMBER" ]; then
   cat >/dev/null 2>&1
@@ -528,10 +528,10 @@ const agentHookWslScriptBody =
 /// Windows cmd twin of the sh forwarder, run by Codex's `commandWindows` path.
 ///
 /// Same contract: unstamped panes drain stdin and exit 0 so a plain `codex`
-/// run outside TeamPilot is untouched. `curl.exe` is invoked by absolute path —
+/// run outside KiteTerm is untouched. `curl.exe` is invoked by absolute path —
 /// hook commands run outside our shell environment assumptions, and `curl`
 /// could resolve to an alias or a missing binary. The script always exits 0:
-/// codex surfaces failing hooks to the user, and a stopped TeamPilot gateway is
+/// codex surfaces failing hooks to the user, and a stopped KiteTerm gateway is
 /// not their problem.
 const codexHookCmdBody = r'''@echo off
 setlocal
@@ -558,7 +558,7 @@ exit /b 0
 /// handler timeout). detached+unref orphans curl so the request still lands
 /// after the CLI exits — same bridge as the Orca status forwarder.
 const _tsModuleCore =
-    r'''// TeamPilot agent-status forwarder (managed — do not edit).
+    r'''// KiteTerm agent-status forwarder (managed — do not edit).
 const url = process.env.TEAMPILOT_AGENT_STATUS_URL;
 const seatSession = process.env.TEAMPILOT_SESSION;
 const seatMember = process.env.TEAMPILOT_MEMBER;
@@ -632,7 +632,7 @@ const agentHookOmpScriptBody =
     '$_tsModuleCore'
     r'''
 
-	// omp event -> Claude-Code-shaped payload the TeamPilot normalizer reads.
+	// omp event -> Claude-Code-shaped payload the KiteTerm normalizer reads.
 	pi.on("agent_start", () => post({ hook_event_name: "UserPromptSubmit" }));
 	pi.on("tool_call", (event) => post({
 		hook_event_name: "PreToolUse",
@@ -697,7 +697,7 @@ const agentHookPiScriptBody =
     '$_tsModuleCore'
     r'''
 
-	// pi event -> Claude-Code-shaped payload the TeamPilot normalizer reads.
+	// pi event -> Claude-Code-shaped payload the KiteTerm normalizer reads.
 	// Raw pi has no omp-style session_stop and no approval event; agent_settled
 	// is the sole terminal edge — retries, compaction, and queued continuations
 	// are all exhausted by the time it fires.

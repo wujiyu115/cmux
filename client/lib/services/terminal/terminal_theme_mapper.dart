@@ -28,7 +28,7 @@ TerminalColors terminalColorsFromTheme(TerminalTheme theme) {
   );
 }
 
-/// TeamPilot terminal config: theme colors + scrollback, other fields from defaults.
+/// KiteTerm terminal config: theme colors + scrollback, other fields from defaults.
 TerminalConfig terminalConfigFromTheme(
   TerminalTheme theme, {
   int scrollbackLines = 10000,
@@ -101,7 +101,7 @@ TerminalTheme _applyOverridesToTerminalTheme(
   );
 }
 
-/// Maps TeamPilot layout theme modes to [TerminalTheme] (packed RGB).
+/// Maps KiteTerm layout theme modes to [TerminalTheme] (packed RGB).
 ///
 /// [chrome] selects which workspace card surface seeds the adaptive background
 /// (terminals always live on the workspace workbench card).

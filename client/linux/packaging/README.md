@@ -1,4 +1,8 @@
-# Linux Packaging
+# KiteTerm · Linux 打包
+
+[KiteTerm](../../../README.md) / [文档](../../../docs/README.md) / Linux
+
+![Linux 发行包、桌面入口与图标](../../../docs/visuals/packaging.svg)
 
 Linux 端使用 [fastforge](https://pub.dev/packages/fastforge) 打包 `.deb` 和 `AppImage`。
 
@@ -51,7 +55,7 @@ client/
 
 ```bash
 sudo dpkg -i dist/1.0.0+1/teampilot-1.0.0+1-linux.deb
-# 启动后查看 dock：应显示 "TeamPilot" 名称和应用图标
+# 启动后查看 dock：应显示 "KiteTerm" 名称和应用图标
 ```
 
 卸载：`sudo apt remove teampilot`
@@ -74,10 +78,10 @@ fastforge 会自动读取并写进包名和 deb control 文件。
 
 ## 常见问题
 
-- **dock 显示 `com.hhoa.teampilot` 而非 `TeamPilot`**：说明系统没在 `XDG_DATA_DIRS/applications/`
+- **dock 显示 `com.hhoa.teampilot` 而非 `KiteTerm`**：说明系统没在 `XDG_DATA_DIRS/applications/`
   下找到匹配的 desktop 文件。`.deb` 安装后会自动放置；AppImage 需要 AppImageLauncher
   或手动复制 `.desktop` 到 `~/.local/share/applications/` 并 `update-desktop-database`。
 - **AppImage 报 `FUSE` 错误**：装 `libfuse2`（Ubuntu 22.04+ 默认不带）。
 - **图标不显示**：在 `client/` 下运行 `dart run tool/sync_app_icons.dart`，确保
-  [`assets/icons/icon_bg.png`](../../assets/icons/icon_bg.png) 存在，且已同步到
+  [`tool/brand/desktop.png`](../../tool/brand/desktop.png) 存在，且已同步到
   [`linux/runner/resources/app_icon.png`](../runner/resources/app_icon.png)。

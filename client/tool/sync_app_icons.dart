@@ -1,16 +1,16 @@
 // ignore_for_file: avoid_print
 //
-// Regenerates launcher icons (Android, Windows, macOS) and syncs the Linux
+// Regenerates launcher icons (Android, iOS, macOS) and syncs the Linux
 // bundle icon. Run from `client/`:
 //
 //   dart run tool/sync_app_icons.dart
 //
-// Source artwork: `assets/icons/icon_bg.png` (launcher icon with background;
-// prefer 1024×1024). Transparent-only mark: `assets/icons/icon.png`.
+// Refresh rasters and the Windows ICO with `python tool/brand/export.py` after editing
+// `assets/icons/icon.svg`. Desktop icons use a rounded transparent plate.
 
 import 'dart:io';
 
-const _sourceIcon = 'assets/icons/icon_bg.png';
+const _sourceIcon = 'tool/brand/desktop.png';
 const _linuxBundleIcon = 'linux/runner/resources/app_icon.png';
 
 Future<void> main() async {

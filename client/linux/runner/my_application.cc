@@ -42,7 +42,7 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
   // Client-side decorations: Flutter + window_manager draw the title bar.
-  gtk_window_set_title(window, "TeamPilot");
+  gtk_window_set_title(window, "KiteTerm");
   gtk_window_set_decorated(window, FALSE);
 
   // Keep in sync with kDefaultWindowSize in lib/main.dart.

@@ -3,7 +3,7 @@ import 'package:path/path.dart' as p;
 import '../io/filesystem.dart';
 import 'app_storage.dart';
 
-/// Canonical paths for TeamPilot workbench entities under `{teampilotRoot}/workspace/`.
+/// Canonical paths for KiteTerm workbench entities under `{teampilotRoot}/workspace/`.
 ///
 /// Each workspace is a self-contained directory; deleting a workspace removes
 /// manifest, profile, assets, sessions (metadata + bus + CLI runtime).

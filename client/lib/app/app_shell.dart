@@ -316,7 +316,7 @@ Future<AppShell> buildAppShell({
       secureStore: const FlutterSecureKeyValueStore(),
     ),
     sender: barkPushSender,
-    testTitle: () => _l10nOrNull()?.barkPushTestTitle ?? 'TeamPilot',
+    testTitle: () => _l10nOrNull()?.barkPushTestTitle ?? 'KiteTerm',
     testBody: () => _l10nOrNull()?.barkPushTestBody ?? 'Push channel works.',
   );
   unawaited(barkPushCubit.load());

@@ -58,7 +58,7 @@ class CodexRpcChat extends RpcChat {
   void initialize() => _request('initialize', {
     'clientInfo': {
       'name': 'teampilot',
-      'title': 'TeamPilot',
+      'title': 'KiteTerm',
       'version': '1.0.0',
     },
     'capabilities': {'experimentalApi': false},

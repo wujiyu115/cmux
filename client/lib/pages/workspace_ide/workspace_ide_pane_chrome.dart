@@ -5,7 +5,7 @@ import 'package:panes/panes.dart';
 /// Medium "Islands" chrome for a single [WorkspaceIdeShell] region.
 ///
 /// Applies a shared gutter and rounded clip so panes read as floating panels
-/// without replacing TeamPilot product chrome (tab strips, tool rails, etc.).
+/// without replacing KiteTerm product chrome (tab strips, tool rails, etc.).
 class WorkspaceIdePaneChrome extends StatelessWidget {
   const WorkspaceIdePaneChrome({
     required this.child,
@@ -51,7 +51,7 @@ class WorkspaceIdePaneChrome extends StatelessWidget {
 }
 
 /// Builds a [PaneThemeData] from the app [ColorScheme] so the panes resizers
-/// match the surrounding TeamPilot chrome instead of the package defaults.
+/// match the surrounding KiteTerm chrome instead of the package defaults.
 PaneThemeData workspaceIdePaneTheme(ColorScheme cs) {
   return PaneThemeData(
     resizerColor: cs.outlineVariant.withValues(alpha: 0.5),

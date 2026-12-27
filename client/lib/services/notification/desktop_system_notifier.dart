@@ -59,7 +59,7 @@ class DesktopSystemNotifier {
   ///
   /// Hot-start only: does not consume [getNotificationAppLaunchDetails].
   static Future<void> ensureInitialized({
-    String appName = 'TeamPilot',
+    String appName = 'KiteTerm',
     NotificationTapHandler? onNotificationTap,
   }) async {
     if (onNotificationTap != null) {
@@ -112,7 +112,7 @@ class DesktopSystemNotifier {
   Future<void> _ensureReady() async {
     final setup = _setup;
     if (setup != null) {
-      await setup('TeamPilot');
+      await setup('KiteTerm');
       return;
     }
     if (!_initialized) {
@@ -219,20 +219,20 @@ class DesktopSystemNotifier {
               styleInformation: BigTextStyleInformation(
                 body,
                 contentTitle: title,
-                summaryText: badge?.isNotEmpty == true ? badge : 'TeamPilot',
+                summaryText: badge?.isNotEmpty == true ? badge : 'KiteTerm',
               ),
             )
           : null,
       iOS: Platform.isIOS
           ? DarwinNotificationDetails(
-              subtitle: badge?.isNotEmpty == true ? badge : 'TeamPilot',
+              subtitle: badge?.isNotEmpty == true ? badge : 'KiteTerm',
               presentAlert: true,
               presentSound: true,
             )
           : null,
       macOS: Platform.isMacOS
           ? DarwinNotificationDetails(
-              subtitle: badge?.isNotEmpty == true ? badge : 'TeamPilot',
+              subtitle: badge?.isNotEmpty == true ? badge : 'KiteTerm',
               presentAlert: true,
               presentSound: true,
             )

@@ -47,7 +47,7 @@ const _probeCwd = r'D:\';
 final _probeHome =
     '${Directory.systemTemp.path}${Platform.pathSeparator}tp_probe_home';
 const _banner =
-    '\x1b[1;36mTeamPilot probe host\x1b[0m\r\n'
+    '\x1b[1;36mKiteTerm probe host\x1b[0m\r\n'
     'mirror target: scripted shell\r\n'
     '─────────────────────────────\r\n';
 
@@ -416,7 +416,7 @@ Future<void> main() async {
   ).create(recursive: true);
   await File(
     p.join(preview.path, 'README.md'),
-  ).writeAsString('TeamPilot mobile workspace preview');
+  ).writeAsString('KiteTerm mobile workspace preview');
   final server = LanPairingServer(
     hostStaticKey: hostKey,
     registry: registry,

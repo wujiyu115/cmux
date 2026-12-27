@@ -1,6 +1,6 @@
 /// How a projected path is spelled as a *reference* inside a CLI's input box.
 ///
-/// TeamPilot's PTYs run agent CLIs, not raw shells, so this is about producing a
+/// KiteTerm's PTYs run agent CLIs, not raw shells, so this is about producing a
 /// clean, single-token path the agent reads — not shell-execution safety. The
 /// enum is the extension seam: a CLI that wants `@file` mentions or PowerShell
 /// quoting adds a value here, picked via its terminal-behavior capability.

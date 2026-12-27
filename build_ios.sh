@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build TeamPilot for iOS as an UNSIGNED .ipa.
+# Build KiteTerm for iOS as an UNSIGNED .ipa.
 #
 # No Apple signing certificates are configured, so the output cannot be
 # installed through Xcode or TestFlight. It is useful for sideloading
@@ -82,7 +82,7 @@ APP=build/ios/iphoneos/Runner.app
 # all an .ipa is.
 VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)"
 DIST="dist/$VERSION"
-IPA="$DIST/teampilot-$VERSION-unsigned.ipa"
+IPA="$DIST/KiteTerm-$VERSION-unsigned.ipa"
 
 rm -rf "$DIST/Payload" "$IPA"
 mkdir -p "$DIST/Payload"

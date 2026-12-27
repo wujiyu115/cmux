@@ -1,17 +1,23 @@
 # WSL 终端中继(wsl.exe)空转烧 CPU:排查记录
 
-日期:2026-09-11 ｜ 环境:Windows 10 19045、WSL 2.7.13.0 + Ubuntu 20.04、TeamPilot 会话 = ConPTY + `wsl.exe -d Ubuntu20.04 --cd <path>`
+[KiteTerm](../README.md) / [Docs](README.md)
+
+终端空闲时 CPU 占用仍然很高，先定位耗时进程，再对比两次 I/O 采样。确认是 WSL 中继空转后，可重开会话缓解。
+
+![空转烧 CPU 的排查与规避流程](visuals/wsl-relay-cpu-spin.svg)
+
+日期:2026-09-11 ｜ 环境:Windows 10 19045、WSL 2.7.13.0 + Ubuntu 20.04、KiteTerm 会话 = ConPTY + `wsl.exe -d Ubuntu20.04 --cd <path>`
 
 ## 症状
 
-- 任务管理器显示 TeamPilot "占用 CPU 60%",机器持续高负载。
+- 任务管理器显示 KiteTerm "占用 CPU 60%",机器持续高负载。
 - 打开的十来个 WSL 终端会话大多空闲(停在 shell 提示符),没有重活在跑。
 
 ## 结论(TL;DR)
 
-烧 CPU 的**不是** TeamPilot.exe(实测 ~1.5%),也**不是** WSL 虚拟机 vmmem(<0.5%),而是**个别会话的 wsl.exe 子中继进程在空转**:对已 EOF 的 Hyper-V socket 做每秒数百万次"成功但读 0 字节"的 ReadFile 死循环。根因是 WSL 上游已知 bug [microsoft/wsl#41173](https://github.com/microsoft/wsl/issues/41173):会话启动时 hvsocket 出现 EOF 竞态,`ProcessInteropMessages` 读循环缺少同步 EOF 检查,从此永远自旋。
+烧 CPU 的**不是** KiteTerm.exe(实测 ~1.5%),也**不是** WSL 虚拟机 vmmem(<0.5%),而是**个别会话的 wsl.exe 子中继进程在空转**:对已 EOF 的 Hyper-V socket 做每秒数百万次"成功但读 0 字节"的 ReadFile 死循环。根因是 WSL 上游已知 bug [microsoft/wsl#41173](https://github.com/microsoft/wsl/issues/41173):会话启动时 hvsocket 出现 EOF 竞态,`ProcessInteropMessages` 读循环缺少同步 EOF 检查,从此永远自旋。
 
-任务管理器把 wsl.exe 的 CPU 归组到 TeamPilot 名下,所以用户看到的是 "TeamPilot 60%"。
+任务管理器把 wsl.exe 的 CPU 归组到 KiteTerm 名下,所以用户看到的是 "KiteTerm 60%"。
 
 **应用侧无法根治**(自旋在微软的 wsl.exe 二进制内部),但可以检测 + 引导重开会话规避——竞态命中率约 2/12,重开大概率恢复正常。详见下文"应用侧能做什么"。
 
@@ -23,7 +29,7 @@
 
 | 对象 | 瞬时 CPU |
 |---|---|
-| TeamPilot.exe | ~1.5% |
+| KiteTerm.exe | ~1.5% |
 | vmmem(整个 Linux 侧) | <0.5% |
 | **wsl.exe pid=198068** | **~143%**(≈22 核突发) |
 | **wsl.exe pid=172008** | **~86%**(≈14 核突发) |
@@ -31,7 +37,7 @@
 
 ### 2. 定位热点会话
 
-进程树:每个 TeamPilot 会话 = `TeamPilot.exe → wsl.exe(ConPTY 宿主)→ wsl.exe(中继)`。两个热点中继分别属于:
+进程树:每个 KiteTerm 会话 = `KiteTerm.exe → wsl.exe(ConPTY 宿主)→ wsl.exe(中继)`。两个热点中继分别属于:
 
 - pid 198068 → `--cd /home/ejoy/git/sedna-ship`(09:22 创建)
 - pid 172008 → `--cd /home/ejoy/git/workflow_web`(14:15 创建)

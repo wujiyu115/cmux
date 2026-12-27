@@ -1,5 +1,9 @@
 # 移动端终端快捷键工具栏（子项目 A）
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![手机终端快捷操作](../../visuals/archive-toolbar.svg)
+
 日期：2026-08-01
 状态：设计已确认，待实现
 来源参照：`/Users/yitouxiaomaolv/git/Nexterm`（同为 Flutter 应用，Riverpod + xterm）

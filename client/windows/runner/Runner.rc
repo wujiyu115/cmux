@@ -72,6 +72,9 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 #define VERSION_AS_STRING "1.0.0"
 #endif
 
+// Keep CompanyName/ProductName as legacy values: path_provider_windows
+// and flutter_secure_storage_windows derive %APPDATA%\<CompanyName>\<ProductName>
+// from these resources, so existing user data and stored credentials stay put.
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION VERSION_AS_NUMBER
  PRODUCTVERSION VERSION_AS_NUMBER
@@ -90,11 +93,11 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.hhoa" "\0"
-            VALUE "FileDescription", "TeamPilot" "\0"
+            VALUE "FileDescription", "KiteTerm" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "TeamPilot" "\0"
+            VALUE "InternalName", "KiteTerm" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.hhoa. All rights reserved." "\0"
-            VALUE "OriginalFilename", "TeamPilot.exe" "\0"
+            VALUE "OriginalFilename", "KiteTerm.exe" "\0"
             VALUE "ProductName", "TeamPilot" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

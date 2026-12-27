@@ -16,8 +16,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
+  String get appBrandName => 'KiteTerm';
+
+  @override
   String get settingsPageSubtitle =>
-      'Manage FlashskyAI team and model settings.';
+      'Manage KiteTerm appearance, sessions and connections.';
 
   @override
   String get layout => 'Layout';
@@ -200,7 +203,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fontChangeAppliesOnRestart =>
-      'Font saved. Restart TeamPilot to apply.';
+      'Font saved. Restart KiteTerm to apply.';
 
   @override
   String get fontOptionSystem => 'System';
@@ -1038,7 +1041,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshProfilesTargetsSubtitle =>
-      'Add a remote host to connect from TeamPilot.';
+      'Add a remote host to connect from KiteTerm.';
 
   @override
   String get sshProfilesImport => 'Import';
@@ -1118,7 +1121,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sshHostKeyUnknownBody(String host) {
-    return 'TeamPilot has not seen $host before. Confirm the fingerprint matches this machine before trusting it.';
+    return 'KiteTerm has not seen $host before. Confirm the fingerprint matches this machine before trusting it.';
   }
 
   @override
@@ -1126,7 +1129,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sshHostKeyMismatchBody(String host) {
-    return 'The host key for $host does not match the one TeamPilot saved earlier. This can happen after a reinstall — or if someone is intercepting the connection.';
+    return 'The host key for $host does not match the one KiteTerm saved earlier. This can happen after a reinstall — or if someone is intercepting the connection.';
   }
 
   @override
@@ -1333,11 +1336,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorFileTooLarge =>
-      'File is too large to edit in TeamPilot (max 2 MB).';
+      'File is too large to edit in KiteTerm (max 2 MB).';
 
   @override
   String get editorImageTooLarge =>
-      'Image is too large to preview in TeamPilot (max 25 MB).';
+      'Image is too large to preview in KiteTerm (max 25 MB).';
 
   @override
   String get editorImageDecodeFailed => 'Could not decode this image.';
@@ -1897,7 +1900,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terminalLinkClickOpensInAppDescription =>
-      'Left-click links and file paths to open them in TeamPilot instead of the running program. Ctrl/Cmd-click always opens in app.';
+      'Left-click links and file paths to open them in KiteTerm instead of the running program. Ctrl/Cmd-click always opens in app.';
 
   @override
   String terminalParkedSendPending(String content) {
@@ -2034,7 +2037,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get barkPushTestFailed => 'Test push failed';
 
   @override
-  String get barkPushTestTitle => 'TeamPilot';
+  String get barkPushTestTitle => 'KiteTerm';
 
   @override
   String get barkPushTestBody => 'Push channel works.';
@@ -2103,7 +2106,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String rootSandboxEnvConfirmBody(Object host) {
-    return 'TeamPilot will set IS_SANDBOX=1 when launching Claude as root on $host, keeping --dangerously-skip-permissions. Only enable on machines you trust.';
+    return 'KiteTerm will set IS_SANDBOX=1 when launching Claude as root on $host, keeping --dangerously-skip-permissions. Only enable on machines you trust.';
   }
 
   @override
@@ -2195,7 +2198,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeTargetSubtitle =>
-      'Where TeamPilot stores teams, workspaces, and config (the control plane). Switching uses a separate data tree; nothing is migrated automatically.';
+      'Where KiteTerm stores teams, workspaces, and config (the control plane). Switching uses a separate data tree; nothing is migrated automatically.';
 
   @override
   String bootstrapStartupFailed(String error) {
@@ -2328,7 +2331,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutTitle => 'About';
 
   @override
-  String get aboutPageSubtitle => 'TeamPilot version and application updates.';
+  String get aboutPageSubtitle => 'KiteTerm version and application updates.';
 
   @override
   String get aboutGitHub => 'GitHub';
@@ -2450,7 +2453,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logViewerSubtitle =>
-      'Application and error logs under your TeamPilot app data folder.';
+      'Application and error logs under your KiteTerm app data folder.';
 
   @override
   String get logViewerSearchHint => 'Search logs…';
@@ -3410,7 +3413,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairingEmptyHint =>
-      'Open TeamPilot on your desktop, enable device pairing, and scan the QR code it shows.';
+      'Open KiteTerm on your desktop, enable device pairing, and scan the QR code it shows.';
 
   @override
   String get pairingScanQrCode => 'Scan QR code';
@@ -3423,7 +3426,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairingPointAtQr =>
-      'Point at the QR code shown in TeamPilot on your desktop.';
+      'Point at the QR code shown in KiteTerm on your desktop.';
 
   @override
   String get pairingEnterPairingCode => 'Enter pairing code';
@@ -3685,7 +3688,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileWorkbenchFailed =>
-      'Desktop action unavailable. Refresh the pane or update TeamPilot on the desktop.';
+      'Desktop action unavailable. Refresh the pane or update KiteTerm on the desktop.';
 
   @override
   String get mobileFileFailed =>
@@ -5071,7 +5074,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileGraphUnsupported =>
-      'This desktop version has no task graph. Update TeamPilot on the desktop.';
+      'This desktop version has no task graph. Update KiteTerm on the desktop.';
 
   @override
   String mobileGraphSummary(int running, int total) {

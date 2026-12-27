@@ -167,26 +167,23 @@ flutter:
     - assets/fonts/terminal/
 
 flutter_native_splash:
-  color: "#FFFFFF"
-  image: assets/icons/icon_bg.png
+  color: "#0B1220"
+  image: assets/icons/icon.png
   android: true
   ios: false
   android_12:
-    color: "#FFFFFF"
-    image: assets/icons/icon_bg.png
+    color: "#0B1220"
+    image: tool/brand/android12.png
 
 flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
   image_path: assets/icons/icon_bg.png
-  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_background: "#0B1220"
   adaptive_icon_foreground: assets/icons/icon_fg.png
   min_sdk_android: 21
-  windows:
-    generate: true
-    image_path: assets/icons/icon_bg.png
-    icon_size: 256
+  # tool/brand/export.py writes a multi-resolution Windows ICO.
   macos:
     generate: true
-    image_path: assets/icons/icon_bg.png
+    image_path: tool/brand/desktop.png

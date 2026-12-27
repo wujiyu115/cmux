@@ -30,7 +30,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point origin(10, 10);
   // Keep in sync with kDefaultDesktopWindowSize in lib/main.dart.
   Win32Window::Size size(1380, 960);
-  if (!window.Create(L"TeamPilot", origin, size)) {
+  if (!window.Create(L"KiteTerm", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

@@ -89,14 +89,14 @@ void main() {
 
     test('hydrates empty (non-git) snapshot on first create', () {
       final registry = WorkspaceWorktreeRegistry();
-      registry.store.remember('ws-1', '/Documents/TeamPilot', const []);
+      registry.store.remember('ws-1', '/Documents/KiteTerm', const []);
       final cubit = registry.cubitFor(
         workspaceId: 'ws-1',
-        repoPath: '/Documents/TeamPilot',
+        repoPath: '/Documents/KiteTerm',
       );
       expect(cubit.state.worktrees, isEmpty);
-      expect(cubit.state.repoPath, '/Documents/TeamPilot');
-      expect(cubit.state.currentWorktreePath, '/Documents/TeamPilot');
+      expect(cubit.state.repoPath, '/Documents/KiteTerm');
+      expect(cubit.state.currentWorktreePath, '/Documents/KiteTerm');
       expect(
         WorktreeSidebarView.from(cubit.state).sessionListLayout,
         WorktreeSessionListLayout.indeterminate,

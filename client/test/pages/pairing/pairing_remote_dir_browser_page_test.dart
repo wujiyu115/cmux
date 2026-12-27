@@ -40,7 +40,7 @@ const _roots = [r'C:\', r'D:\'];
 
 /// The opening listing on a Windows host: the default workspace root on C:.
 const _opening = PairingDirListing(
-  path: r'C:\Users\me\Documents\TeamPilot',
+  path: r'C:\Users\me\Documents\KiteTerm',
   parent: r'C:\Users\me\Documents',
   dirs: ['proj'],
   roots: _roots,
@@ -160,7 +160,7 @@ void main() {
     await tester.tap(find.text('Select this folder'));
     await tester.pumpAndSettle();
 
-    expect(popped, r'C:\Users\me\Documents\TeamPilot');
+    expect(popped, r'C:\Users\me\Documents\KiteTerm');
   });
 
   testWidgets('a failed jump keeps the previous listing and says why',

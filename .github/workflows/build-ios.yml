@@ -94,8 +94,8 @@ jobs:
           dist_dir="dist/${version}"
           mkdir -p "${dist_dir}/Payload"
           cp -R build/ios/iphoneos/Runner.app "${dist_dir}/Payload/"
-          (cd "${dist_dir}" && zip -qry "teampilot-${version}-unsigned.ipa" Payload && rm -rf Payload)
-          test -f "${dist_dir}/teampilot-${version}-unsigned.ipa"
+          (cd "${dist_dir}" && zip -qry "KiteTerm-${version}-unsigned.ipa" Payload && rm -rf Payload)
+          test -f "${dist_dir}/KiteTerm-${version}-unsigned.ipa"
 
       - uses: actions/upload-artifact@v4
         with:

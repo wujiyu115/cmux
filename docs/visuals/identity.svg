@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="330" viewBox="0 0 1120 330" role="img" aria-labelledby="title desc">
+  <title id="title">KiteTerm · 图标与品牌色</title>
+  <desc id="desc">薄荷绿的风筝、蓝色折面、琥珀色光标，搭配深蓝背景。</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1"><stop stop-color="#15233B"/><stop offset="1" stop-color="#0B1220"/></linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" stroke="#344766" stroke-width="1" fill="none"/></pattern>
+    <g id="mark">
+      <path fill="#56F2CF" d="M6 27Q1 24 8 22L89 9Q96 8 93 15L73 62Q71 67 67 64L49 51L79 20L34 43Z"/>
+      <path fill="#528BFF" d="M34 43L79 20L31 86Q28 90 24 85L15 72Q13 69 16 66Z"/>
+      <path fill="#FFB65C" d="M51 89Q47 89 50 85L59 73Q61 70 65 70H92Q97 70 94 74L85 86Q83 89 79 89Z"/>
+    </g>
+  </defs>
+  <rect width="1120" height="330" rx="20" fill="#0B1220"/>
+  <rect x="35" y="35" width="260" height="260" fill="url(#grid)"/>
+  <path d="M35 165H295M165 35V295" stroke="#5477AA" stroke-dasharray="4 4"/>
+  <circle cx="165" cy="165" r="123" stroke="#528BFF" fill="none" opacity=".52"/>
+  <use href="#mark" transform="translate(65 65) scale(2)"/>
+  <rect x="335" y="35" width="260" height="260" rx="20" fill="#E0EBFA"/>
+  <rect x="375" y="75" width="180" height="180" rx="42" fill="url(#night)" stroke="#294478" stroke-width="2"/>
+  <use href="#mark" transform="translate(396 96) scale(1.38)"/>
+  <text x="651" y="103" font-size="66" font-weight="bold" letter-spacing="-3" fill="#F3F8FF" font-family="Segoe UI,Helvetica,Arial,sans-serif">KiteTerm</text>
+  <g stroke="#38506C" stroke-width="1">
+    <rect x="655" y="150" width="94" height="88" rx="10" fill="#0B1220"/>
+    <rect x="766" y="150" width="94" height="88" rx="10" fill="#56F2CF"/>
+    <rect x="877" y="150" width="94" height="88" rx="10" fill="#528BFF"/>
+    <rect x="988" y="150" width="94" height="88" rx="10" fill="#FFB65C"/>
+  </g>
+  <g text-anchor="middle" font-family="Consolas,monospace" font-size="18" fill="#D7E6FC">
+    <text x="702" y="270">#0B1220</text><text x="813" y="270">#56F2CF</text><text x="924" y="270">#528BFF</text><text x="1035" y="270">#FFB65C</text>
+  </g>
+</svg>

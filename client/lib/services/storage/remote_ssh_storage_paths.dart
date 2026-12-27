@@ -10,7 +10,7 @@ import '../ssh/ssh_run_result.dart';
 typedef SshRunCapture =
     Future<SSHRunResult> Function(SSHClient client, String command);
 
-/// Home + TeamPilot app-data dir on a remote SSH host.
+/// Home + KiteTerm app-data dir on a remote SSH host.
 class RemoteSshStoragePaths {
   const RemoteSshStoragePaths({
     required this.home,
@@ -32,7 +32,7 @@ class RemoteSshStoragePathResolver {
   final SshClientFactory _clientFactory;
   final SshRunCapture? _runCommand;
 
-  /// Resolves `$HOME` and the TeamPilot app-data dir in one shell round-trip.
+  /// Resolves `$HOME` and the KiteTerm app-data dir in one shell round-trip.
   static const resolveCommand = r'''
 HOME_DIR="$HOME"
 TP_DIR="${TEAMPILOT_APP_DATA_DIR:-${XDG_DATA_HOME:-$HOME_DIR/.local/share}/com.hhoa.teampilot}"

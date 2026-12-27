@@ -1,12 +1,18 @@
 # WSL 新终端启动慢 / 卡死：排查与修复记录
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+新开 WSL 终端等待几十秒或出现 `spawn timed out` 时，按本文的复现步骤区分系统阻塞和应用侧等待，再对照修复位置与回归用例。
+
+![新终端启动卡死的分层排查修复流程](visuals/wsl-terminal-startup-stall.svg)
+
 日期：2026-09-10 ｜ 环境：Windows 10 19045 (x64)、WSL2 + Ubuntu 20.04、omp (oh-my-pi，`gy` 启动)
 
 ## 症状
 
-在一个 TeamPilot WSL 终端里运行 `gy`（启动 omp）一段时间后，再新开一个 WSL 终端：
+在一个 KiteTerm WSL 终端里运行 `gy`（启动 omp）一段时间后，再新开一个 WSL 终端：
 
-- **早期症状**：TeamPilot.exe 整个无响应（UI 线程冻结 20–60+ 秒），只能杀进程。
+- **早期症状**：KiteTerm.exe 整个无响应（UI 线程冻结 20–60+ 秒），只能杀进程。
 - **修复中症状**：UI 不再冻结，但新终端报 `[Failed to start CLI: spawn timed out]`。
 - **最终症状**：新终端要等约 60 秒才出现 shell 提示符，之后一切正常。
 - 对照：**不启动 gy 时，新开 WSL 终端 <100ms**。gy 是否运行是决定性变量。
@@ -90,7 +96,7 @@
 
 `CreatePseudoConsole` 在 Win10 console 栈下的争用是 Windows 行为。缓解建议：
 
-1. 减少并存 ConPTY 会话数（VS Code Remote-WSL 服务、Windows Terminal WSL 标签、TeamPilot 终端共用同一 console 子系统）。
+1. 减少并存 ConPTY 会话数（VS Code Remote-WSL 服务、Windows Terminal WSL 标签、KiteTerm 终端共用同一 console 子系统）。
 2. 怀疑累积状态时跑 `wsl --shutdown` 重置 WSL VM（vmmem 内存也会释放）。
 3. Windows 11 的新 conhost 有改进，有条件可对比。
 

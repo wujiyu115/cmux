@@ -5,7 +5,7 @@ import '../../utils/logging/logger.dart';
 import '../io/filesystem.dart';
 import 'agent_hook_installer.dart';
 
-/// In-distro `$HOME` and TeamPilot app-data root for a WSL distro.
+/// In-distro `$HOME` and KiteTerm app-data root for a WSL distro.
 typedef WslHookPaths = ({String home, String appDataRoot});
 
 /// Decides *where* the shared agent forwarder hooks are installed.

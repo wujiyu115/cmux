@@ -5,15 +5,15 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>TeamPilot uses the camera to scan the QR code shown by your desktop when pairing.</string>
+	<string>KiteTerm uses the camera to scan the QR code shown by your desktop when pairing.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>TeamPilot connects to your desktop over the local network to mirror and control its terminal sessions.</string>
+	<string>KiteTerm connects to your desktop over the local network to mirror and control its terminal sessions.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>TeamPilot uses the microphone for voice input in the terminal composer.</string>
+	<string>KiteTerm uses the microphone for voice input in the terminal composer.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>TeamPilot lets you attach a photo or video from your library to the terminal session you are mirroring.</string>
+	<string>KiteTerm lets you attach a photo or video from your library to the terminal session you are mirroring.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>TeamPilot uses speech recognition to turn your voice into terminal input.</string>
+	<string>KiteTerm uses speech recognition to turn your voice into terminal input.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,7 +30,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Teampilot</string>
+	<string>KiteTerm</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -38,7 +38,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>teampilot</string>
+	<string>KiteTerm</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -83,7 +83,7 @@ class _InitErrorAppState extends State<_InitErrorApp> {
   String _buildReportText(BuildContext context) {
     final l10n = context.l10n;
     return '''
-TeamPilot
+${l10n.appBrandName}
 ${l10n.initErrorVersion(_version ?? '?', _buildNumber ?? '?')}
 ${widget.error}
 ${widget.error.runtimeType}

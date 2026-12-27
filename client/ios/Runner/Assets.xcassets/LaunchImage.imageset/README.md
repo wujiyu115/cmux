@@ -1,5 +1,7 @@
-# Launch Screen Assets
+# KiteTerm · iOS launch screen
 
-You can customize the launch screen with your own desired assets by replacing the image files in this directory.
+[Brand guide](../../../../../docs/brand.md) · [Source artwork](../../../../assets/icons/icon.svg)
 
-You can also do it by opening your Flutter project's Xcode project with `open ios/Runner.xcworkspace`, selecting `Runner/Assets.xcassets` in the Project Navigator and dropping in the desired images.
+![KiteTerm mark and palette](../../../../../docs/visuals/identity.svg)
+
+The storyboard centers the transparent mark on `#0B1220`. Run `python tool/brand/export.py` from `client/` to refresh the 128, 256 and 384 pixel variants together. Keep the canvas at 128 points for the transition to Flutter.

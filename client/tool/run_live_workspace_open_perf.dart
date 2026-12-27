@@ -1,6 +1,6 @@
 // ignore_for_file: avoid_print
 //
-// Live performance capture against real local TeamPilot app data.
+// Live performance capture against real local KiteTerm app data.
 //
 // Usage (from `client/`):
 //   dart run tool/run_live_workspace_open_perf.dart

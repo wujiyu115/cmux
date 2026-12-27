@@ -1,5 +1,9 @@
 # Quick-open .gitignore-aware indexing — Design
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![Filtering the file index](../../visuals/archive-ignore.svg)
+
 Date: 2026-08-28
 Status: Approved (interactive session)
 

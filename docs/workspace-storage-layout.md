@@ -1,5 +1,11 @@
 # Workspace storage layout
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+Use this map to locate a workspace, find a session manifest or plan a backup under `<teampilotRoot>`.
+
+![Top-level directories for workspaces, worktrees, SSH profiles and UI preferences](visuals/workspace-storage-layout.svg)
+
 Canonical on-disk layout under **`<teampilotRoot>`** (`AppPaths.basePath` / `AppStorage.appDataRoot`). Code: `WorkspaceLayout` (`client/lib/services/storage/workspace_layout.dart`) and `AppPaths` (`client/lib/services/storage/app_storage.dart`).
 
 Typical `<teampilotRoot>` paths:

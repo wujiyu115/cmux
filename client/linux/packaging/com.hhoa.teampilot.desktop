@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=TeamPilot
-GenericName=TeamPilot Client
-Comment=FlashSky AI TeamPilot client
+Name=KiteTerm
+GenericName=KiteTerm Client
+Comment=Manage terminals, Git worktrees and coding agents in one workspace
+Comment[zh_CN]=在同一工作区管理终端、Git 工作树和编程智能体
 Exec=teampilot %U
 Icon=com.hhoa.teampilot
 Terminal=false

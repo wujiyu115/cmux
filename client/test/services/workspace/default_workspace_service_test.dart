@@ -31,7 +31,7 @@ void main() {
     expect(workspace.display, DefaultWorkspaceService.defaultDisplay);
     expect(
       workspace.firstFolderPath,
-      normalizeWorkspacePath(p.join(base.path, 'Documents', 'TeamPilot')),
+      normalizeWorkspacePath(p.join(base.path, 'Documents', 'KiteTerm')),
     );
     expect(workspace.defaultProfileId, isEmpty);
 

@@ -87,7 +87,7 @@ class AppPaths {
   /// Linux desktop / `path_provider` app-data id (e.g. `~/.local/share/com.hhoa.teampilot`).
   static const teampilotAppDataDirName = 'com.hhoa.teampilot';
 
-  /// Default TeamPilot UI data root for a remote POSIX home (matches [basePath] on desktop).
+  /// Default KiteTerm UI data root for a remote POSIX home (matches [basePath] on desktop).
   static String defaultTeampilotAppDataDirForHome(String home) =>
       pathContextForDataRoot(
         home,
@@ -128,7 +128,7 @@ class AppPaths {
     return p.join(teampilotRoot, segment);
   }
 
-  /// UI identity JSON under a TeamPilot app-data root ([launchProfilesDir] layout).
+  /// UI identity JSON under a KiteTerm app-data root ([launchProfilesDir] layout).
   static String launchProfilesDirForTeampilotRoot(String teampilotRoot) =>
       _pathUnderTeampilotRoot(teampilotRoot, 'launch-profiles');
 
@@ -309,19 +309,19 @@ class DefaultWorkspaceDirectory {
     return null;
   }
 
-  /// Working directory of the built-in personal workspace: `<Documents>/TeamPilot`.
+  /// Working directory of the built-in personal workspace: `<Documents>/KiteTerm`.
   /// Created on first access so the seeded default workspace always has a real dir.
   static Future<String> resolveDefaultWorkspacePath() async {
     final docs = await resolve();
-    final path = p.join(docs, 'TeamPilot');
+    final path = p.join(docs, 'KiteTerm');
     await Directory(path).create(recursive: true);
     return path;
   }
 
-  /// Shared landing compose import folder: `<Documents>/TeamPilot/Attachments`.
+  /// Shared landing compose import folder: `<Documents>/KiteTerm/Attachments`.
   static Future<String> resolveTeamPilotAttachmentsPath() async {
     final docs = await resolve();
-    final path = p.join(docs, 'TeamPilot', 'Attachments');
+    final path = p.join(docs, 'KiteTerm', 'Attachments');
     await Directory(path).create(recursive: true);
     return path;
   }

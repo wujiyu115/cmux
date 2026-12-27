@@ -183,7 +183,7 @@ jobs:
           if (-not (Test-Path -LiteralPath $d)) { throw "Missing directory: $d" }
           $zip = @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like '*-windows.zip' })
           $msix = @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like '*.msix' })
-          # Inno 安装包：同级目录下的 *setup.exe；排除 *setup_exe\ 暂存目录里的 TeamPilot.exe
+          # Inno 安装包：同级目录下的 *setup.exe；排除 *setup_exe\ 暂存目录里的 KiteTerm.exe
           $setup = @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Name -like '*setup.exe' })
           if ($setup.Count -lt 1) {
             $setup = @(Get-ChildItem -Path "dist" -Recurse -File | Where-Object {
@@ -305,7 +305,7 @@ jobs:
           out = pathlib.Path("release-files")
           out.mkdir(parents=True, exist_ok=True)
           suffixes = (".deb", ".appimage", ".dmg", ".msix", ".exe", ".zip", ".apk")
-          # flutter_app_packager 临时目录：…/teampilot-*-windows-setup_exe/TeamPilot.exe 等，不是发布物
+          # flutter_app_packager 临时目录：…/teampilot-*-windows-setup_exe/KiteTerm.exe 等，不是发布物
           staging_suffixes = ("_exe", "_msix", "_zip", "_deb", "_dmg", "_appimage", "_apk")
           expected_release_files = 8  # linux×2 + macos×1 + windows×3 + android×2
 
@@ -323,7 +323,7 @@ jobs:
                   low = name.lower()
                   if not any(low.endswith(s) for s in suffixes):
                       continue
-                  # 只收录 Inno 安装包（*-setup.exe），排除 Runner 内的 TeamPilot.exe 等
+                  # 只收录 Inno 安装包（*-setup.exe），排除 Runner 内的 KiteTerm.exe 等
                   if low.endswith(".exe") and "-setup" not in low:
                       continue
                   all_files.append(p)

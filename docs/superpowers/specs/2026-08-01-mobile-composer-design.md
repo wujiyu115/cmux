@@ -1,5 +1,9 @@
 # 移动端 Composer 文本面板（子项目 B）
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![撰写并发送多行文本](../../visuals/archive-composer.svg)
+
 日期：2026-08-01
 状态：设计已确认，待实现
 参照：`/Users/yitouxiaomaolv/git/Nexterm`（`lib/features/terminal/ui/widgets/composer_panel.dart`）

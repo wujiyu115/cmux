@@ -19,7 +19,7 @@ const double kDesktopWindowTitleBarHeight = 40;
 /// — see [main.dart]. On macOS the controls are left-aligned traffic lights;
 /// on Linux and Windows they stay on the right in Windows style.
 class DesktopWindowTitleBar extends StatefulWidget {
-  const DesktopWindowTitleBar({this.title = 'TeamPilot', super.key});
+  const DesktopWindowTitleBar({this.title = 'KiteTerm', super.key});
 
   final String title;
 
@@ -139,7 +139,7 @@ class _DesktopWindowTitleBarState extends State<DesktopWindowTitleBar>
 class DesktopWindowChrome extends StatelessWidget {
   const DesktopWindowChrome({
     required this.child,
-    this.title = 'TeamPilot',
+    this.title = 'KiteTerm',
     super.key,
   });
 

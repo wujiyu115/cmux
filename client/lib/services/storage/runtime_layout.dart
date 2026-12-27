@@ -14,7 +14,7 @@ final List<String> runtimeLayoutDefaultTools = CliTool.values
     .map((c) => c.value)
     .toList(growable: false);
 
-/// Canonical paths for CLI **runtime config** under TeamPilot app data.
+/// Canonical paths for CLI **runtime config** under KiteTerm app data.
 ///
 /// See [docs/workspace-storage-layout.md] for the full tree. [WorkspaceLayout]
 /// owns UI metadata; this class owns `cli-defaults/`, `identities-runtime/`, and

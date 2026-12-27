@@ -107,10 +107,16 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settings;
 
+  /// No description provided for @appBrandName.
+  ///
+  /// In en, this message translates to:
+  /// **'KiteTerm'**
+  String get appBrandName;
+
   /// No description provided for @settingsPageSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Manage FlashskyAI team and model settings.'**
+  /// **'Manage KiteTerm appearance, sessions and connections.'**
   String get settingsPageSubtitle;
 
   /// No description provided for @layout.
@@ -446,7 +452,7 @@ abstract class AppLocalizations {
   /// No description provided for @fontChangeAppliesOnRestart.
   ///
   /// In en, this message translates to:
-  /// **'Font saved. Restart TeamPilot to apply.'**
+  /// **'Font saved. Restart KiteTerm to apply.'**
   String get fontChangeAppliesOnRestart;
 
   /// No description provided for @fontOptionSystem.
@@ -1988,7 +1994,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshProfilesTargetsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Add a remote host to connect from TeamPilot.'**
+  /// **'Add a remote host to connect from KiteTerm.'**
   String get sshProfilesTargetsSubtitle;
 
   /// No description provided for @sshProfilesImport.
@@ -2132,7 +2138,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshHostKeyUnknownBody.
   ///
   /// In en, this message translates to:
-  /// **'TeamPilot has not seen {host} before. Confirm the fingerprint matches this machine before trusting it.'**
+  /// **'KiteTerm has not seen {host} before. Confirm the fingerprint matches this machine before trusting it.'**
   String sshHostKeyUnknownBody(String host);
 
   /// No description provided for @sshHostKeyMismatchTitle.
@@ -2144,7 +2150,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshHostKeyMismatchBody.
   ///
   /// In en, this message translates to:
-  /// **'The host key for {host} does not match the one TeamPilot saved earlier. This can happen after a reinstall — or if someone is intercepting the connection.'**
+  /// **'The host key for {host} does not match the one KiteTerm saved earlier. This can happen after a reinstall — or if someone is intercepting the connection.'**
   String sshHostKeyMismatchBody(String host);
 
   /// No description provided for @sshHostKeyFingerprintLabel.
@@ -2522,13 +2528,13 @@ abstract class AppLocalizations {
   /// No description provided for @editorFileTooLarge.
   ///
   /// In en, this message translates to:
-  /// **'File is too large to edit in TeamPilot (max 2 MB).'**
+  /// **'File is too large to edit in KiteTerm (max 2 MB).'**
   String get editorFileTooLarge;
 
   /// No description provided for @editorImageTooLarge.
   ///
   /// In en, this message translates to:
-  /// **'Image is too large to preview in TeamPilot (max 25 MB).'**
+  /// **'Image is too large to preview in KiteTerm (max 25 MB).'**
   String get editorImageTooLarge;
 
   /// No description provided for @editorImageDecodeFailed.
@@ -3541,7 +3547,7 @@ abstract class AppLocalizations {
   /// No description provided for @terminalLinkClickOpensInAppDescription.
   ///
   /// In en, this message translates to:
-  /// **'Left-click links and file paths to open them in TeamPilot instead of the running program. Ctrl/Cmd-click always opens in app.'**
+  /// **'Left-click links and file paths to open them in KiteTerm instead of the running program. Ctrl/Cmd-click always opens in app.'**
   String get terminalLinkClickOpensInAppDescription;
 
   /// No description provided for @terminalParkedSendPending.
@@ -3781,7 +3787,7 @@ abstract class AppLocalizations {
   /// No description provided for @barkPushTestTitle.
   ///
   /// In en, this message translates to:
-  /// **'TeamPilot'**
+  /// **'KiteTerm'**
   String get barkPushTestTitle;
 
   /// No description provided for @barkPushTestBody.
@@ -3901,7 +3907,7 @@ abstract class AppLocalizations {
   /// No description provided for @rootSandboxEnvConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'TeamPilot will set IS_SANDBOX=1 when launching Claude as root on {host}, keeping --dangerously-skip-permissions. Only enable on machines you trust.'**
+  /// **'KiteTerm will set IS_SANDBOX=1 when launching Claude as root on {host}, keeping --dangerously-skip-permissions. Only enable on machines you trust.'**
   String rootSandboxEnvConfirmBody(Object host);
 
   /// No description provided for @rootSandboxEnvConfirmAction.
@@ -4063,7 +4069,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeTargetSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Where TeamPilot stores teams, workspaces, and config (the control plane). Switching uses a separate data tree; nothing is migrated automatically.'**
+  /// **'Where KiteTerm stores teams, workspaces, and config (the control plane). Switching uses a separate data tree; nothing is migrated automatically.'**
   String get homeTargetSubtitle;
 
   /// No description provided for @bootstrapStartupFailed.
@@ -4315,7 +4321,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutPageSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'TeamPilot version and application updates.'**
+  /// **'KiteTerm version and application updates.'**
   String get aboutPageSubtitle;
 
   /// No description provided for @aboutGitHub.
@@ -4543,7 +4549,7 @@ abstract class AppLocalizations {
   /// No description provided for @logViewerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Application and error logs under your TeamPilot app data folder.'**
+  /// **'Application and error logs under your KiteTerm app data folder.'**
   String get logViewerSubtitle;
 
   /// No description provided for @logViewerSearchHint.
@@ -6277,7 +6283,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairingEmptyHint.
   ///
   /// In en, this message translates to:
-  /// **'Open TeamPilot on your desktop, enable device pairing, and scan the QR code it shows.'**
+  /// **'Open KiteTerm on your desktop, enable device pairing, and scan the QR code it shows.'**
   String get pairingEmptyHint;
 
   /// No description provided for @pairingScanQrCode.
@@ -6301,7 +6307,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairingPointAtQr.
   ///
   /// In en, this message translates to:
-  /// **'Point at the QR code shown in TeamPilot on your desktop.'**
+  /// **'Point at the QR code shown in KiteTerm on your desktop.'**
   String get pairingPointAtQr;
 
   /// No description provided for @pairingEnterPairingCode.
@@ -6781,7 +6787,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileWorkbenchFailed.
   ///
   /// In en, this message translates to:
-  /// **'Desktop action unavailable. Refresh the pane or update TeamPilot on the desktop.'**
+  /// **'Desktop action unavailable. Refresh the pane or update KiteTerm on the desktop.'**
   String get mobileWorkbenchFailed;
 
   /// No description provided for @mobileFileFailed.
@@ -9205,7 +9211,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileGraphUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This desktop version has no task graph. Update TeamPilot on the desktop.'**
+  /// **'This desktop version has no task graph. Update KiteTerm on the desktop.'**
   String get mobileGraphUnsupported;
 
   /// No description provided for @mobileGraphSummary.

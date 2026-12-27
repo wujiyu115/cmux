@@ -2,7 +2,8 @@
   "@@locale": "zh",
   "copy": "复制",
   "settings": "设置",
-  "settingsPageSubtitle": "管理 FlashskyAI 团队和模型设置。",
+  "appBrandName": "KiteTerm",
+  "settingsPageSubtitle": "管理 KiteTerm 的外观、会话和连接。",
   "layout": "通用",
   "save": "保存",
   "ok": "确定",
@@ -64,7 +65,7 @@
   "fontMonoDescription": "终端、编辑器与 diff。重启后生效。",
   "monoFontSizeTitle": "等宽字号",
   "monoFontSizeDescription": "终端、编辑器与 diff 的像素字号。",
-  "fontChangeAppliesOnRestart": "字体已保存，重启 TeamPilot 后生效。",
+  "fontChangeAppliesOnRestart": "字体已保存，重启 KiteTerm 后生效。",
   "fontOptionSystem": "系统",
   "fontOptionNotoSansSc": "Noto Sans SC",
   "fontOptionJetbrainsMono": "JetBrains Mono",
@@ -403,7 +404,7 @@
   "sshProfilesPageTitle": "SSH 远程主机",
   "sshProfilesPageSubtitle": "通过 SSH 使用已有机器处理文件、终端、Git 和工作区。",
   "sshProfilesTargetsTitle": "目标",
-  "sshProfilesTargetsSubtitle": "添加远程主机以在 TeamPilot 中连接到它。",
+  "sshProfilesTargetsSubtitle": "添加远程主机以在 KiteTerm 中连接到它。",
   "sshProfilesImport": "导入",
   "sshProfilesImportUnavailable": "暂不支持从 ~/.ssh/config 导入。",
   "sshProfilesAddTarget": "添加目标",
@@ -448,7 +449,7 @@
     }
   },
   "sshHostKeyUnknownTitle": "验证 SSH 主机密钥",
-  "sshHostKeyUnknownBody": "TeamPilot 尚未见过 {host}。请确认指纹与该机器一致后再信任。",
+  "sshHostKeyUnknownBody": "KiteTerm 尚未见过 {host}。请确认指纹与该机器一致后再信任。",
   "@sshHostKeyUnknownBody": {
     "placeholders": {
       "host": {
@@ -457,7 +458,7 @@
     }
   },
   "sshHostKeyMismatchTitle": "SSH 主机密钥已变更",
-  "sshHostKeyMismatchBody": "{host} 的主机密钥与 TeamPilot 先前保存的不一致。可能是系统重装，也可能是连接被劫持。",
+  "sshHostKeyMismatchBody": "{host} 的主机密钥与 KiteTerm 先前保存的不一致。可能是系统重装，也可能是连接被劫持。",
   "@sshHostKeyMismatchBody": {
     "placeholders": {
       "host": {
@@ -541,8 +542,8 @@
   "editorGotoLineSubmit": "跳转",
   "editorBinaryFileHint": "二进制文件将使用系统默认应用打开。",
   "editorFileNotFound": "找不到文件",
-  "editorFileTooLarge": "文件过大，无法在 TeamPilot 中编辑（上限 2 MB）。",
-  "editorImageTooLarge": "图片过大，无法在 TeamPilot 中预览（上限 25 MB）。",
+  "editorFileTooLarge": "文件过大，无法在 KiteTerm 中编辑（上限 2 MB）。",
+  "editorImageTooLarge": "图片过大，无法在 KiteTerm 中预览（上限 25 MB）。",
   "editorImageDecodeFailed": "无法解码此图片。",
   "editorCouldNotReadFile": "无法读取文件",
   "editorFileReadOnly": "文件为只读",
@@ -822,7 +823,7 @@
   "terminalScrollbackLinesTitle": "终端滚动缓冲行数",
   "terminalScrollbackLinesDescription": "每个会话终端保留的最大行数",
   "terminalLinkClickOpensInAppTitle": "在应用内打开终端链接",
-  "terminalLinkClickOpensInAppDescription": "左键点击链接和文件路径时在 TeamPilot 内打开，而不是交给正在运行的程序。Ctrl/Cmd+点击始终在应用内打开。",
+  "terminalLinkClickOpensInAppDescription": "左键点击链接和文件路径时在 KiteTerm 内打开，而不是交给正在运行的程序。Ctrl/Cmd+点击始终在应用内打开。",
   "terminalParkedSendPending": "已发送，等待接收：{content}",
   "@terminalParkedSendPending": {
     "placeholders": {
@@ -879,7 +880,7 @@
   "barkPushTest": "发送测试",
   "barkPushTestOk": "测试推送已送达。",
   "barkPushTestFailed": "测试推送失败",
-  "barkPushTestTitle": "TeamPilot",
+  "barkPushTestTitle": "KiteTerm",
   "barkPushTestBody": "推送通道正常。",
   "notifyWhileWatchingTitle": "正在查看时也通知",
   "notifyWhileWatchingDescription": "开启（默认）时，即使应用在前台、且你正停在报告事件的那个终端上，仍然发送通知。关闭则对正在查看的终端不再打扰。",
@@ -904,7 +905,7 @@
   "rootSandboxEnvOptInTitle": "为 root 注入 IS_SANDBOX",
   "rootSandboxEnvOptInSubtitle": "root 启动 Claude 时保留 skip-permissions。",
   "rootSandboxEnvConfirmTitle": "确认为 root 启用 sandbox 环境变量？",
-  "rootSandboxEnvConfirmBody": "在 {host} 上以 root 启动 Claude 时，TeamPilot 将设置 IS_SANDBOX=1 并保留 --dangerously-skip-permissions。请仅对你信任的机器开启。",
+  "rootSandboxEnvConfirmBody": "在 {host} 上以 root 启动 Claude 时，KiteTerm 将设置 IS_SANDBOX=1 并保留 --dangerously-skip-permissions。请仅对你信任的机器开启。",
   "@rootSandboxEnvConfirmBody": {
     "placeholders": {
       "host": {}
@@ -943,7 +944,7 @@
   "workspaceDeadTargetRemapFailed": "无法重新映射机器。",
   "workspaceDeadTargetRemapFromLaunch": "重新映射机器…",
   "homeTargetTitle": "主设备",
-  "homeTargetSubtitle": "TeamPilot 存放团队、工作区与配置的位置（控制面）。切换会使用独立的数据目录，不会自动迁移。",
+  "homeTargetSubtitle": "KiteTerm 存放团队、工作区与配置的位置（控制面）。切换会使用独立的数据目录，不会自动迁移。",
   "bootstrapStartupFailed": "启动失败：{error}",
   "bootstrapUseNativeStorageInstead": "改用 Windows 本地存储",
   "providers": "提供商",
@@ -985,7 +986,7 @@
   "appProviderToolCursor": "Cursor",
   "notes": "备注",
   "aboutTitle": "关于",
-  "aboutPageSubtitle": "TeamPilot 版本与应用更新。",
+  "aboutPageSubtitle": "KiteTerm 版本与应用更新。",
   "aboutGitHub": "GitHub",
   "aboutCurrentVersion": "当前版本",
   "aboutVersionLoading": "加载中…",
@@ -1455,11 +1456,11 @@
   "pairingScan": "扫码",
   "pairingRemove": "移除",
   "pairingNoPairedDesktops": "暂无已配对的桌面。",
-  "pairingEmptyHint": "在桌面端打开 TeamPilot，启用设备配对，然后扫描显示的二维码。",
+  "pairingEmptyHint": "在桌面端打开 KiteTerm，启用设备配对，然后扫描显示的二维码。",
   "pairingScanQrCode": "扫描二维码",
   "pairingWaitingForConnection": "等待连接…",
   "pairingEnterManually": "手动输入",
-  "pairingPointAtQr": "对准桌面端 TeamPilot 显示的二维码。",
+  "pairingPointAtQr": "对准桌面端 KiteTerm 显示的二维码。",
   "pairingEnterPairingCode": "输入配对码",
   "pairingCodeHint": "teampilot://pair?code=… 或原始配对码",
   "pairingInvalidCode": "不是有效的配对码或链接。",
@@ -1600,7 +1601,7 @@
   "mobileChatAgentCommand": "插入智能体命令",
   "mobileToTerminal": "查看终端",
   "mobileReload": "刷新",
-  "mobileWorkbenchFailed": "桌面操作不可用，请刷新窗格或更新电脑上的 TeamPilot。",
+  "mobileWorkbenchFailed": "桌面操作不可用，请刷新窗格或更新电脑上的 KiteTerm。",
   "mobileFileFailed": "无法打开此项。仅可预览当前目录内有权限访问、大小不超过 128 KiB 的 UTF-8 文本文件。",
   "mobileLimited": "列表仅显示部分项目，请在桌面缩小范围后查看。",
   "mobileNoFiles": "暂无可显示的文件",
@@ -2047,7 +2048,7 @@
   "agentPrecheckSkip": "没有新输入时跳过",
   "agentPrecheckPause": "失败后暂停",
   "mobileGraphTab": "任务图",
-  "mobileGraphUnsupported": "当前桌面版本不支持任务图，请在桌面端更新 TeamPilot。",
+  "mobileGraphUnsupported": "当前桌面版本不支持任务图，请在桌面端更新 KiteTerm。",
   "mobileGraphSummary": "运行中 {running} · 共 {total} 个任务",
   "mobileGraphPaused": "调度已暂停",
   "mobileGraphActive": "调度中",

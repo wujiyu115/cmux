@@ -1,5 +1,9 @@
 # Quick-open gitignore-aware indexing — Implementation Plan
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![Filtering the file index](../../visuals/archive-ignore.svg)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Quick-open (Ctrl+P) indexes only files git considers openable — `git ls-files --cached --others --exclude-standard` — falling back to today's recursive listing whenever git cannot serve the root; also fixes the `BOTTOM OVERFLOWED BY 14 PIXELS` result-row bug noticed during smoke tests.

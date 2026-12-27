@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="238" viewBox="0 0 1120 238" role="img" aria-labelledby="title desc">
+  <title id="title">Top-level directories</title>
+  <desc id="desc">workspace (Manifests and sessions) · worktrees (Git checkouts) · ssh_profiles (Remote connections) · ui (Layout preferences)</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".4"><stop stop-color="#0B1220"/><stop offset="1" stop-color="#102141"/></linearGradient>
+    <clipPath id="frame"><rect width="1120" height="238" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)" font-family="Segoe UI,Arial,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,sans-serif">
+    <rect width="1120" height="238" fill="url(#night)"/>
+    <g fill="none" stroke="#396594" stroke-opacity=".4" transform="rotate(-22 913 139)">
+      <ellipse cx="913" cy="139" rx="250" ry="94"/><ellipse cx="913" cy="139" rx="290" ry="112" stroke-dasharray="4 6"/>
+      <circle cx="913" cy="45" r="4" fill="#56F2CF"/>
+    </g>
+    <path d="M32 30l9 8-9 8m15 0h12" fill="none" stroke="#56F2CF" stroke-width="4" stroke-linecap="round"/>
+    <text x="77" y="47" fill="#E9F2FF" font-size="25" font-weight="bold">Top-level directories</text>
+    <g transform="translate(28 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M2 7V5Q2 4 3 4H9L11 7H21Q22 7 22 8V19Q22 20 21 20H3Q2 20 2 19Z M2 10H22" transform="translate(19 16) scale(1.1)" fill="none" stroke="#56F2CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#56F2CF" font-family="Consolas,monospace" font-size="17" text-anchor="end">01</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">workspace</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">Manifests and sessions</text>
+    </g>
+    <g transform="translate(300 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M6 9a3 3 0 1 1 .1 0M6 21a3 3 0 1 1 .1 0M18 9a3 3 0 1 1 .1 0M6 9V15M18 9Q18 13 13 13Q6 13 6 15" transform="translate(19 16) scale(1.1)" fill="none" stroke="#72A5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#72A5FF" font-family="Consolas,monospace" font-size="17" text-anchor="end">02</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">worktrees</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">Git checkouts</text>
+    </g>
+    <g transform="translate(572 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M7 19A5 5 0 1 1 6 9A7 7 0 0 1 19 10A4.5 4.5 0 0 1 18 19Z" transform="translate(19 16) scale(1.1)" fill="none" stroke="#B6A3FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#B6A3FF" font-family="Consolas,monospace" font-size="17" text-anchor="end">03</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">ssh_profiles</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">Remote connections</text>
+    </g>
+    <g transform="translate(844 73)">
+      <rect width="248" height="139" rx="12" fill="#12223B" stroke="#2C4566"/>
+      <path d="M2 4H22V20H2Z M10 4V20M10 12H22" transform="translate(19 16) scale(1.1)" fill="none" stroke="#FFB65C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="229" y="38" fill="#FFB65C" font-family="Consolas,monospace" font-size="17" text-anchor="end">04</text>
+      <text x="18" y="82" fill="#F3F7FF" font-size="23" font-weight="bold">ui</text>
+      <text x="18" y="116" fill="#B9CDE7" font-size="18">Layout preferences</text>
+    </g>
+  </g>
+</svg>

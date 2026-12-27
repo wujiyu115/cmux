@@ -1,10 +1,10 @@
-// TeamPilot agent-status forwarder for raw pi (managed — do not edit).
+// KiteTerm agent-status forwarder for raw pi (managed — do not edit).
 // Reference copy of `agentHookPiScriptBody` in agent_hook_installer.dart —
 // pi 1.8.0 (badlogic/pi-mono) auto-discovers this module from
 // ~/.pi/agent/extensions/ (or <PI_CODING_AGENT_DIR>/extensions/) and binds the
 // default export's pi.on handlers (jiti — no build step). Seat identity comes
 // from the PTY env stamped at connect; absent env => registers nothing, so a
-// plain `pi` run outside TeamPilot is untouched.
+// plain `pi` run outside KiteTerm is untouched.
 const url = process.env.TEAMPILOT_AGENT_STATUS_URL;
 const seatSession = process.env.TEAMPILOT_SESSION;
 const seatMember = process.env.TEAMPILOT_MEMBER;
@@ -55,7 +55,7 @@ export default function (pi) {
 			}
 		} catch {}
 	};
-	// pi event -> Claude-Code-shaped payload the TeamPilot normalizer reads.
+	// pi event -> Claude-Code-shaped payload the KiteTerm normalizer reads.
 	// Raw pi has no omp-style session_stop and no approval event; agent_settled
 	// is the sole terminal edge — retries, compaction, and queued continuations
 	// are all exhausted by the time it fires.

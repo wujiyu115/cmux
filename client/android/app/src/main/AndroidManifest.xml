@@ -20,7 +20,7 @@
          resizable window is what lets that layout follow the user instead of the
          activity being letterboxed to a phone shape. -->
     <application
-        android:label="teampilot"
+        android:label="KiteTerm"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:resizeableActivity="true">

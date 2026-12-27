@@ -1,5 +1,11 @@
 # WSL resident fs-helper (design, not yet implemented)
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+This proposal explores how `WslFilesystem` could reuse one stdio connection to avoid paying the measured ~350 ms startup cost on every `wsl.exe` invocation.
+
+![Resident fs-helper design flow](visuals/wsl-fs-helper-design.svg)
+
 Status: **design only** — nothing in this doc is in the codebase yet. It is the
 follow-up to the 2026-09 quick-open latency work.
 

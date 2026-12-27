@@ -14,7 +14,7 @@ import '../../services/workspace_dnd/workspace_file_ref.dart';
 /// the dropped paths into the same [WorkspaceDragPayload] and reuses the same
 /// ingestor — projection, quoting, cross-namespace rejection all apply.
 ///
-/// Desktop-only: on mobile (where TeamPilot runs over SSH) it is a passthrough.
+/// Desktop-only: on mobile (where KiteTerm runs over SSH) it is a passthrough.
 class ExternalFileDropRegion extends StatefulWidget {
   const ExternalFileDropRegion({
     required this.target,

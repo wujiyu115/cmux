@@ -32,7 +32,7 @@ void main() {
           return http.Response(responseBody, 200);
         }),
       ),
-      testTitle: () => 'TeamPilot',
+      testTitle: () => 'KiteTerm',
       testBody: () => 'Push channel works.',
     );
   }

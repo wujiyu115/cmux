@@ -125,7 +125,7 @@ void main() {
     await pumpPhaseTransitions(tester);
 
     expect(
-      find.text('Manage FlashskyAI team and model settings.'),
+      find.text('Manage KiteTerm appearance, sessions and connections.'),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.dashboard_customize_outlined), findsWidgets);

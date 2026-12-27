@@ -63,7 +63,7 @@ class RuntimeContext {
   /// Alias for [filesystem].
   Filesystem get fs => filesystem;
 
-  /// Alias for [appDataRoot] (the TeamPilot app-data root for this context).
+  /// Alias for [appDataRoot] (the KiteTerm app-data root for this context).
   String get teampilotRoot => appDataRoot;
 
   RemoteFileStore? get remoteFileStore => filesystem is SftpFilesystem

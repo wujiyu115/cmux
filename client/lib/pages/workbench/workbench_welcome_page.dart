@@ -35,10 +35,7 @@ class WorkbenchWelcomePage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TeamPilotBrandLogo(
-                  size: 96,
-                  color: cs.onSurface.withValues(alpha: 0.35),
-                ),
+                const TeamPilotBrandLogo(size: 96),
                 SizedBox(height: spacing.xxl),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 400),

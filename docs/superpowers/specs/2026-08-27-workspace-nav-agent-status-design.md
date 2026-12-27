@@ -1,5 +1,9 @@
 # Workspace agent-status indicator (left nav) — design
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![Workspace activity indicators](../../visuals/archive-attention.svg)
+
 Date: 2026-08-27
 Status: approved (user confirmed scope: working / waiting / interrupted / done as distinct visuals; workspace rows only, no group-header aggregation)
 

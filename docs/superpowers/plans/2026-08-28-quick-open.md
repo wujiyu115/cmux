@@ -1,5 +1,9 @@
 # Quick Open (Ctrl+P) Implementation Plan
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![Quick Open](../../visuals/archive-open.svg)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Bind Ctrl+P to a VS Code-style fuzzy filename quick-open dialog for the active workspace, with a stale-while-revalidate in-memory index and a persistent recently-opened list.

@@ -1,5 +1,9 @@
 # 移动端语音输入（子项目 C）
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![语音输入](../../visuals/archive-voice.svg)
+
 日期：2026-08-02
 状态：设计已确认，待实现
 参照：`/Users/yitouxiaomaolv/git/Nexterm`（`lib/features/terminal/services/stt/`、`ui/widgets/composer_panel.dart`、`lib/features/settings/ui/widgets/stt_settings_section.dart`）
@@ -140,8 +144,8 @@ iOS `client/ios/Runner/Info.plist` 新增：
 
 | key | 值 |
 |---|---|
-| `NSMicrophoneUsageDescription` | `TeamPilot uses the microphone for voice input in the terminal composer.` |
-| `NSSpeechRecognitionUsageDescription` | `TeamPilot uses speech recognition to turn your voice into terminal input.` |
+| `NSMicrophoneUsageDescription` | `KiteTerm uses the microphone for voice input in the terminal composer.` |
+| `NSSpeechRecognitionUsageDescription` | `KiteTerm uses speech recognition to turn your voice into terminal input.` |
 
 Android `client/android/app/src/main/AndroidManifest.xml` 新增：
 

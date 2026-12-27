@@ -276,10 +276,9 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [const TeamPilotBrandLogo()],
-    );
+    // Compact mark: the pale plate border and reduced inset keep the mark
+    // legible at the title bar's icon size.
+    return const TeamPilotBrandLogo();
   }
 }
 

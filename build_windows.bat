@@ -1,11 +1,11 @@
 @echo off
-REM Build TeamPilot for Windows.
+REM Build KiteTerm for Windows.
 REM
 REM Usage: build_windows.bat [options]
 REM   --debug            build debug mode
 REM   --profile          build profile mode
 REM   --release          build release mode (default)
-REM   --run              launch TeamPilot.exe after a successful build
+REM   --run              launch KiteTerm.exe after a successful build
 REM   --assets           force the asset prerequisites even when already present
 REM   --package          also package via fastforge: zip + msix + exe
 REM   --zip              package zip only  (--zip/--msix/--exe imply --package
@@ -99,8 +99,8 @@ if /i "!MODE!"=="release" set "CFGDIR=Release"
 if /i "!MODE!"=="debug"   set "CFGDIR=Debug"
 if /i "!MODE!"=="profile" set "CFGDIR=Profile"
 set "OUT=build\windows\x64\runner\!CFGDIR!"
-if not exist "!OUT!\TeamPilot.exe" (
-  echo Expected binary missing: %CD%\!OUT!\TeamPilot.exe
+if not exist "!OUT!\KiteTerm.exe" (
+  echo Expected binary missing: %CD%\!OUT!\KiteTerm.exe
   goto fail
 )
 
@@ -131,22 +131,22 @@ call fastforge package --platform windows --targets !PKG_TARGETS! || goto fail
 echo === Packages under %CD%\dist ===
 
 :done
-echo === Build OK: %CD%\!OUT!\TeamPilot.exe ===
+echo === Build OK: %CD%\!OUT!\KiteTerm.exe ===
 if "%DORUN%"=="1" (
   echo === Launching ===
-  start "" "!OUT!\TeamPilot.exe"
+  start "" "!OUT!\KiteTerm.exe"
 )
 endlocal
 exit /b 0
 
 :help
-echo Build TeamPilot for Windows.
+echo Build KiteTerm for Windows.
 echo.
 echo Usage: build_windows.bat [options]
 echo   --debug            build debug mode
 echo   --profile          build profile mode
 echo   --release          build release mode (default)
-echo   --run              launch TeamPilot.exe after a successful build
+echo   --run              launch KiteTerm.exe after a successful build
 echo   --assets           force the asset prerequisites even when already present
 echo   --package          also package via fastforge: zip + msix + exe
 echo   --zip              package zip only  (--zip/--msix/--exe imply --package
@@ -154,7 +154,7 @@ echo   --msix             package msix only  and select targets; the exe target
 echo   --exe              package exe only   needs Inno Setup 6)
 echo   -h, --help         show this help
 echo.
-echo Output:   client\build\windows\x64\runner\^<Release^|Debug^|Profile^>\TeamPilot.exe
+echo Output:   client\build\windows\x64\runner\^<Release^|Debug^|Profile^>\KiteTerm.exe
 echo Packages: client\dist\^<version^>\  (fastforge always builds release)
 endlocal
 exit /b 0

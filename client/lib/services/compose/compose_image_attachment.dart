@@ -10,15 +10,15 @@ const _uuid = Uuid();
 
 /// Layout for landing compose image imports under Documents.
 abstract final class ComposeImageAttachmentLayout {
-  static const teamPilotDirName = 'TeamPilot';
+  static const kiteTermDirName = 'KiteTerm';
   static const attachmentsDirName = 'Attachments';
 
   static const allowedExtensions = {'png', 'jpg', 'jpeg', 'webp', 'gif'};
 
-  /// `<Documents>/TeamPilot/Attachments` using [documentsDir].
+  /// `<Documents>/KiteTerm/Attachments` using [documentsDir].
   static String attachmentsDir(String documentsDir) {
     final ctx = AppPaths.pathContextForDataRoot(documentsDir);
-    return ctx.join(documentsDir, teamPilotDirName, attachmentsDirName);
+    return ctx.join(documentsDir, kiteTermDirName, attachmentsDirName);
   }
 }
 

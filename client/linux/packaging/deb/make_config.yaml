@@ -1,13 +1,13 @@
-display_name: TeamPilot
+display_name: KiteTerm
 package_name: teampilot
 installed_size: 100000
-description: TeamPilot desktop client
+description: KiteTerm desktop client
 maintainer:
   name: hhoa
   email: m45937494@gmail.com
 section: utility
 priority: optional
-homepage: https://github.com/hhoao/teampilot
+homepage: https://github.com/wujiyu115/cmux
 icon: assets/icons/icon_bg.png
 dependencies:
   - libgtk-3-0

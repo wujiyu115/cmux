@@ -2,7 +2,7 @@ import 'dart:io';
 
 /// GitHub rejects REST and raw requests without a recognizable User-Agent.
 const kGithubHttpUserAgent =
-    'teampilot/1.0 (https://github.com/hhoao/teampilot)';
+    'kiteterm/1.0 (https://github.com/hhoao/teampilot)';
 
 /// Reads [GITHUB_TOKEN] or [GH_TOKEN] when the host exposes environment vars.
 String? readGithubTokenFromEnvironment() {

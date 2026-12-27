@@ -32,8 +32,7 @@ class AndroidShellChrome {
       return _memberTitle(context, path) ?? l10n.members;
     }
 
-
-    return 'FlashSkyAI';
+    return l10n.appBrandName;
   }
 
   static void pop(BuildContext context, String path) {

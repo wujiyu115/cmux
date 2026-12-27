@@ -326,7 +326,7 @@ class AppUpdateService {
     final override = _userAgent;
     if (override != null) return override;
     final info = await _packageInfoLoader();
-    return 'TeamPilot/${info.version}';
+    return 'KiteTerm/${info.version}';
   }
 
   /// Downloads [release] to a temp file; [onProgress] receives 0.0–1.0 when size known.

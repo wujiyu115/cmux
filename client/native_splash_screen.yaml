@@ -16,16 +16,16 @@ release:
   linux:
     window_width: 1380
     window_height: 960
-    window_title: TeamPilot
-    window_color: "#FFFFFF"
-    background_color: "#FFFFFF"
+    window_title: KiteTerm
+    window_color: "#0B1220"
+    background_color: "#0B1220"
     background_width: 1380
     background_height: 960
     background_border_radius: 0.0
-    image_path: assets/icons/icon_bg.png
-    # Bake a full-window bitmap so draw never leaves transparent gutters.
-    image_width: 1380
-    image_height: 960
+    image_path: assets/icons/icon.png
+    # Center the 128px mark on the full-window background.
+    image_width: 128
+    image_height: 128
     image_scaling: false
     image_border_radius: 0.0
     blur_radius: 0.0
@@ -34,20 +34,21 @@ release:
   windows:
     window_width: 1380
     window_height: 960
-    window_title: TeamPilot
-    background_color: "#FFFFFF"
-    image_path: assets/icons/icon_bg.png
-    image_width: 1380
-    image_height: 960
+    window_title: KiteTerm
+    background_color: "#0B1220"
+    image_path: assets/icons/icon.png
+    image_width: 128
+    image_height: 128
     image_scaling: false
     with_animation: false
 
   macos:
     window_width: 1380
     window_height: 960
-    window_title: TeamPilot
-    background_color: "#FFFFFF"
-    image_path: assets/icons/icon_bg.png
+    window_title: KiteTerm
+    background_color: "#0B1220"
+    # AppKit presents the bitmap in a transparent window. Fill the window.
+    image_path: tool/brand/macos-splash.png
     image_width: 1380
     image_height: 960
     image_scaling: false

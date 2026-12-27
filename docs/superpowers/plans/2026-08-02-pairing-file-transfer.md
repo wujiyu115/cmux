@@ -1,5 +1,9 @@
 # Pairing 文件传输与图片上传 Implementation Plan
 
+[KiteTerm](../../../README.md) / [Docs](../../README.md) / [Archive](../../README.md#设计档案)
+
+![配对文件传输](../../visuals/archive-transfer.svg)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 手机在 pairing 镜像的 Composer 里点 `+` 选一张图，字节经 pairing 通道分片传到桌面宿主，宿主把它写进被镜像终端面板的工作目录（走该面板的 runtime target），回绝对路径插进输入框。

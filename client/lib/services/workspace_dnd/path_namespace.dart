@@ -19,7 +19,7 @@ enum PathStyle {
 /// to decide whether a path can be re-expressed locally (same host, maybe a
 /// different style) or must go through a cross-namespace strategy.
 ///
-/// `hostId` is intentionally coarse today (`local` vs `ssh`): TeamPilot runs a
+/// `hostId` is intentionally coarse today (`local` vs `ssh`): KiteTerm runs a
 /// single active SSH remote at a time, so two SSH namespaces are treated as the
 /// same host. The field is a string so finer per-folder machine identity (see
 /// the multi-folder workspace design) can slot in without touching callers.
@@ -36,7 +36,7 @@ class PathNamespace {
     : hostId = _localHost,
       style = PathStyle.windows;
 
-  /// A remote SSH host. POSIX by assumption (TeamPilot's remotes are Unix).
+  /// A remote SSH host. POSIX by assumption (KiteTerm's remotes are Unix).
   const PathNamespace.ssh() : hostId = _sshHost, style = PathStyle.posix;
 
   static const _localHost = 'local';

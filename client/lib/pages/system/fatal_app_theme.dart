@@ -6,7 +6,7 @@ import '../../repositories/layout_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_typography_scale.dart';
 
-/// Resolves TeamPilot light/dark theme from saved layout prefs (or system).
+/// Resolves KiteTerm light/dark theme from saved layout prefs (or system).
 Future<ThemeData> resolveFatalAppTheme() async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -46,7 +46,7 @@ class FatalAppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'TeamPilot',
+      title: 'KiteTerm',
       debugShowCheckedModeBanner: false,
       theme: theme,
       navigatorKey: navigatorKey,

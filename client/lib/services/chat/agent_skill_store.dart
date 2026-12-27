@@ -76,7 +76,7 @@ class AgentSkillStore {
     try {
       final request = await client.getUrl(url);
       request.followRedirects = false;
-      request.headers.set('User-Agent', 'TeamPilot');
+      request.headers.set('User-Agent', 'KiteTerm');
       final response = await request.close().timeout(
         const Duration(seconds: 12),
       );

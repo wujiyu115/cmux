@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 
 /// Where a listening port was discovered.
 enum PortScope {
-  /// A listener on the machine running TeamPilot.
+  /// A listener on the machine running KiteTerm.
   local,
 
   /// A listener on a remote host reached over SSH.

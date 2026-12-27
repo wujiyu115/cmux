@@ -127,7 +127,7 @@ class AppUpdateInstaller {
         break;
       }
     }
-    mountPoint ??= '/Volumes/TeamPilot';
+    mountPoint ??= '/Volumes/KiteTerm';
 
     try {
       final bundleName = await _findAppBundleInMount(mountPoint);

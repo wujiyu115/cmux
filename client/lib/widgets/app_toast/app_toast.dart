@@ -4,7 +4,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../router/app_router.dart';
 import '../../services/notification/notification_recorder.dart';
 
-/// TeamPilot transient feedback — product facade over [TpToast].
+/// KiteTerm transient feedback — product facade over [TpToast].
 abstract final class AppToast {
   static DateTime? _lastGlobalShownAt;
   static String? _lastGlobalMessage;

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="422" viewBox="0 0 1120 422" role="img" aria-labelledby="title desc">
+  <title id="title">一个工作区，两条开发分支</title>
+  <desc id="desc">示例项目的主工作树在左侧窗格跑测试，另一个独立工作树在右侧窗格交给 Pi 修改。电脑连接本地、WSL 或 SSH，配对手机查看其中一个窗格。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0B1220"/><stop offset="1" stop-color="#12294B"/></linearGradient>
+    <linearGradient id="route"><stop stop-color="#528BFF"/><stop offset="1" stop-color="#56F2CF"/></linearGradient>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="1" fill="#45648E" opacity=".35"/></pattern>
+  </defs>
+  <rect width="1120" height="422" rx="20" fill="url(#bg)"/>
+  <rect width="1120" height="422" rx="20" fill="url(#grid)"/>
+  <g font-family="Segoe UI,Arial,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,sans-serif" font-size="19" fill="#D7E9FF">
+    <rect x="38" y="38" width="727" height="346" rx="15" fill="#0F1D32" stroke="#41618A" stroke-width="1.5"/>
+    <path d="M39 98H764M238 99V383" stroke="#2B446A"/>
+    <circle cx="65" cy="68" r="5" fill="#56F2CF"/><circle cx="84" cy="68" r="5" fill="#528BFF"/><circle cx="103" cy="68" r="5" fill="#FFB65C"/>
+    <text x="138" y="76" font-weight="bold">KiteTerm</text>
+    <text x="742" y="75" text-anchor="end" font-size="17" fill="#AEC4E1">本机　/　WSL　/　SSH</text>
+    <text x="61" y="144" fill="#94ACD1" font-size="17">工作区</text>
+    <path d="M62 170h11l4 5h12v16H62z" fill="none" stroke="#56F2CF" stroke-width="2" stroke-linejoin="round"/>
+    <text x="100" y="188" font-weight="bold">Orbit</text>
+    <path d="M75 204v97h17m-17-72h17" fill="none" stroke="#4F678C" stroke-width="2"/>
+    <g font-family="Consolas,monospace" font-size="18"><text x="102" y="235">main</text><text x="102" y="307">fix/login</text></g>
+    <path d="M167 229H212Q222 229 222 219V194Q222 184 232 184H263M207 301H263" fill="none" stroke="#528BFF" stroke-width="2"/>
+    <rect x="263" y="122" width="477" height="108" rx="10" fill="#091323" stroke="#365D97"/>
+    <rect x="263" y="250" width="477" height="110" rx="10" fill="#0B1B2D" stroke="#39BCAE" stroke-width="2"/>
+    <text x="286" y="157" fill="#87B1FF" font-weight="bold">终端</text>
+    <text x="286" y="201" font-family="Consolas,monospace" font-size="22"><tspan fill="#56F2CF">&gt; </tspan>flutter test</text>
+    <text x="715" y="199" text-anchor="end" fill="#56F2CF">测试通过</text>
+    <text x="286" y="287" fill="#56F2CF" font-weight="bold">Pi · 独立工作树</text>
+    <text x="286" y="330">修复登录超时，等待确认改动</text>
+    <circle cx="702" cy="308" r="6" fill="#FFB65C"/>
+    <path d="M740 308h50q20 0 20-20v-57q0-20 20-20h30" fill="none" stroke="url(#route)" stroke-dasharray="6 5" stroke-width="3"/>
+    <circle cx="740" cy="308" r="5" fill="#528BFF"/><circle cx="857" cy="211" r="5" fill="#56F2CF"/>
+    <rect x="864" y="38" width="218" height="346" rx="29" fill="#091323" stroke="#6C9DDF" stroke-width="2"/>
+    <path d="M951 57h44m-50 309h56" stroke="#415C81" stroke-width="6" stroke-linecap="round"/>
+    <text x="973" y="102" text-anchor="middle" font-weight="bold">配对手机</text>
+    <rect x="881" y="125" width="184" height="124" rx="10" fill="#13263E"/>
+    <circle cx="901" cy="155" r="4" fill="#56F2CF"/>
+    <text x="915" y="161" font-family="Consolas,monospace" fill="#56F2CF">fix/login</text>
+    <text x="897" y="199" font-size="18">查看 Pi 的回复</text>
+    <text x="897" y="228" font-size="18">检查文件差异</text>
+    <rect x="881" y="279" width="184" height="50" fill="#56F2CF" rx="12"/>
+    <text x="973" y="311" text-anchor="middle" font-weight="bold" fill="#0B2430">回复智能体</text>
+  </g>
+</svg>

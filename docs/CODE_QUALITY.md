@@ -1,5 +1,11 @@
 # Code quality guidelines
 
+[KiteTerm](../README.md) / [Docs](README.md)
+
+Layering, size budgets, and test expectations for any change under `client/`.
+
+![Where new code belongs](visuals/CODE_QUALITY.svg)
+
 For contributors and AI assistants: builds on [AGENTS.md](../AGENTS.md) with **file size, layering, testing, and known limitations** so pages and cubits do not grow without bound and test gaps stay visible.
 
 ## Quality gates (required)
@@ -49,7 +55,7 @@ CI now builds macOS in the `verify` matrix ([client-verify.yml](../.github/workf
 
 Apply these when adding or refactoring code. They complement the layering table above — not a substitute for it.
 
-| Principle | Rule of thumb | In TeamPilot |
+| Principle | Rule of thumb | In KiteTerm |
 |-----------|---------------|--------------|
 | **Single responsibility** | One class/file has one reason to change. | Split oversized cubits/services (see [file size](#file-size-soft-limits)); `SessionLaunchService` owns launch orchestration, `SessionLifecycleService` owns provisioning — do not merge unrelated flows. |
 | **Open/closed** | Open for extension, closed for modification. | Keep CLI-specific handling behind small seams in `services/cli/` + `models/cli_tool.dart` instead of scattering `if (cli == …)` across pages and cubits. |

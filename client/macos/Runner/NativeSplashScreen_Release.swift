@@ -10,7 +10,7 @@ class ReleaseNativeSplashScreenConfiguration: NativeSplashScreenConfigurationPro
     let windowHeight: Int = 960
 
     // MARK: - Window Title
-    let windowTitle: String = "TeamPilot"
+    let windowTitle: String = "KiteTerm"
 
     // MARK: - Animation control
     let withAnimation: Bool = false
