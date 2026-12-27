@@ -199,13 +199,53 @@ class PairingTransferCubit extends Cubit<PairingTransferState> {
     await _run();
   }
 
+  /// True once every received byte of the download sits on the staged part,
+  /// so only the local publish (the iOS Files picker) is still outstanding.
+  bool get _publishPending =>
+      _source == null && _version != null && _sent == _total;
+
+  Future<bool> _stagedComplete() async {
+    final part = _part;
+    if (!_publishPending || part == null) return false;
+    try {
+      return await part.exists() && await part.length() == _total;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  String _errorCode(Object error) =>
+      error is PairingUploadException ? error.code : 'failed';
+
+  void _complete(String path) {
+    _paused = _interrupted = false;
+    _retries = 0;
+    _sent = _total;
+    _show(TransferPhase.complete, path: path);
+    _catalog = null;
+    _source = null;
+    _part = null;
+  }
+
+  /// Drops the staged bytes and restarts the download from offset zero.
+  Future<void> _resetStaging() async {
+    final part = _part;
+    _part = null;
+    _sent = 0;
+    _total = 0;
+    _version = null;
+    _speed = 0;
+    if (part != null) {
+      try {
+        await part.delete();
+      } on FileSystemException {
+        // Already gone; createPart allocates a fresh staging file anyway.
+      }
+    }
+  }
+
   Future<void> _run() async {
     if (_running || _cancelled || _paused || isClosed) return;
-    if (!_online) {
-      _interrupted = true;
-      _show(TransferPhase.offline);
-      return;
-    }
     _running = true;
     _interrupted = false;
     _speed = 0;
@@ -214,26 +254,50 @@ class PairingTransferCubit extends Cubit<PairingTransferState> {
       ..reset()
       ..start();
     final source = _source;
-    _show(TransferPhase.running);
     try {
+      if (await _stagedComplete()) {
+        // The finished download is still staged: retry the local publish only.
+        // No re-download, no waiting for the connection, and no automatic
+        // picker presentation — only an explicit resume() reaches this.
+        if (_cancelled || _paused || isClosed) return;
+        _show(TransferPhase.saving);
+        final path = await store.publish(_part!, _name);
+        if (_cancelled || path.isEmpty) return;
+        _complete(path);
+        return;
+      }
+      if (source == null && state.phase == TransferPhase.failed) {
+        // A failed partial download cannot be appended to safely.
+        await _resetStaging();
+      }
+      if (_cancelled || _paused || isClosed) return;
+      if (!_online) {
+        _interrupted = true;
+        return;
+      }
+      _show(TransferPhase.running);
       final path = source == null
           ? await _receive()
           : await send(_name, source, _progress);
       if (_cancelled || path == null) return;
-      _paused = _interrupted = false;
-      _retries = 0;
-      _sent = _total;
-      _show(TransferPhase.complete, path: path);
-      _catalog = null;
-      _source = null;
-      _part = null;
+      _complete(path);
     } on Object catch (error) {
       if (error is PlatformException && error.code == 'cancelled') {
-        _cancelled = true;
+        // A dismissed iOS Files picker keeps the staged bytes: pause and wait
+        // for an explicit resume instead of discarding the download.
+        if (_source == null) {
+          _paused = true;
+        } else {
+          _cancelled = true;
+        }
         return;
       }
       if (!_halt) {
-        if (!_online) {
+        if (_publishPending) {
+          // Publishing needs the user, so it is never retried on its own;
+          // resume() retries the local publish only.
+          _show(TransferPhase.failed, error: _errorCode(error));
+        } else if (!_online) {
           _interrupted = true;
         } else if (_retries < 3 &&
             (_source != null
@@ -244,10 +308,7 @@ class PairingTransferCubit extends Cubit<PairingTransferState> {
           _retries++;
           _interrupted = true;
         } else {
-          _show(
-            TransferPhase.failed,
-            error: error is PairingUploadException ? error.code : 'failed',
-          );
+          _show(TransferPhase.failed, error: _errorCode(error));
         }
       }
     } finally {
@@ -363,14 +424,6 @@ class PairingTransferCubit extends Cubit<PairingTransferState> {
     _retryTimer = null;
     _paused = false;
     _retries = 0;
-    if (_source == null && state.phase == TransferPhase.failed) {
-      await _part?.delete();
-      _part = null;
-      _sent = 0;
-      _version = null;
-      _total = 0;
-      _speed = 0;
-    }
     await _run();
   }
 

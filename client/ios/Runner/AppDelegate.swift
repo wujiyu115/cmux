@@ -10,6 +10,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
     registerBackgroundGraceChannel(messenger: messenger)
+    mobileDownloads?.dispose()
     mobileDownloads = MobileDownloadChannel(messenger: messenger)
   }
 

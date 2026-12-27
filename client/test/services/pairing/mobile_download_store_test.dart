@@ -108,6 +108,19 @@ void main() {
     },
   );
 
+  test('a multibyte export name must fit a filesystem component', () {
+    final exact = '${'文' * 84}.md';
+    expect(MobileDownloadStore.validateFilename(exact), exact);
+    expect(
+      () => MobileDownloadStore.validateFilename('${'文' * 84}.pdf'),
+      throwsArgumentError,
+    );
+    expect(
+      () => MobileDownloadStore.validateFilename('${'🎨' * 61}.png'),
+      throwsArgumentError,
+    );
+  });
+
   test('rejects unsafe filenames and parts outside staging', () async {
     final target = store();
     expect(

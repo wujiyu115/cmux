@@ -14,7 +14,7 @@ import java.io.OutputStream
  */
 internal fun validateDownloadFilename(raw: String): String {
     val name = raw
-    if (name.isEmpty() || name.length > MAX_FILENAME_LENGTH) {
+    if (name.isEmpty() || name.length > MAX_FILENAME_LENGTH || name.toByteArray(Charsets.UTF_8).size > 255) {
         throw DownloadFailure("invalid_filename", "filename length is out of range")
     }
     if (name == "." || name == ".." || name.startsWith(".")) {

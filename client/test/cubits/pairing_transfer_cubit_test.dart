@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teampilot/cubits/pairing_transfer_cubit.dart';
 import 'package:teampilot/services/pairing/mobile_download_store.dart';
@@ -16,7 +16,12 @@ Future<void> until(bool Function() condition) async {
   expect(condition(), isTrue);
 }
 
+const MethodChannel _publishChannel = MethodChannel(
+  'teampilot/mobile_downloads_transfer_test',
+);
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
   late Directory output;
   late MobileDownloadStore store;
@@ -34,9 +39,40 @@ void main() {
     online = true;
   });
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_publishChannel, null);
     await cubit.close();
     await temp.delete(recursive: true);
   });
+
+  /// iOS store whose Files-picker export goes through [_publishChannel], so a
+  /// test can inject the picker outcome.
+  void useIosStore() {
+    store = MobileDownloadStore(
+      channel: _publishChannel,
+      android: false,
+      ios: true,
+      temporaryDirectory: () async => temp,
+      documentsDirectory: () async => output,
+    );
+  }
+
+  void mockPublish(Future<Object?> Function(MethodCall call) handler) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_publishChannel, handler);
+  }
+
+  List<File> stagedFiles() {
+    final staging = Directory('${temp.path}/$mobileDownloadStagingDirName');
+    if (!staging.existsSync()) return const [];
+    return staging.listSync(recursive: true).whereType<File>().toList();
+  }
+
+  Future<Map<String, Object?>> chunks(int offset) async => {
+    'size': 8,
+    'version': 'v1',
+    'data': base64Encode([offset, offset + 1, offset + 2, offset + 3]),
+  };
 
   PairingTransferCubit build(TransferRead read, {TransferUpload? send}) {
     cubit = PairingTransferCubit(
@@ -213,4 +249,138 @@ void main() {
       expect(output.listSync(), isEmpty);
     },
   );
+
+  test(
+    'picker cancel pauses with staged bytes and resumes publish only',
+    () async {
+      useIosStore();
+      final all = [0, 1, 2, 3, 4, 5, 6, 7];
+      final offsets = <int>[];
+      var published = 0;
+      mockPublish((call) async {
+        expect(call.method, 'publish');
+        published++;
+        if (published == 1) throw PlatformException(code: 'cancelled');
+        return '/picked/out.bin';
+      });
+      build((id, parts, offset, version) {
+        offsets.add(offset);
+        return chunks(offset);
+      });
+      await cubit.download('pane-1', ['out.bin']);
+      expect(cubit.state.phase, TransferPhase.paused);
+      expect(cubit.state.name, 'out.bin');
+      expect(cubit.state.sent, 8);
+      expect(cubit.state.total, 8);
+      expect(cubit.state.path, isNull);
+      expect(published, 1);
+      expect(offsets, [0, 4]);
+      expect(stagedFiles().single.readAsBytesSync(), all);
+      expect(output.listSync(), isEmpty);
+
+      await cubit.resume();
+      expect(cubit.state.phase, TransferPhase.complete);
+      expect(cubit.state.path, '/picked/out.bin');
+      expect(published, 2);
+      expect(offsets, [0, 4]);
+      expect(stagedFiles(), isEmpty);
+      expect(output.listSync(), isEmpty);
+    },
+  );
+
+  test('picker cancel keeps staging until an explicit cancel', () async {
+    useIosStore();
+    final offsets = <int>[];
+    mockPublish((_) async => throw PlatformException(code: 'cancelled'));
+    build((id, parts, offset, version) {
+      offsets.add(offset);
+      return chunks(offset);
+    });
+    await cubit.download('pane-1', ['out.bin']);
+    expect(cubit.state.phase, TransferPhase.paused);
+    expect(stagedFiles(), hasLength(1));
+    await cubit.cancel();
+    expect(cubit.state.phase, TransferPhase.idle);
+    expect(cubit.state.path, isNull);
+    expect(stagedFiles(), isEmpty);
+    expect(output.listSync(), isEmpty);
+    expect(offsets, [0, 4]);
+  });
+
+  test(
+    'publish failure waits for resume and then retries publish only',
+    () async {
+      useIosStore();
+      final offsets = <int>[];
+      var published = 0;
+      mockPublish((_) async {
+        published++;
+        if (published == 1) throw PlatformException(code: 'unavailable');
+        return '/picked/out.bin';
+      });
+      build((id, parts, offset, version) {
+        offsets.add(offset);
+        return chunks(offset);
+      });
+      await cubit.download('pane-1', ['out.bin']);
+      expect(cubit.state.phase, TransferPhase.failed);
+      expect(cubit.state.path, isNull);
+      expect(published, 1);
+      expect(offsets, [0, 4]);
+      expect(stagedFiles().single.readAsBytesSync(), [0, 1, 2, 3, 4, 5, 6, 7]);
+
+      // No automatic retry and no repeated picker presentation, not even when
+      // the connection comes back.
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      online = false;
+      cubit.connectionChanged();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      online = true;
+      cubit.connectionChanged();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(published, 1);
+      expect(cubit.state.phase, TransferPhase.failed);
+      expect(offsets, [0, 4]);
+
+      // The staged download only needs the local publish, so resume works
+      // without the host connection.
+      online = false;
+      await cubit.resume();
+      expect(cubit.state.phase, TransferPhase.complete);
+      expect(cubit.state.path, '/picked/out.bin');
+      expect(published, 2);
+      expect(offsets, [0, 4]);
+      expect(stagedFiles(), isEmpty);
+      expect(output.listSync(), isEmpty);
+    },
+  );
+
+  test('failed partial download restarts cleanly on resume', () async {
+    useIosStore();
+    final offsets = <int>[];
+    mockPublish((_) async => '/picked/out.bin');
+    build((id, parts, offset, version) {
+      offsets.add(offset);
+      if (offsets.length == 2) return Future.error(const FormatException());
+      if (offsets.length == 3) {
+        return Future.value({
+          'size': 8,
+          'version': 'v2',
+          'data': base64Encode([0, 1, 2, 3, 4, 5, 6, 7]),
+        });
+      }
+      return chunks(offset);
+    });
+    await cubit.download('pane-1', ['out.bin']);
+    expect(cubit.state.phase, TransferPhase.failed);
+    expect(cubit.state.sent, 4);
+    expect(stagedFiles().single.lengthSync(), 4);
+
+    await cubit.resume();
+    expect(cubit.state.phase, TransferPhase.complete);
+    expect(cubit.state.path, '/picked/out.bin');
+    expect(offsets, [0, 4, 0]);
+    expect(cubit.state.total, 8);
+    expect(stagedFiles(), isEmpty);
+  });
 }

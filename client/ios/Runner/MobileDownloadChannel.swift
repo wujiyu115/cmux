@@ -50,15 +50,15 @@ final class MobileDownloadChannel: NSObject {
   private let channel: FlutterMethodChannel
   private let workQueue = DispatchQueue(
     label: "com.hhoa.teampilot.download", qos: .userInitiated)
-  /// True from the moment a `publish` call is accepted until the picker has
-  /// finished (or the export failed). Only touched on the main thread.
-  private var busy = false
-  /// The export waiting for the document picker, if any. Main thread only.
+  /// Includes the time spent preparing the export. Main thread only.
   private var pending: PendingExport?
 
-  private struct PendingExport {
+  private final class PendingExport {
     let result: FlutterResult
-    let exportDirectory: URL
+    var exportDirectory: URL?
+    var picker: UIDocumentPickerViewController?
+
+    init(_ result: @escaping FlutterResult) { self.result = result }
   }
 
   private struct PreparedExport {
@@ -80,18 +80,13 @@ final class MobileDownloadChannel: NSObject {
     }
   }
 
-  /// Detaches the channel handler and fails any export that is still waiting
-  /// for the user. Called when the engine goes away.
+  /// Called before replacing the implicit engine's download channel.
   func dispose() {
+    dispatchPrecondition(condition: .onQueue(.main))
     channel.setMethodCallHandler(nil)
-    let current = pending
-    pending = nil
-    busy = false
-    if let current = current {
-      Self.removeExportDirectory(current.exportDirectory)
-      current.result(
-        FlutterError(code: "cancelled", message: "export cancelled", details: nil))
-    }
+    guard let current = pending else { return }
+    current.picker?.dismiss(animated: false)
+    complete(current, error: FlutterError(code: "cancelled", message: "export cancelled", details: nil))
   }
 
   // MARK: - Method channel
@@ -114,7 +109,7 @@ final class MobileDownloadChannel: NSObject {
           code: "invalid_args", message: "path and filename are required", details: nil))
       return
     }
-    guard !busy else {
+    guard pending == nil else {
       result(
         FlutterError(
           code: "busy", message: "an export is already in progress", details: nil))
@@ -126,27 +121,28 @@ final class MobileDownloadChannel: NSObject {
           code: "invalid_args", message: "filename is not safe to export", details: nil))
       return
     }
-    busy = true
+    let request = PendingExport(result)
+    pending = request
     workQueue.async { [self] in
       do {
         let prepared = try prepareExport(sourcePath: path, filename: name)
         DispatchQueue.main.async {
-          self.present(prepared: prepared, result: result)
+          guard self.pending === request else {
+            Self.removeExportDirectory(prepared.exportDirectory)
+            return
+          }
+          request.exportDirectory = prepared.exportDirectory
+          self.present(prepared: prepared, request: request)
         }
       } catch let failure as ExportFailure {
         DispatchQueue.main.async {
-          self.busy = false
-          result(
-            FlutterError(code: failure.code, message: failure.message, details: nil))
+          self.complete(request, error: FlutterError(
+            code: failure.code, message: failure.message, details: nil))
         }
       } catch {
         DispatchQueue.main.async {
-          self.busy = false
-          result(
-            FlutterError(
-              code: "publish_failed",
-              message: error.localizedDescription,
-              details: nil))
+          self.complete(request, error: FlutterError(
+            code: "publish_failed", message: error.localizedDescription, details: nil))
         }
       }
     }
@@ -243,7 +239,8 @@ final class MobileDownloadChannel: NSObject {
   /// Mirrors `MobileDownloadStore.validateFilename`: no empty, over-long,
   /// hidden, relative, separator or control-character names.
   static func validateFilename(_ filename: String) -> String? {
-    guard !filename.isEmpty, filename.count <= maxFilenameLength else { return nil }
+    guard !filename.isEmpty, filename.utf16.count <= maxFilenameLength,
+      filename.utf8.count <= 255 else { return nil }
     guard filename != ".", filename != "..", !filename.hasPrefix(".") else { return nil }
     guard !filename.hasSuffix("."), !filename.hasSuffix(" ") else { return nil }
     var meaningful = false
@@ -258,26 +255,21 @@ final class MobileDownloadChannel: NSObject {
 
   // MARK: - Document picker (main thread)
 
-  private func present(prepared: PreparedExport, result: @escaping FlutterResult) {
-    guard Thread.isMainThread else {
-      DispatchQueue.main.async { [self] in
-        present(prepared: prepared, result: result)
-      }
-      return
+  private func present(prepared: PreparedExport, request: PendingExport) {
+    func reject(_ code: String, message: String) {
+      complete(request, error: FlutterError(code: code, message: message, details: nil))
     }
     guard UIApplication.shared.applicationState == .active else {
-      fail(prepared.exportDirectory, result, code: "unavailable",
-        message: "the app must be active to export a file")
+      reject("unavailable", message: "the app must be active to export a file")
       return
     }
-    guard let presenter = Self.topViewController(), presenter.view.window != nil else {
-      fail(prepared.exportDirectory, result, code: "unavailable",
-        message: "no screen can present the export picker")
+    guard let presenter = Self.rootPresenter(), presenter.viewIfLoaded?.window != nil else {
+      reject("unavailable", message: "no screen can present the export picker")
       return
     }
-    guard presenter.presentedViewController == nil else {
-      fail(prepared.exportDirectory, result, code: "busy",
-        message: "another screen is already presented")
+    guard presenter.presentedViewController == nil, !presenter.isBeingDismissed,
+      !presenter.isBeingPresented else {
+      reject("busy", message: "another screen is already presented")
       return
     }
     let picker = UIDocumentPickerViewController(
@@ -287,40 +279,28 @@ final class MobileDownloadChannel: NSObject {
     // reach the picker delegate: finishing twice is a no-op because `pending`
     // is cleared by the first completion.
     picker.presentationController?.delegate = self
-    pending = PendingExport(result: result, exportDirectory: prepared.exportDirectory)
+    request.picker = picker
     presenter.present(picker, animated: true) {
       // The presentation controller may be created during the transition.
       picker.presentationController?.delegate = self
     }
   }
 
-  private func fail(
-    _ exportDirectory: URL, _ result: @escaping FlutterResult, code: String,
-    message: String
-  ) {
-    busy = false
-    Self.removeExportDirectory(exportDirectory)
-    result(FlutterError(code: code, message: message, details: nil))
+  private func complete(_ request: PendingExport, destination: URL? = nil, error: FlutterError? = nil) {
+    guard pending === request else { return }
+    pending = nil
+    if let directory = request.exportDirectory { Self.removeExportDirectory(directory) }
+    if let destination = destination, !destination.path.isEmpty {
+      request.result(destination.path)
+    } else {
+      request.result(error ?? FlutterError(code: "cancelled", message: "export cancelled", details: nil))
+    }
   }
 
-  private func finishPick(destination: URL?) {
-    guard Thread.isMainThread else {
-      DispatchQueue.main.async { [self] in
-        finishPick(destination: destination)
-      }
-      return
-    }
-    let current = pending
-    pending = nil
-    busy = false
-    guard let current = current else { return }
-    Self.removeExportDirectory(current.exportDirectory)
-    guard let destination = destination, !destination.path.isEmpty else {
-      current.result(
-        FlutterError(code: "cancelled", message: "export cancelled", details: nil))
-      return
-    }
-    current.result(destination.path)
+  private func finishPick(_ controller: UIViewController, destination: URL?) {
+    // A late dismissal of picker A must never cancel a newer export B.
+    guard let request = pending, request.picker === controller else { return }
+    complete(request, destination: destination)
   }
 
   private static func removeExportDirectory(_ directory: URL) {
@@ -329,19 +309,11 @@ final class MobileDownloadChannel: NSObject {
     try? FileManager.default.removeItem(at: directory)
   }
 
-  private static func topViewController() -> UIViewController? {
-    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    let windows = scenes.flatMap { $0.windows }
-    guard
-      var controller = (windows.first(where: { $0.isKeyWindow }) ?? windows.first)?
-        .rootViewController
-    else { return nil }
-    while let presented = controller.presentedViewController,
-      !presented.isBeingDismissed
-    {
-      controller = presented
-    }
-    return controller
+  private static func rootPresenter() -> UIViewController? {
+    UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+      .filter { $0.activationState == .foregroundActive }
+      .flatMap { $0.windows }
+      .first(where: { $0.isKeyWindow })?.rootViewController
   }
 }
 
@@ -349,11 +321,11 @@ extension MobileDownloadChannel: UIDocumentPickerDelegate {
   func documentPicker(
     _ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]
   ) {
-    finishPick(destination: urls.first)
+    finishPick(controller, destination: urls.first)
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-    finishPick(destination: nil)
+    finishPick(controller, destination: nil)
   }
 }
 
@@ -361,6 +333,6 @@ extension MobileDownloadChannel: UIAdaptivePresentationControllerDelegate {
   func presentationControllerDidDismiss(
     _ presentationController: UIPresentationController
   ) {
-    finishPick(destination: nil)
+    finishPick(presentationController.presentedViewController, destination: nil)
   }
 }

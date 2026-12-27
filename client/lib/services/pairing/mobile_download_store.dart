@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -140,7 +141,10 @@ class MobileDownloadStore {
   /// are enforced natively in Android's `validateDownloadFilename` and iOS's
   /// `validateFilename`.
   static String validateFilename(String filename) {
-    if (filename.isEmpty || filename.length > _maxFilenameLength) {
+    // A valid UTF-16 length can still exceed a 255-byte filesystem component.
+    if (filename.isEmpty ||
+        filename.length > _maxFilenameLength ||
+        utf8.encode(filename).length > 255) {
       throw ArgumentError.value(filename, 'filename', 'length is out of range');
     }
     if (filename == '.' || filename == '..' || filename.startsWith('.')) {
