@@ -523,4 +523,115 @@ void main() {
     expect(row.durationMs, isNull);
     expect(row.toJson().containsKey('durationMs'), isFalse);
   });
+
+  Map<String, Object?> toolCall(String id) => {
+    'type': 'assistant',
+    'session_id': 's1',
+    'parent_tool_use_id': null,
+    'message': {
+      'role': 'assistant',
+      'content': [
+        {
+          'type': 'tool_use',
+          'id': id,
+          'name': 'Bash',
+          'input': {'command': id},
+        },
+      ],
+    },
+  };
+
+  Map<String, Object?> toolResult(
+    String id, {
+    bool isError = false,
+    Map<String, Object?> extra = const {},
+  }) => {
+    'type': 'user',
+    'session_id': 's1',
+    'parent_tool_use_id': null,
+    'message': {
+      'role': 'user',
+      'content': [
+        {
+          'type': 'tool_result',
+          'tool_use_id': id,
+          'is_error': isError,
+          'content': isError ? 'exit 1' : 'ok',
+          ...extra,
+        },
+      ],
+    },
+  };
+
+  ChatTranscriptRow toolRow(String id) =>
+      state().rows.singleWhere((r) => r.id == 'tool-$id');
+
+  test(
+    'explicit cancelled tool_result is interrupted while failures stay failed',
+    () {
+      chat.act('send', 'run');
+      emit(toolCall('a'));
+      emit(toolCall('b'));
+      emit(toolResult('a', extra: {'status': 'cancelled'}));
+      emit(toolResult('b', isError: true, extra: {'interrupted': true}));
+      expect(toolRow('a').running, isFalse);
+      expect(toolRow('a').interrupted, isTrue);
+      expect(toolRow('a').failed, isFalse);
+      expect(toolRow('b').running, isFalse);
+      expect(toolRow('b').failed, isTrue);
+      expect(toolRow('b').interrupted, isFalse);
+    },
+  );
+
+  test('turn end interrupts dangling tools and keeps finished outcomes', () {
+    chat.act('send', 'run');
+    emit(toolCall('ok'));
+    emit(toolCall('bad'));
+    emit(toolCall('left'));
+    emit(toolResult('ok'));
+    emit(toolResult('bad', isError: true));
+    expect(toolRow('left').running, isTrue);
+    expect(toolRow('left').interrupted, isFalse);
+
+    emit({
+      'type': 'result',
+      'subtype': 'success',
+      'is_error': false,
+      'session_id': 's1',
+    });
+    expect(toolRow('left').running, isFalse);
+    expect(toolRow('left').interrupted, isTrue);
+    expect(toolRow('left').failed, isFalse);
+    expect(toolRow('ok').running, isFalse);
+    expect(toolRow('ok').interrupted, isFalse);
+    expect(toolRow('ok').failed, isFalse);
+    expect(toolRow('bad').running, isFalse);
+    expect(toolRow('bad').failed, isTrue);
+    expect(toolRow('bad').interrupted, isFalse);
+
+    // A late re-emitted tool_use cannot look alive or clear the outcome.
+    emit(toolCall('left'));
+    expect(toolRow('left').running, isFalse);
+    expect(toolRow('left').interrupted, isTrue);
+    expect(toolRow('left').failed, isFalse);
+  });
+
+  test(
+    'disconnect interrupts dangling tools and keeps finished ones',
+    () async {
+      chat.act('send', 'run');
+      emit(toolCall('done'));
+      emit(toolCall('open'));
+      emit(toolResult('done'));
+      expect(toolRow('open').running, isTrue);
+      await events.close();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(toolRow('open').running, isFalse);
+      expect(toolRow('open').interrupted, isTrue);
+      expect(toolRow('open').failed, isFalse);
+      expect(toolRow('done').running, isFalse);
+      expect(toolRow('done').interrupted, isFalse);
+      expect(toolRow('done').failed, isFalse);
+    },
+  );
 }

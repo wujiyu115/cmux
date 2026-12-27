@@ -718,4 +718,207 @@ void main() {
     expect(restored.agents.single.title, agent.title);
     expect(restored.agents.single.phase, agent.phase);
   });
+
+  test('mixed, repeated and late IDs retain separate subagent results', () {
+    final progress = PiToolProgress();
+    progress.onRecord(_start('s', 'subagent'));
+    void frame(List<String> ids, {String? failed}) {
+      progress.onRecord(
+        _update(
+          's',
+          'subagent',
+          details: {
+            'results': [
+              for (final id in ids)
+                {
+                  if (id.isNotEmpty) 'id': id,
+                  'agent': 'reviewer',
+                  'status': id == failed ? 'failed' : 'running',
+                },
+            ],
+          },
+        ),
+      );
+    }
+
+    frame(['a', '', 'a']);
+    final original = _agents(progress).map((a) => a.id).toList();
+    expect(original.toSet(), hasLength(3));
+    frame(['a', 'b', 'a']);
+    frame(['b', 'a', 'a'], failed: 'b');
+    expect(_agents(progress).map((a) => a.id), original);
+    expect(
+      _agents(
+        progress,
+      ).singleWhere((a) => a.phase == ChatWorkflowPhase.failed).id,
+      original[1],
+    );
+  });
+
+  test('details.results entries keep their rows when ids appear later', () {
+    final progress = PiToolProgress();
+    progress.onRecord(
+      _start('call_s', 'subagent', args: {'prompt': 'audit the diff'}),
+    );
+    progress.onRecord(
+      _update(
+        'call_s',
+        'subagent',
+        details: {
+          'results': [
+            {
+              'agent': 'code-reviewer',
+              'description': 'review the diff',
+              'status': 'running',
+            },
+            {
+              'agent': 'tester',
+              'description': 'run the suite',
+              'status': 'pending',
+            },
+          ],
+        },
+      ),
+    );
+    expect(_agents(progress).map((a) => a.id), ['call_s#0', 'call_s#1']);
+
+    // The same two agents now carry ids: still two rows, in place.
+    progress.onRecord(
+      _end(
+        'call_s',
+        'subagent',
+        details: {
+          'results': [
+            {'id': 'a1', 'agent': 'code-reviewer', 'status': 'completed'},
+            {'id': 'a2', 'agent': 'tester', 'status': 'completed'},
+          ],
+        },
+      ),
+    );
+    final agents = _agents(progress);
+    expect(agents.map((a) => a.id), ['call_s#0', 'call_s#1']);
+    expect(agents.map((a) => a.type), ['code-reviewer', 'tester']);
+    expect(agents.every((a) => a.phase == ChatWorkflowPhase.completed), isTrue);
+  });
+
+  test('details.results entries that lose their id keep their row', () {
+    final progress = PiToolProgress();
+    progress.onRecord(_start('call_t', 'subagent'));
+    progress.onRecord(
+      _update(
+        'call_t',
+        'subagent',
+        details: {
+          'results': [
+            {'id': 'a1', 'description': 'review', 'status': 'running'},
+            {'id': 'a2', 'description': 'test', 'status': 'running'},
+          ],
+        },
+      ),
+    );
+    progress.onRecord(
+      _end(
+        'call_t',
+        'subagent',
+        details: {
+          'results': [
+            {'description': 'review', 'status': 'completed'},
+            {'description': 'test', 'status': 'completed'},
+          ],
+        },
+      ),
+    );
+    final agents = _agents(progress);
+    expect(agents.map((a) => a.id), ['call_t#a1', 'call_t#a2']);
+    expect(agents.every((a) => a.phase == ChatWorkflowPhase.completed), isTrue);
+  });
+
+  test('an explicit abort status stops a tool result', () {
+    final progress = PiToolProgress();
+    progress.onRecord(_start('call_1', 'bash'));
+    expect(
+      progress.onRecord(
+        _end('call_1', 'bash', details: {'status': 'aborted'}, durationMs: 400),
+      ),
+      isTrue,
+    );
+    final agent = _one(progress);
+    expect(agent.phase, ChatWorkflowPhase.stopped);
+    expect(agent.usage?.durationMs, 400);
+
+    progress.onRecord(_start('call_2', 'bash'));
+    progress.onRecord(
+      _resultMessage('call_2', 'bash', details: {'aborted': true}),
+    );
+    expect(_agents(progress).last.phase, ChatWorkflowPhase.stopped);
+  });
+
+  test('a reported error wins over an abort status', () {
+    final progress = PiToolProgress();
+    progress.onRecord(_start('call_1', 'bash'));
+    progress.onRecord(
+      _end('call_1', 'bash', isError: true, details: {'status': 'aborted'}),
+    );
+    expect(_one(progress).phase, ChatWorkflowPhase.failed);
+  });
+
+  test('a completed or failed row is never relabelled stopped', () {
+    final progress = PiToolProgress();
+    progress.onRecord(_start('call_1', 'bash'));
+    progress.onRecord(_end('call_1', 'bash'));
+    progress.onRecord(_start('call_2', 'bash'));
+    progress.onRecord(_end('call_2', 'bash', isError: true));
+    progress.finish(aborted: true);
+
+    final agents = _agents(progress);
+    expect(agents.first.phase, ChatWorkflowPhase.completed);
+    expect(agents.last.phase, ChatWorkflowPhase.failed);
+    expect(progress.workflow!.active, isFalse);
+  });
+
+  test('an interrupted subagent stops instead of completing', () {
+    final progress = PiToolProgress();
+    progress.onRecord(_start('call_s', 'subagent'));
+    progress.onRecord(
+      _end(
+        'call_s',
+        'subagent',
+        details: {
+          'results': [
+            {
+              'id': 'a1',
+              'agent': 'reviewer',
+              'aborted': true,
+              'isError': false,
+            },
+            {'id': 'a2', 'agent': 'tester', 'status': 'completed'},
+          ],
+        },
+      ),
+    );
+    final agents = _agents(progress);
+    expect(agents.first.phase, ChatWorkflowPhase.stopped);
+    expect(agents.last.phase, ChatWorkflowPhase.completed);
+  });
+
+  test('a subagent that already finished keeps its outcome on abort', () {
+    final progress = PiToolProgress();
+    progress.onRecord(_start('call_s', 'subagent'));
+    progress.onRecord(
+      _update(
+        'call_s',
+        'subagent',
+        details: {
+          'results': [
+            {'id': 'a1', 'agent': 'reviewer', 'status': 'completed'},
+            {'id': 'a2', 'agent': 'tester', 'status': 'failed'},
+          ],
+        },
+      ),
+    );
+    progress.finish(aborted: true);
+    final agents = _agents(progress);
+    expect(agents.first.phase, ChatWorkflowPhase.completed);
+    expect(agents.last.phase, ChatWorkflowPhase.failed);
+  });
 }

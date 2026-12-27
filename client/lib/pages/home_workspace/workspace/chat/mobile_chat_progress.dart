@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../l10n/l10n_extensions.dart';
+import 'mobile_chat_breathing.dart';
 
 class MobileChatProgress extends StatefulWidget {
   const MobileChatProgress({
@@ -8,8 +9,10 @@ class MobileChatProgress extends StatefulWidget {
     required this.started,
     required this.foreground,
     this.activity,
+    this.now,
   });
   final DateTime? started;
+  final DateTime Function()? now;
   final Color foreground;
 
   /// What the running turn is doing right now (current tool/subagent).
@@ -42,7 +45,7 @@ class _MobileChatProgressState extends State<MobileChatProgress> {
   Widget build(BuildContext context) {
     final seconds = widget.started == null
         ? 0
-        : DateTime.now().difference(widget.started!).inSeconds;
+        : (widget.now ?? DateTime.now)().difference(widget.started!).inSeconds;
     final muted = widget.foreground.withValues(alpha: .59);
     final l = context.l10n;
     final activity = widget.activity?.trim() ?? '';
@@ -57,19 +60,14 @@ class _MobileChatProgressState extends State<MobileChatProgress> {
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Row(
         children: [
-          if (running)
-            Padding(
-              padding: const EdgeInsets.all(1.5),
-              child: SizedBox.square(
-                dimension: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.6,
-                  color: muted,
-                ),
-              ),
-            )
-          else
-            Icon(Icons.monitor_heart_outlined, size: 17, color: muted),
+          MobileChatBreathing(
+            active: running,
+            child: Icon(
+              running ? Icons.bolt_outlined : Icons.monitor_heart_outlined,
+              size: 17,
+              color: muted,
+            ),
+          ),
           const SizedBox(width: 8),
           Flexible(
             child: Text(

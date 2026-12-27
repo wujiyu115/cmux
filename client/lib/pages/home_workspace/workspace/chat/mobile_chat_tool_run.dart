@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_transcript_row.dart';
 import 'mobile_chat_duration.dart';
+import 'mobile_chat_breathing.dart';
+import 'mobile_tool_members.dart';
 
 /// Builds one row inside an expanded tool run.
 typedef MobileChatRowBuilder =
-    Widget Function(BuildContext context, ChatTranscriptRow row);
+    Widget Function(BuildContext context, ChatTranscriptRow row, int index);
 
 /// Orca-like mobile tool-call run: a single tappable header summarizing a
 /// consecutive group of tool rows, expanding into the rows themselves.
@@ -24,6 +26,7 @@ class MobileChatToolRun extends StatefulWidget {
     required this.foreground,
     required this.rowBuilder,
     this.active = false,
+    this.identity,
     this.now,
   });
 
@@ -37,6 +40,7 @@ class MobileChatToolRun extends StatefulWidget {
   /// calls no row is marked running, but the header stays live to avoid a
   /// running -> settled -> running flicker once the next call arrives.
   final bool active;
+  final String? identity;
 
   /// Clock override for tests; defaults to [DateTime.now].
   final DateTime Function()? now;
@@ -67,7 +71,11 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
     for (final row in widget.rows.reversed) {
       if (row.running) return row;
     }
-    return widget.active && widget.rows.isNotEmpty ? widget.rows.last : null;
+    final last = widget.rows.lastOrNull;
+    if (!widget.active || last == null || last.failed || last.interrupted) {
+      return null;
+    }
+    return last;
   }
 
   @override
@@ -93,10 +101,16 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
   /// Keeps the 1s tick alive only while a row is running, the tree is visible,
   /// and the widget owns a real running observation window.
   void _resync() {
+    final running = _runningRow;
+    if (_tickerEnabled &&
+        _timer != null &&
+        running?.id == _observedRowId &&
+        running?.running == true) {
+      return;
+    }
     _timer?.cancel();
     _timer = null;
-    final running = _runningRow;
-    if (running == null) {
+    if (running == null || !running.running) {
       _observedRowId = null;
       _observedAt = null;
       return;
@@ -119,6 +133,7 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
     final muted = widget.foreground.withValues(alpha: 0.62);
     final running = _runningRow;
     final failed = widget.rows.where((row) => row.failed).length;
+    final interrupted = widget.rows.where((r) => r.interrupted).length;
     final errorColor = scheme.error;
 
     final List<InlineSpan> spans;
@@ -127,7 +142,7 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
       final label = name.isEmpty
           ? l.mobileToolRunRunningGeneric
           : l.mobileToolRunRunning(name);
-      final started = running.at ?? _observedAt;
+      final started = running.running ? running.at ?? _observedAt : null;
       final seconds = started == null
           ? 0
           : _now().difference(started).inSeconds;
@@ -146,33 +161,34 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
       final summary = allCommands
           ? l.mobileToolRunCommands(count)
           : l.mobileToolRunTools(count);
-      spans = [
-        TextSpan(text: summary),
-        if (failed > 0) ...[
-          const TextSpan(text: ' · '),
-          TextSpan(
-            text: l.mobileToolRunFailed(failed),
-            style: TextStyle(color: errorColor),
-          ),
-        ],
-      ];
+      spans = [TextSpan(text: summary)];
     }
-
-    final Widget leading = running != null
-        ? Padding(
-            padding: const EdgeInsets.all(1.5),
-            child: SizedBox.square(
-              dimension: 14,
-              child: CircularProgressIndicator(strokeWidth: 1.6, color: muted),
-            ),
-          )
-        : ExcludeSemantics(
-            child: Icon(
-              failed > 0 ? Icons.error_outline : Icons.build_outlined,
-              size: 15,
-              color: failed > 0 ? errorColor : muted,
-            ),
-          );
+    if (failed > 0) {
+      spans.addAll([
+        const TextSpan(text: ' · '),
+        TextSpan(
+          text: l.mobileToolRunFailed(failed),
+          style: TextStyle(color: errorColor),
+        ),
+      ]);
+    }
+    if (interrupted > 0) {
+      spans.add(
+        TextSpan(text: ' · ${l.mobileToolRunInterrupted(interrupted)}'),
+      );
+    }
+    final icon = failed > 0
+        ? Icons.error_outline
+        : running == null && interrupted > 0
+        ? Icons.stop_circle_outlined
+        : _commandTools.contains(running?.toolName.trim().toLowerCase())
+        ? Icons.terminal
+        : Icons.build_outlined;
+    final leading = Icon(
+      icon,
+      size: 16,
+      color: failed > 0 ? errorColor : muted,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -185,19 +201,28 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
-                leading,
-                const SizedBox(width: 8),
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(children: spans),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      color: running != null
-                          ? widget.foreground.withValues(alpha: 0.82)
-                          : muted,
+                  child: MobileChatBreathing(
+                    active: running != null,
+                    child: Row(
+                      children: [
+                        leading,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(children: spans),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.35,
+                              color: running != null
+                                  ? widget.foreground.withValues(alpha: 0.82)
+                                  : muted,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -216,17 +241,30 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
         if (widget.expanded)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < widget.rows.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 4),
-                  KeyedSubtree(
-                    key: ValueKey('mobileToolRunRow.${widget.rows[i].id}'),
-                    child: widget.rowBuilder(context, widget.rows[i]),
-                  ),
+            child: MobileToolMembers(
+              identity: widget.identity ?? widget.rows.first.id,
+              startsAtEnd: running != null || failed > 0,
+              followKey: Object.hash(
+                widget.rows.length,
+                failed,
+                interrupted,
+                running?.id,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < widget.rows.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 4),
+                    KeyedSubtree(
+                      key: ValueKey(i),
+                      child: KeyedSubtree(
+                        key: ValueKey('mobileToolRunRow.${widget.rows[i].id}'),
+                        child: widget.rowBuilder(context, widget.rows[i], i),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
       ],

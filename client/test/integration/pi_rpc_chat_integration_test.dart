@@ -209,6 +209,8 @@ Future<void> _runTurn() async {
   expect(tool.toolName, 'ask_probe');
   expect(tool.text, 'confirmed');
   expect(tool.running, isFalse);
+  expect(tool.failed, isFalse);
+  expect(tool.interrupted, isFalse);
   // Exactly one first model call (text + tool call) and one after the tool
   // result: the UI question was answered by the real extension tool.
   expect(provider.requests, hasLength(2));
@@ -274,6 +276,13 @@ Future<void> _runTurn() async {
   expect(restoredSnapshot.controls!.failed, isFalse);
   expect(restoredSnapshot.controls!.ready, isTrue);
   expect(restoredSnapshot.sessionId, id);
+  final restoredTool = restoredSnapshot.rows.singleWhere(
+    (row) => row.kind == ChatTranscriptRowKind.tool,
+  );
+  expect(restoredTool.text, tool.text);
+  expect(restoredTool.interrupted, isFalse);
+  expect(restoredTool.failed, isFalse);
+  expect(restoredTool.running, isFalse);
   expect(
     restoredSnapshot.rows
         .where((row) => row.kind == ChatTranscriptRowKind.user)

@@ -49,7 +49,7 @@ Widget _run({
       onToggle: onToggle ?? () {},
       foreground: _fg,
       now: now,
-      rowBuilder: (context, row) =>
+      rowBuilder: (context, row, index) =>
           SizedBox(height: 20, child: Text('child ${row.id}')),
     ),
   ),
@@ -115,7 +115,8 @@ void main() {
     await tester.pumpWidget(_run(rows: rows, now: () => now, expanded: true));
 
     expect(_plain(tester, 't1'), 'Running Bash · 2s');
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.terminal), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
 
     now = start.add(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 1));

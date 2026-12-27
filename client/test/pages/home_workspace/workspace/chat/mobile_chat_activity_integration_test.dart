@@ -61,7 +61,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('Running Edit'), findsNWidgets(2));
+      expect(find.textContaining('Running Edit'), findsOneWidget);
       expect(find.byKey(const ValueKey('mobileToolRunRow.t1')), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('mobileToolRun.t1')));
@@ -98,7 +98,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.build_outlined), findsNothing);
+    expect(find.textContaining('Ran 2 tools'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

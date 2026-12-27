@@ -494,4 +494,111 @@ void main() {
     expect(chat.act('send', 'no'), isFalse);
     expect(calls.length, 1);
   });
+
+  ChatTranscriptRow toolRow(String command) =>
+      state().rows.singleWhere((r) => r.detail == command);
+
+  test(
+    'explicit cancelled items are interrupted and failures win conflicts',
+    () {
+      begin();
+      void complete(Map<String, Object?> item) =>
+          notify('item/completed', {'item': item});
+      complete({
+        'type': 'commandExecution',
+        'id': 'a',
+        'command': 'stop me',
+        'status': 'cancelled',
+      });
+      complete({
+        'type': 'commandExecution',
+        'id': 'b',
+        'command': 'declined',
+        'status': 'failed',
+        'interrupted': true,
+      });
+      complete({
+        'type': 'commandExecution',
+        'id': 'c',
+        'command': 'ok',
+        'status': 'completed',
+        'exitCode': 0,
+      });
+      expect(toolRow('stop me').running, isFalse);
+      expect(toolRow('stop me').interrupted, isTrue);
+      expect(toolRow('stop me').failed, isFalse);
+      expect(toolRow('declined').running, isFalse);
+      expect(toolRow('declined').failed, isTrue);
+      expect(toolRow('declined').interrupted, isFalse);
+      expect(toolRow('ok').running, isFalse);
+      expect(toolRow('ok').interrupted, isFalse);
+      expect(toolRow('ok').failed, isFalse);
+    },
+  );
+
+  test('turn outcome interrupts dangling tools and keeps finished ones', () {
+    begin();
+    const open = {'type': 'commandExecution', 'id': 'x', 'command': 'sleep'};
+    notify('item/started', {'item': open});
+    notify('item/completed', {
+      'item': {
+        'type': 'commandExecution',
+        'id': 'y',
+        'command': 'ok',
+        'status': 'completed',
+        'exitCode': 0,
+      },
+    });
+    notify('item/completed', {
+      'item': {
+        'type': 'commandExecution',
+        'id': 'z',
+        'command': 'bad',
+        'status': 'failed',
+        'exitCode': 1,
+      },
+    });
+    expect(toolRow('sleep').running, isTrue);
+    expect(toolRow('sleep').interrupted, isFalse);
+    notify('turn/completed', {
+      'turn': {'id': 'turn', 'status': 'interrupted'},
+    });
+    expect(state().busy, isFalse);
+    expect(toolRow('sleep').running, isFalse);
+    expect(toolRow('sleep').interrupted, isTrue);
+    expect(toolRow('sleep').failed, isFalse);
+    expect(toolRow('ok').running, isFalse);
+    expect(toolRow('ok').interrupted, isFalse);
+    expect(toolRow('ok').failed, isFalse);
+    expect(toolRow('bad').running, isFalse);
+    expect(toolRow('bad').failed, isTrue);
+    expect(toolRow('bad').interrupted, isFalse);
+  });
+
+  test(
+    'disconnect interrupts dangling tools and keeps finished ones',
+    () async {
+      begin();
+      notify('item/started', {
+        'item': {'type': 'commandExecution', 'id': 'x', 'command': 'sleep'},
+      });
+      notify('item/completed', {
+        'item': {
+          'type': 'commandExecution',
+          'id': 'y',
+          'command': 'bad',
+          'status': 'failed',
+        },
+      });
+      await events.close();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(state().controls!.failed, isTrue);
+      expect(toolRow('sleep').running, isFalse);
+      expect(toolRow('sleep').interrupted, isTrue);
+      expect(toolRow('sleep').failed, isFalse);
+      expect(toolRow('bad').running, isFalse);
+      expect(toolRow('bad').failed, isTrue);
+      expect(toolRow('bad').interrupted, isFalse);
+    },
+  );
 }

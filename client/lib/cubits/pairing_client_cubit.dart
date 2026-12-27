@@ -9,6 +9,7 @@ import '../models/pane_mode.dart';
 import '../repositories/pairing_settings_repository.dart';
 import '../services/chat/agent_activity.dart';
 import '../services/chat/mobile_chat_drafts.dart';
+import '../services/chat/mobile_chat_disclosures.dart';
 import '../services/pairing/agent_notice_message.dart';
 import '../services/pairing/local_lan_ip.dart';
 import '../services/pairing/pairing_client.dart';
@@ -977,6 +978,8 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   int _openTicket = 0;
   MobileChatDrafts _chatDrafts = MobileChatDrafts();
   MobileChatDrafts get chatDrafts => _chatDrafts;
+  MobileChatDisclosures _disclosures = MobileChatDisclosures();
+  MobileChatDisclosures get chatDisclosures => _disclosures;
 
   Future<bool> switchChatAgent(
     String source,
@@ -1472,6 +1475,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   void _disposeClientSync() {
     _chatDrafts = MobileChatDrafts();
+    _disclosures = MobileChatDisclosures();
     _pendingChatsSub?.cancel();
     _pendingChatsSub = null;
     _activitiesSub?.cancel();
@@ -1493,6 +1497,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
 
   Future<void> _disposeClient() async {
     _chatDrafts = MobileChatDrafts();
+    _disclosures = MobileChatDisclosures();
     _pendingChatsSub?.cancel();
     _pendingChatsSub = null;
     _activitiesSub?.cancel();

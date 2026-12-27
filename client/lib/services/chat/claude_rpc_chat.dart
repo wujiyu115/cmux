@@ -4,6 +4,7 @@ import 'chat_transcript_row.dart';
 import 'chat_workflow_tracker.dart';
 import 'rpc_chat.dart';
 import 'streaming_agent_chat.dart';
+import 'tool_interruption.dart';
 
 /// Claude Code stream-json. Only the current tool invocation can be allowed.
 class ClaudeRpcChat extends StreamingAgentChat {
@@ -169,14 +170,17 @@ class ClaudeRpcChat extends StreamingAgentChat {
           final key = 'tool-${b['id']}';
           _toolStarted.putIfAbsent(key, _now);
           final previous = rows[key];
+          final interrupted =
+              toolWasInterrupted(b) || (previous?.interrupted ?? false);
           rows[key] = ChatTranscriptRow(
             id: key,
             kind: ChatTranscriptRowKind.tool,
             toolName: b['name'] as String,
             detail: jsonEncode(b['input']),
-            running: true,
-            // The same call can be re-emitted while the turn streams; a known
-            // failure or duration stays.
+            // The same call can be re-emitted while the turn streams; a
+            // known failure, interruption, success or duration stays.
+            running: previous?.running ?? true,
+            interrupted: interrupted,
             failed: previous?.failed ?? false,
             durationMs: previous?.durationMs,
           );
@@ -210,6 +214,7 @@ class ClaudeRpcChat extends StreamingAgentChat {
             text: text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
             running: false,
             failed: b['is_error'] == true,
+            interrupted: toolWasInterrupted(b),
             durationMs: _takeElapsed(key),
           );
       }

@@ -8,6 +8,7 @@ import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_transcript_row.dart';
 import 'chat_markdown.dart';
 import 'mobile_chat_duration.dart';
+import 'mobile_chat_breathing.dart';
 
 /// One transcript row drawn for the phone/tablet chat surface.
 ///
@@ -218,7 +219,7 @@ class MobileChatRow extends StatelessWidget {
   }
 
   /// One-line tool row: name plus target preview, optional duration/error, and
-  /// a detail body on expand. A running call keeps its spinner; a failed call
+  /// a detail body on expand. A running call pulses its icon. A failed call
   /// keeps the error tone even while collapsed.
   Widget _buildTool(BuildContext context) {
     final l = context.l10n;
@@ -242,11 +243,18 @@ class MobileChatRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
-                ExcludeSemantics(
-                  child: Icon(
-                    failed ? Icons.error_outline : Icons.build_outlined,
-                    size: _toolIconSize,
-                    color: tone,
+                MobileChatBreathing(
+                  active: row.running,
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      failed
+                          ? Icons.error_outline
+                          : row.interrupted
+                          ? Icons.stop_circle_outlined
+                          : Icons.build_outlined,
+                      size: _toolIconSize,
+                      color: tone,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -268,6 +276,8 @@ class MobileChatRow extends StatelessWidget {
                               color: foreground.withValues(alpha: 0.45),
                             ),
                           ),
+                        if (row.interrupted)
+                          TextSpan(text: ' · ${l.mobileToolInterrupted}'),
                         if (failed)
                           TextSpan(
                             text: ' · ${l.chatWorkflowFailed}',
@@ -287,19 +297,7 @@ class MobileChatRow extends StatelessWidget {
                       style: base.copyWith(fontSize: 11),
                     ),
                   ),
-                if (row.running)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.6,
-                        color: scheme.primary,
-                      ),
-                    ),
-                  )
-                else if (hasBody)
+                if (!row.running && hasBody)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: ExcludeSemantics(
@@ -314,6 +312,13 @@ class MobileChatRow extends StatelessWidget {
             ),
           ),
         ),
+        if (!expanded && failed && hasBody)
+          Text(
+            row.text.trimRight().split('\n').last,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: base.copyWith(color: scheme.error),
+          ),
         if (expanded && hasBody)
           Container(
             margin: const EdgeInsets.only(top: 6),

@@ -749,6 +749,7 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                           transcript: _chatRows,
                           mobile: true,
                           mobileDrafts: cubit.chatDrafts,
+                          mobileDisclosures: cubit.chatDisclosures,
                           loadAgentOptions: _workbench && !offline && id != null
                               ? () async {
                                   final result = await cubit.workbench(

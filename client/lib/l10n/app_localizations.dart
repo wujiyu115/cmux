@@ -7771,6 +7771,24 @@ abstract class AppLocalizations {
   /// **'Subagent running'**
   String get mobileSubagentWorking;
 
+  /// No description provided for @mobileSubagentsLive.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} subagents'**
+  String mobileSubagentsLive(int count);
+
+  /// No description provided for @mobileToolInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get mobileToolInterrupted;
+
+  /// No description provided for @mobileToolRunInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} interrupted'**
+  String mobileToolRunInterrupted(int count);
+
   /// No description provided for @mobileChatSessions.
   ///
   /// In en, this message translates to:

@@ -727,6 +727,498 @@ void main() {
     });
   });
 
+  group('structured interruption', () {
+    const pi = PiChatTranscriptParser();
+
+    test(
+      'Claude explicit tool_result interruption is distinct from failure',
+      () {
+        final rows = parser.parse(
+          _jsonl([
+            {
+              'type': 'assistant',
+              'message': {
+                'id': 'msg_1',
+                'content': [
+                  _toolUse('t1', 'Bash', {'command': 'sleep 60'}),
+                ],
+              },
+            },
+            {
+              'type': 'user',
+              'uuid': 'u1',
+              'toolUseResult': {'interrupted': true, 'durationMs': 2400},
+              'message': {
+                'role': 'user',
+                'content': [
+                  {
+                    'type': 'tool_result',
+                    'tool_use_id': 't1',
+                    'interrupted': true,
+                    'content': 'Command aborted',
+                  },
+                ],
+              },
+            },
+          ]),
+        );
+
+        final tool = rows.single;
+        expect(tool.failed, isFalse);
+        expect(tool.interrupted, isTrue);
+        expect(tool.running, isFalse);
+        expect(tool.durationMs, 2400);
+        expect(tool.text, 'Command aborted');
+      },
+    );
+
+    test('Claude failure wins over an interruption marker', () {
+      final rows = parser.parse(
+        _jsonl([
+          {
+            'type': 'assistant',
+            'message': {
+              'id': 'msg_1',
+              'content': [
+                _toolUse('t1', 'Bash', {'command': 'false'}),
+              ],
+            },
+          },
+          {
+            'type': 'user',
+            'message': {
+              'content': [
+                {
+                  'type': 'tool_result',
+                  'tool_use_id': 't1',
+                  'is_error': true,
+                  'status': 'aborted',
+                  'durationMs': 1800,
+                  'content': 'exit 1',
+                },
+              ],
+            },
+          },
+        ]),
+      );
+
+      expect(rows.single.failed, isTrue);
+      expect(rows.single.interrupted, isFalse);
+      expect(rows.single.running, isFalse);
+      expect(rows.single.durationMs, 1800);
+    });
+
+    test('Claude output text mentioning abort is not an interruption', () {
+      final rows = parser.parse(
+        _jsonl([
+          {
+            'type': 'assistant',
+            'message': {
+              'id': 'msg_1',
+              'content': [
+                _toolUse('t1', 'Bash', {'command': 'echo aborted'}),
+              ],
+            },
+          },
+          {
+            'type': 'user',
+            'message': {
+              'content': [
+                {
+                  'type': 'tool_result',
+                  'tool_use_id': 't1',
+                  'content': 'Command aborted',
+                },
+              ],
+            },
+          },
+        ]),
+      );
+
+      expect(rows.single.failed, isFalse);
+      expect(rows.single.interrupted, isFalse);
+      expect(rows.single.running, isFalse);
+    });
+
+    test('Claude reused tool ids keep distinct calls and pair in order', () {
+      final rows = parser.parse(
+        _jsonl([
+          {
+            'type': 'assistant',
+            'message': {
+              'id': 'm1',
+              'content': [
+                _toolUse('t1', 'Bash', {'command': 'first'}),
+              ],
+            },
+          },
+          {
+            'type': 'assistant',
+            'message': {
+              'id': 'm2',
+              'content': [
+                _toolUse('t1', 'Bash', {'command': 'second'}),
+              ],
+            },
+          },
+          {
+            'type': 'user',
+            'message': {
+              'content': [
+                {
+                  'type': 'tool_result',
+                  'tool_use_id': 't1',
+                  'interrupted': true,
+                  'content': 'one',
+                },
+              ],
+            },
+          },
+          {
+            'type': 'user',
+            'message': {
+              'content': [
+                {'type': 'tool_result', 'tool_use_id': 't1', 'content': 'two'},
+              ],
+            },
+          },
+        ]),
+      );
+
+      expect(rows, hasLength(2));
+      expect(rows.map((r) => r.id).toSet(), hasLength(2));
+      expect(rows[0].text, 'one');
+      expect(rows[0].interrupted, isTrue);
+      expect(rows[0].running, isFalse);
+      expect(rows[1].text, 'two');
+      expect(rows[1].interrupted, isFalse);
+      expect(rows[1].running, isFalse);
+    });
+
+    test(
+      'Pi structured interruption carries duration and stays non-failed',
+      () {
+        final rows = pi.parse(
+          _jsonl([
+            {
+              'type': 'message',
+              'id': 'c1',
+              'message': {
+                'role': 'assistant',
+                'content': [
+                  {
+                    'type': 'toolCall',
+                    'id': 'call_1',
+                    'name': 'bash',
+                    'arguments': {'command': 'sleep 60'},
+                  },
+                ],
+              },
+            },
+            {
+              'type': 'message',
+              'id': 'c2',
+              'message': {
+                'role': 'toolResult',
+                'toolCallId': 'call_1',
+                'status': 'aborted',
+                'durationMs': 3200,
+                'content': <Object?>[],
+              },
+            },
+          ]),
+        );
+
+        expect(rows.single.failed, isFalse);
+        expect(rows.single.interrupted, isTrue);
+        expect(rows.single.running, isFalse);
+        expect(rows.single.durationMs, 3200);
+      },
+    );
+
+    test(
+      'Pi isError with aborted output text stays failed and not interrupted',
+      () {
+        final rows = pi.parse(
+          _jsonl([
+            {
+              'type': 'message',
+              'id': 'c1',
+              'message': {
+                'role': 'assistant',
+                'content': [
+                  {'type': 'toolCall', 'id': 'call_1', 'name': 'bash'},
+                ],
+              },
+            },
+            {
+              'type': 'message',
+              'id': 'c2',
+              'message': {
+                'role': 'toolResult',
+                'toolCallId': 'call_1',
+                'isError': true,
+                'content': [
+                  {'type': 'text', 'text': 'Command aborted'},
+                ],
+              },
+            },
+          ]),
+        );
+
+        expect(rows.single.failed, isTrue);
+        expect(rows.single.interrupted, isFalse);
+        expect(rows.single.running, isFalse);
+      },
+    );
+
+    test('Pi aborted assistant stop reason interrupts open calls', () {
+      final rows = pi.parse(
+        _jsonl([
+          {
+            'type': 'message',
+            'id': 'c1',
+            'message': {
+              'role': 'assistant',
+              'stopReason': 'toolUse',
+              'content': [
+                {'type': 'toolCall', 'id': 'call_1', 'name': 'bash'},
+              ],
+            },
+          },
+          {
+            'type': 'message',
+            'id': 'c2',
+            'message': {
+              'role': 'assistant',
+              'stopReason': 'aborted',
+              'content': <Object?>[],
+            },
+          },
+        ]),
+      );
+
+      expect(rows.single.failed, isFalse);
+      expect(rows.single.interrupted, isTrue);
+      expect(rows.single.running, isFalse);
+    });
+
+    test('Pi parseHistory keeps interruption, duration and repeated ids', () {
+      final rows = pi.parseHistory([
+        {
+          'role': 'assistant',
+          'content': [
+            {'type': 'toolCall', 'id': 't', 'name': 'bash', 'arguments': {}},
+          ],
+        },
+        {
+          'role': 'toolResult',
+          'toolCallId': 't',
+          'status': 'cancelled',
+          'durationMs': 1500,
+          'content': 'first cancelled',
+        },
+        {
+          'role': 'assistant',
+          'content': [
+            {'type': 'toolCall', 'id': 't', 'name': 'bash', 'arguments': {}},
+          ],
+        },
+        {'role': 'toolResult', 'toolCallId': 't', 'content': 'second ok'},
+      ]);
+
+      expect(rows, hasLength(2));
+      expect(rows.map((r) => r.id).toSet(), hasLength(2));
+      expect(rows[0].interrupted, isTrue);
+      expect(rows[0].failed, isFalse);
+      expect(rows[0].durationMs, 1500);
+      expect(rows[0].text, 'first cancelled');
+      expect(rows[0].running, isFalse);
+      expect(rows[1].interrupted, isFalse);
+      expect(rows[1].text, 'second ok');
+      expect(rows[1].running, isFalse);
+    });
+
+    test('Codex explicit result status is interrupted, not failed', () {
+      final parser = chatTranscriptParserFor(AgentCliFamily.codex)!;
+      final rows = parser.parse(
+        _jsonl([
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call',
+              'name': 'shell_command',
+              'call_id': 'c1',
+              'arguments': '{"command":"sleep 60"}',
+            },
+          },
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call_output',
+              'call_id': 'c1',
+              'status': 'interrupted',
+              'durationMs': 4100,
+              'output': '',
+            },
+          },
+        ]),
+      );
+
+      expect(rows.single.failed, isFalse);
+      expect(rows.single.interrupted, isTrue);
+      expect(rows.single.running, isFalse);
+      expect(rows.single.durationMs, 4100);
+    });
+
+    test('Codex turn_aborted interrupts open tools and failure wins', () {
+      final parser = chatTranscriptParserFor(AgentCliFamily.codex)!;
+      final rows = parser.parse(
+        _jsonl([
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call',
+              'name': 'shell_command',
+              'call_id': 'open',
+              'arguments': '{"command":"sleep 60"}',
+            },
+          },
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call',
+              'name': 'shell_command',
+              'call_id': 'failed',
+              'arguments': '{"command":"false"}',
+            },
+          },
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call_output',
+              'call_id': 'failed',
+              'status': 'failed',
+              'output': 'exit 1',
+            },
+          },
+          {
+            'type': 'event_msg',
+            'payload': {
+              'type': 'turn_aborted',
+              'turn_id': 'turn',
+              'reason': 'interrupted',
+              'duration_ms': 26497,
+            },
+          },
+        ]),
+      );
+
+      expect(rows[0].interrupted, isTrue);
+      expect(rows[0].failed, isFalse);
+      expect(rows[0].running, isFalse);
+      expect(rows[0].durationMs, isNull);
+      expect(rows[1].failed, isTrue);
+      expect(rows[1].interrupted, isFalse);
+    });
+
+    test('Codex duplicate call ids stay distinct and replay keeps state', () {
+      final parser = chatTranscriptParserFor(AgentCliFamily.codex)!;
+      final rows = parser.parse(
+        _jsonl([
+          {
+            'type': 'response_item',
+            'timestamp': '2026-11-09T10:00:00.000Z',
+            'payload': {
+              'type': 'function_call',
+              'name': 'shell_command',
+              'call_id': 'same',
+              'arguments': '{"command":"one"}',
+            },
+          },
+          // Replay of the still-open call record: no duplicate row.
+          {
+            'type': 'response_item',
+            'timestamp': '2026-11-09T10:00:00.100Z',
+            'payload': {
+              'type': 'function_call',
+              'name': 'shell_command',
+              'call_id': 'same',
+              'arguments': '{"command":"one"}',
+            },
+          },
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call_output',
+              'call_id': 'same',
+              'status': 'cancelled',
+              'output': 'one stopped',
+            },
+          },
+          // The same provider id reused later is a new, distinct call.
+          {
+            'type': 'response_item',
+            'timestamp': '2026-11-09T10:01:00.000Z',
+            'payload': {
+              'type': 'function_call',
+              'name': 'shell_command',
+              'call_id': 'same',
+              'arguments': '{"command":"two"}',
+            },
+          },
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call_output',
+              'call_id': 'same',
+              'output': 'two ok',
+            },
+          },
+        ]),
+      );
+
+      expect(rows, hasLength(2));
+      expect(rows.map((r) => r.id).toSet(), hasLength(2));
+      expect(rows[0].text, 'one stopped');
+      expect(rows[0].interrupted, isTrue);
+      expect(rows[0].failed, isFalse);
+      expect(rows[0].running, isFalse);
+      expect(rows[1].text, 'two ok');
+      expect(rows[1].interrupted, isFalse);
+      expect(rows[1].running, isFalse);
+    });
+
+    test('Codex output text mentioning abort is not an interruption', () {
+      final parser = chatTranscriptParserFor(AgentCliFamily.codex)!;
+      final rows = parser.parse(
+        _jsonl([
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call',
+              'name': 'shell_command',
+              'call_id': 'c1',
+              'arguments': '{"command":"echo aborted"}',
+            },
+          },
+          {
+            'type': 'response_item',
+            'payload': {
+              'type': 'function_call_output',
+              'call_id': 'c1',
+              'output': 'aborted',
+            },
+          },
+        ]),
+      );
+
+      expect(rows.single.interrupted, isFalse);
+      expect(rows.single.failed, isFalse);
+      expect(rows.single.running, isFalse);
+    });
+  });
+
   test('rows round-trip through the wire form', () {
     final row = ChatTranscriptRow(
       id: 'msg_1#tool:t1',

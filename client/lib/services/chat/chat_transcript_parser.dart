@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../cli/sessions/agent_cli_sessions.dart';
 import 'chat_transcript_row.dart';
+import 'tool_interruption.dart';
 
 part 'codex_chat_transcript_parser.dart';
 part 'opencode_chat_transcript_parser.dart';
@@ -57,7 +58,7 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
   @override
   List<ChatTranscriptRow> parse(List<int> bytes) {
     final rows = <ChatTranscriptRow>[];
-    final openTools = <String, int>{};
+    final openTools = <String, List<int>>{};
 
     for (final line in _jsonLines(bytes)) {
       // Subagent traffic belongs to the subagent's own conversation.
@@ -85,10 +86,11 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
     }
 
     // A tool call with no result yet is still running.
-    for (final entry in openTools.entries) {
-      final index = entry.value;
-      if (index < 0 || index >= rows.length) continue;
-      rows[index] = rows[index].copyWith(running: true);
+    for (final indices in openTools.values) {
+      for (final index in indices) {
+        if (index < 0 || index >= rows.length) continue;
+        rows[index] = rows[index].copyWith(running: true);
+      }
     }
     return rows;
   }
@@ -97,7 +99,7 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
     Map<String, Object?> line,
     DateTime? at,
     List<ChatTranscriptRow> rows,
-    Map<String, int> openTools,
+    Map<String, List<int>> openTools,
   ) {
     final message = line['message'];
     if (message is! Map<String, Object?>) return;
@@ -117,6 +119,9 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
       return;
     }
     if (content is! List) return;
+    final toolResultCount = content
+        .where((block) => block is Map && block['type'] == 'tool_result')
+        .length;
     var index = 0;
     for (final block in content) {
       if (block is! Map<String, Object?>) continue;
@@ -135,13 +140,24 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
           );
         case 'tool_result':
           final toolUseId = _asString(block['tool_use_id']);
-          final rowIndex = openTools.remove(toolUseId);
+          final rowIndex = _takeOpenTool(openTools, toolUseId);
           if (rowIndex == null) continue;
+          final metadata = _claudeToolUseResult(
+            line['toolUseResult'],
+            toolUseId,
+            single: toolResultCount == 1,
+          );
+          final failed = block['is_error'] == true || block['failed'] == true;
+          final interrupted =
+              !failed &&
+              (toolWasInterrupted(block) || toolWasInterrupted(metadata));
           final output = _toolResultText(block['content']);
           rows[rowIndex] = rows[rowIndex].copyWith(
             text: _clip(output, maxToolText),
             running: false,
-            failed: block['is_error'] == true,
+            failed: failed,
+            interrupted: interrupted,
+            durationMs: _explicitDurationMs(block, metadata),
           );
       }
       index++;
@@ -152,7 +168,7 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
     Map<String, Object?> line,
     DateTime? at,
     List<ChatTranscriptRow> rows,
-    Map<String, int> openTools,
+    Map<String, List<int>> openTools,
   ) {
     final message = line['message'];
     if (message is! Map<String, Object?>) return;
@@ -200,6 +216,7 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
       );
     }
 
+    var anonTools = 0;
     for (final block in content) {
       if (block is! Map<String, Object?>) continue;
       final type = _asString(block['type']);
@@ -219,7 +236,7 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
       flushRun();
       final toolId = _asString(block['id']);
       final row = ChatTranscriptRow(
-        id: '$baseId#tool:${toolId.isEmpty ? runIndex : toolId}',
+        id: '$baseId#tool:${toolId.isEmpty ? 'anon${anonTools++}' : toolId}',
         kind: ChatTranscriptRowKind.tool,
         toolName: _asString(block['name']),
         detail: _toolDetail(block['input']),
@@ -236,12 +253,13 @@ class ClaudeStyleChatTranscriptParser implements ChatTranscriptParser {
           detail: previous.detail,
           running: previous.running,
           failed: previous.failed,
+          interrupted: previous.interrupted,
           durationMs: previous.durationMs,
         );
-        if (previous.running) openTools[toolId] = existing;
+        if (previous.running) _enqueueOpenTool(openTools, toolId, existing);
       } else {
-        openTools[toolId] = rows.length;
         rows.add(row);
+        _enqueueOpenTool(openTools, toolId, rows.length - 1);
       }
     }
     flushRun();
@@ -297,21 +315,30 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
     int limit = 160,
   }) {
     final reversed = <ChatTranscriptRow>[];
-    final results = <String, Map<String, Object?>>{};
+    // Multiple results can share a provider call id; walking backwards means
+    // they are pushed newest-first and consumed last-first per open call.
+    final results = <String, List<Map<String, Object?>>>{};
     for (var i = messages.length - 1; i >= 0 && reversed.length < limit; i--) {
       final message = messages[i];
       if (message is! Map<String, Object?>) continue;
       if (message['role'] == 'toolResult') {
         final id = message['toolCallId'];
-        if (id is String) results[id] = message;
+        if (id is String && id.isNotEmpty) {
+          results.putIfAbsent(id, () => []).add(message);
+        }
         continue;
       }
       final rows = <ChatTranscriptRow>[];
-      final tools = <String, int>{};
+      final tools = <String, List<int>>{};
       _appendMessage({'id': 'history-$i', 'message': message}, rows, tools);
       for (final id in tools.keys.toList()) {
-        final result = results.remove(id);
-        if (result != null) _appendMessage({'message': result}, rows, tools);
+        final pending = results[id];
+        if (pending == null) continue;
+        while (pending.isNotEmpty && (tools[id]?.isNotEmpty ?? false)) {
+          final result = pending.removeLast();
+          _appendMessage({'message': result}, rows, tools);
+        }
+        if (pending.isEmpty) results.remove(id);
       }
       reversed.addAll(rows.reversed.take(limit - reversed.length));
     }
@@ -331,7 +358,7 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
   @override
   List<ChatTranscriptRow> parse(List<int> bytes) {
     final rows = <ChatTranscriptRow>[];
-    final openTools = <String, int>{};
+    final openTools = <String, List<int>>{};
 
     for (final line in _jsonLines(bytes)) {
       switch (line['type']) {
@@ -350,10 +377,11 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
     }
 
     // A call with no result entry yet is still running.
-    for (final entry in openTools.entries) {
-      final index = entry.value;
-      if (index < 0 || index >= rows.length) continue;
-      rows[index] = rows[index].copyWith(running: true);
+    for (final indices in openTools.values) {
+      for (final index in indices) {
+        if (index < 0 || index >= rows.length) continue;
+        rows[index] = rows[index].copyWith(running: true);
+      }
     }
     return rows;
   }
@@ -361,7 +389,7 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
   void _appendMessage(
     Map<String, Object?> line,
     List<ChatTranscriptRow> rows,
-    Map<String, int> openTools,
+    Map<String, List<int>> openTools,
   ) {
     final message = line['message'];
     if (message is! Map) return;
@@ -439,6 +467,7 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
           );
         }
 
+        var anonTools = 0;
         for (final block in content) {
           if (block is! Map) continue;
           final type = _asString(block['type']);
@@ -457,29 +486,57 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
           if (type != 'toolCall') continue;
           flushRun();
           final toolId = _asString(block['id']);
-          openTools[toolId] = rows.length;
-          rows.add(
-            ChatTranscriptRow(
-              id: '$baseId#tool:${toolId.isEmpty ? runIndex : toolId}',
-              kind: ChatTranscriptRowKind.tool,
-              toolName: _asString(block['name']),
-              detail: _toolDetail(block['arguments']),
-              running: true,
-              at: at,
-            ),
+          final row = ChatTranscriptRow(
+            id: '$baseId#tool:${toolId.isEmpty ? 'anon${anonTools++}' : toolId}',
+            kind: ChatTranscriptRowKind.tool,
+            toolName: _asString(block['name']),
+            detail: _toolDetail(block['arguments']),
+            running: true,
+            at: at,
           );
+          final existing = rows.indexWhere((r) => r.id == row.id);
+          if (existing >= 0) {
+            final previous = rows[existing];
+            rows[existing] = row.copyWith(
+              text: previous.text,
+              detail: previous.detail,
+              running: previous.running,
+              failed: previous.failed,
+              interrupted: previous.interrupted,
+              durationMs: previous.durationMs,
+            );
+            if (previous.running) {
+              _enqueueOpenTool(openTools, toolId, existing);
+            }
+          } else {
+            rows.add(row);
+            _enqueueOpenTool(openTools, toolId, rows.length - 1);
+          }
         }
         flushRun();
+        // A turn ended by the user/cancellation is an explicit structured
+        // interruption signal for calls that were still open.
+        final stopReason = _asString(message['stopReason']).toLowerCase();
+        if (isToolInterruptionStatus(stopReason)) {
+          _interruptOpenTools(rows, openTools);
+        }
       case 'toolResult':
         final toolId = _asString(message['toolCallId']);
-        final rowIndex = openTools.remove(toolId);
+        final rowIndex = _takeOpenTool(openTools, toolId);
         if (rowIndex == null) return;
         final output = _toolResultText(content);
-        final failed = message['isError'] == true;
+        final failed =
+            message['isError'] == true ||
+            message['is_error'] == true ||
+            message['failed'] == true;
+        final interrupted = !failed && toolWasInterrupted(message);
+        final durationMs = _explicitDurationMs(message, line);
         if (output.isEmpty) {
           rows[rowIndex] = rows[rowIndex].copyWith(
             running: false,
             failed: failed,
+            interrupted: interrupted,
+            durationMs: durationMs,
           );
           return;
         }
@@ -487,6 +544,8 @@ class PiChatTranscriptParser implements ChatTranscriptParser {
           text: _clip(output, maxToolText),
           running: false,
           failed: failed,
+          interrupted: interrupted,
+          durationMs: durationMs,
         );
     }
   }
@@ -563,6 +622,68 @@ String _clip(String value, int limit) {
   return collapsed.length > limit
       ? '${collapsed.substring(0, limit)}…'
       : collapsed;
+}
+
+/// Provider-supplied timing only. A missing or subsecond value is unknown.
+int? _explicitDurationMs([Map? primary, Map? metadata]) {
+  for (final source in [primary, metadata]) {
+    if (source == null) continue;
+    for (final key in const [
+      'durationMs',
+      'duration_ms',
+      'elapsedMs',
+      'elapsed_ms',
+      'duration',
+    ]) {
+      final value = ChatTranscriptRow.normalizeDurationMs(source[key]);
+      if (value != null) return value;
+    }
+  }
+  return null;
+}
+
+Map? _claudeToolUseResult(
+  Object? raw,
+  String toolUseId, {
+  required bool single,
+}) {
+  if (raw is! Map) return null;
+  if (single) return raw;
+  for (final key in const ['tool_use_id', 'toolUseId', 'toolUseID']) {
+    final id = _asString(raw[key]);
+    if (id.isNotEmpty) return id == toolUseId ? raw : null;
+  }
+  return null;
+}
+
+/// Open calls are queued per provider id: a reused id must keep each call's
+/// result distinct, and a streaming/replayed rewrite must not enqueue twice.
+void _enqueueOpenTool(Map<String, List<int>> openTools, String id, int index) {
+  if (id.isEmpty) return;
+  final queue = openTools.putIfAbsent(id, () => <int>[]);
+  if (!queue.contains(index)) queue.add(index);
+}
+
+int? _takeOpenTool(Map<String, List<int>> openTools, String id) {
+  if (id.isEmpty) return null;
+  final queue = openTools[id];
+  if (queue == null || queue.isEmpty) return null;
+  final index = queue.removeAt(0);
+  if (queue.isEmpty) openTools.remove(id);
+  return index;
+}
+
+void _interruptOpenTools(
+  List<ChatTranscriptRow> rows,
+  Map<String, List<int>> openTools,
+) {
+  for (final queue in openTools.values) {
+    for (final index in queue) {
+      if (index < 0 || index >= rows.length) continue;
+      rows[index] = rows[index].copyWith(running: false, interrupted: true);
+    }
+  }
+  openTools.clear();
 }
 
 List<Map<String, Object?>> _jsonLines(List<int> bytes) {

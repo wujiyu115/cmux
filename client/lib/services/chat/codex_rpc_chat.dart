@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'chat_transcript_row.dart';
+import 'tool_interruption.dart';
 import 'codex_interaction.dart';
 import 'codex_turn_items.dart';
 import 'rpc_chat.dart';
@@ -39,6 +40,7 @@ class CodexRpcChat extends RpcChat {
   /// only exposes a failure when the item carries one; otherwise the row stays
   /// optimistic.
   final _failures = <String, bool>{};
+  final _interruptions = <String, bool>{};
   final _durations = <String, int>{};
   int _seq = 0;
   String? _thread, _turn, _model, _error;
@@ -135,6 +137,7 @@ class CodexRpcChat extends RpcChat {
     if (item == null || id is! String || id.isEmpty) return;
     final rowId = jsonEncode([turn, id]);
     if (_itemFailed(item)) _failures[rowId] = true;
+    if (toolWasInterrupted(item)) _interruptions[rowId] = true;
     final duration = ChatTranscriptRow.normalizeDurationMs(
       item['durationMs'] ?? item['duration_ms'],
     );
@@ -153,7 +156,20 @@ class CodexRpcChat extends RpcChat {
   }
 
   void _finish() {
-    if (_turn != null) _items.finish(_turn!);
+    final current = _turn;
+    if (current != null) {
+      // A tool still running when its turn completes, aborts or disconnects
+      // never reported a result. Finished failed/successful rows stay put.
+      for (final row in _items.rows) {
+        if (!row.running || row.kind != ChatTranscriptRowKind.tool) continue;
+        if (_failures[row.id] == true) continue;
+        final decoded = jsonDecode(row.id);
+        if (decoded is List && decoded.isNotEmpty && decoded.first == current) {
+          _interruptions[row.id] = true;
+        }
+      }
+      _items.finish(current);
+    }
     _turn = null;
     _busy = _stopPending = false;
     _interactions.clear();
@@ -385,9 +401,12 @@ class CodexRpcChat extends RpcChat {
       sessionId: _thread,
       rows: [
         for (final row in _items.rows)
-          if (_failures[row.id] == true || _durations[row.id] != null)
+          if (_failures[row.id] == true ||
+              _interruptions[row.id] == true ||
+              _durations[row.id] != null)
             row.copyWith(
               failed: _failures[row.id] == true,
+              interrupted: _interruptions[row.id] == true,
               durationMs: _durations[row.id],
             )
           else

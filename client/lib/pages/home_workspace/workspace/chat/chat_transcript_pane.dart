@@ -9,6 +9,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_attachment.dart';
 import '../../../../services/chat/mobile_chat_drafts.dart';
+import '../../../../services/chat/mobile_chat_disclosures.dart';
 import '../../../../services/chat/chat_attachment_import.dart';
 import '../../../../services/chat/chat_find_controller.dart';
 import '../../../../services/chat/chat_find_index.dart';
@@ -56,6 +57,7 @@ class ChatTranscriptPane extends StatefulWidget {
     this.loadAgentOptions,
     this.switchAgent,
     this.mobileDrafts,
+    this.mobileDisclosures,
     required this.canSend,
     this.onAction,
     this.agentStarting = false,
@@ -86,6 +88,7 @@ class ChatTranscriptPane extends StatefulWidget {
   final Future<Map<String, Object?>> Function()? loadAgentOptions;
   final Future<bool> Function(MobileAgentChoice)? switchAgent;
   final MobileChatDrafts? mobileDrafts;
+  final MobileChatDisclosures? mobileDisclosures;
   final Widget? changes;
   final String? workspaceId, label;
   final Future<List<String>> Function(String)? searchFiles;
@@ -243,10 +246,9 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
   }
 
   final _expanded = <String>{};
-  // Mobile tool runs are identified by their first row id, stable while the
-  // run grows. A failed run opens automatically until the reader closes it.
-  final _openToolRuns = <String>{};
-  final _collapsedToolRuns = <String>{};
+  var _localDisclosures = MobileChatDisclosures();
+  MobileChatDisclosures get _disclosures =>
+      widget.mobileDisclosures ?? _localDisclosures;
 
   // In-transcript find. The query field and the find state outlive the bar so
   // closing it keeps both the user's query and the composer draft.
@@ -502,8 +504,7 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
       _files = const [];
       _sendingFiles = _picking = _badFile = false;
       _expanded.clear();
-      _openToolRuns.clear();
-      _collapsedToolRuns.clear();
+      _localDisclosures = MobileChatDisclosures();
       _sentImages.clear();
       _resetFind();
       widget.transcript.addListener(_onTranscriptChanged);
@@ -1040,26 +1041,12 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
 
     // On mobile, adjacent tool calls become one foldable run like Orca. Find
     // keeps rows flat so its reveal keys and index estimates stay exact.
-    final entries = <Object>[];
-    if (widget.mobile && !_findOpen) {
-      var i = 0;
-      while (i < snapshot.rows.length) {
-        final row = snapshot.rows[i];
-        if (row.kind != ChatTranscriptRowKind.tool) {
-          entries.add(row);
-          i++;
-          continue;
-        }
-        final run = <ChatTranscriptRow>[];
-        while (i < snapshot.rows.length &&
-            snapshot.rows[i].kind == ChatTranscriptRowKind.tool) {
-          run.add(snapshot.rows[i++]);
-        }
-        entries.add(_MobileToolRows(run));
-      }
-    } else {
-      entries.addAll(snapshot.rows);
-    }
+    final scope = widget.mobile
+        ? jsonEncode([widget.label, snapshot.family, snapshot.sessionId])
+        : '';
+    final entries = widget.mobile && !_findOpen
+        ? mobileTranscriptEntries(snapshot.rows, scope)
+        : snapshot.rows;
     final extra = (showWorkflow ? 1 : 0) + (progress ? 1 : 0);
 
     return ListView.builder(
@@ -1073,6 +1060,9 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
             padding: const EdgeInsets.only(bottom: 12),
             child: MobileChatWorkflow(
               workflow: workflow,
+              transcript: widget.transcript,
+              disclosures: _disclosures,
+              scope: scope,
               foreground: foreground,
               includesTools:
                   snapshot.family == 'pi' &&
@@ -1089,30 +1079,35 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
             key: ValueKey((snapshot.sessionId, started)),
             started: started,
             foreground: foreground,
-            activity: _mobileActivity(context, snapshot),
+            activity: entries.lastOrNull is MobileToolRunData
+                ? null
+                : _mobileActivity(context, snapshot),
           );
         }
         final entry = entries[index];
-        if (entry is _MobileToolRows) {
-          final key = 'run:${entry.rows.first.id}';
-          final failed = entry.rows.any((row) => row.failed);
-          final expanded =
-              _openToolRuns.contains(key) ||
-              (failed && !_collapsedToolRuns.contains(key));
+        if (entry is MobileToolRunData) {
+          final key = entry.identity;
+          final expanded = _disclosures[key] ?? entry.rows.any((r) => r.failed);
           return Padding(
             key: ValueKey(key),
             padding: const EdgeInsets.only(bottom: 10),
             child: MobileChatToolRun(
               rows: entry.rows,
               expanded: expanded,
-              onToggle: () => _toggleToolRun(key, expanded),
+              identity: key,
+              onToggle: () => setState(() => _disclosures[key] = !expanded),
               foreground: foreground,
               active:
                   progress &&
                   index == entries.length - 1 &&
                   !(showWorkflow &&
                       workflow.agents.any((agent) => agent.phase.working)),
-              rowBuilder: (context, row) => _buildRow(context, row, foreground),
+              rowBuilder: (context, row, i) => _buildRow(
+                context,
+                row,
+                foreground,
+                memberId: entry.memberIds[i],
+              ),
             ),
           );
         }
@@ -1150,18 +1145,6 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
         );
       },
     );
-  }
-
-  void _toggleToolRun(String key, bool expanded) {
-    setState(() {
-      if (expanded) {
-        _openToolRuns.remove(key);
-        _collapsedToolRuns.add(key);
-      } else {
-        _openToolRuns.add(key);
-        _collapsedToolRuns.remove(key);
-      }
-    });
   }
 
   String? _mobileActivity(
@@ -1204,7 +1187,12 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
     return null;
   }
 
-  Widget _buildRow(BuildContext context, ChatTranscriptRow row, Color fg) {
+  Widget _buildRow(
+    BuildContext context,
+    ChatTranscriptRow row,
+    Color fg, {
+    String? memberId,
+  }) {
     if (widget.mobile) {
       final user = row.kind == ChatTranscriptRowKind.user;
       final images = _sentImages[row.id];
@@ -1216,8 +1204,16 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
           return MobileChatRow(
             row: row,
             foreground: fg,
-            expanded: _expanded.contains(row.id),
-            onToggle: () => _toggle(row.id),
+            expanded: memberId == null
+                ? _expanded.contains(row.id)
+                : _disclosures[memberId] ?? false,
+            onToggle: () {
+              if (memberId == null) return _toggle(row.id);
+              setState(
+                () =>
+                    _disclosures[memberId] = !(_disclosures[memberId] ?? false),
+              );
+            },
             onReuse: !reuse
                 ? null
                 : () => _reuse(
@@ -2030,10 +2026,4 @@ class _EditLastIntent extends Intent {
 /// Ctrl+F / Cmd+F inside the pane.
 class _ChatFindIntent extends Intent {
   const _ChatFindIntent();
-}
-
-/// Adjacent tool rows rendered as one foldable mobile run.
-class _MobileToolRows {
-  const _MobileToolRows(this.rows);
-  final List<ChatTranscriptRow> rows;
 }

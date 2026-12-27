@@ -11,6 +11,7 @@ import 'chat_transcript_parser.dart';
 import 'pi_tool_progress.dart';
 import 'pi_outbox_controller.dart';
 import 'chat_transcript_row.dart';
+import 'tool_interruption.dart';
 import 'rpc_chat.dart';
 
 // Only send the visible tail back from the worker. Image payloads, complete
@@ -682,6 +683,8 @@ class PiRpcChat extends RpcChat {
             message['toolCallId'],
             message['content'],
             isError: message['isError'] == true,
+            details: message['details'],
+            aborted: toolWasInterrupted(message),
             durationMs: message['durationMs'],
             finishedAt: message['timestamp'],
           );
@@ -696,10 +699,18 @@ class PiRpcChat extends RpcChat {
           _toolStart(event['toolCallId'], event['timestamp']);
         }
         if (event['type'] == 'tool_execution_end') {
+          final result = event['result'];
+          // The abort marker rides on `result.details` for the execution
+          // channel and on the message itself for the toolResult channel.
+          final details = result is Map
+              ? result['details'] ?? event['details']
+              : event['details'];
           _result(
             event['toolCallId'],
-            (event['result'] as Map?)?['content'],
+            result is Map ? result['content'] : null,
             isError: event['isError'] == true,
+            details: details,
+            aborted: toolWasInterrupted(event) || toolWasInterrupted(result),
             durationMs: event['durationMs'],
             finishedAt: event['timestamp'],
           );
@@ -708,6 +719,8 @@ class PiRpcChat extends RpcChat {
         // A low-level run can be followed by auto-retry, compaction or queue.
         _partial.clear();
         _toolProgress.finish();
+        // A tool still marked running will never report now: the run is over.
+        _interruptRunningTools();
         _busy = _staysBusy();
         if (!_busy) _request('get_session_stats');
       case 'queue_update':
@@ -770,6 +783,7 @@ class PiRpcChat extends RpcChat {
         if (!_busy) _request('get_session_stats');
         _partial.clear();
         _toolProgress.finish(aborted: event['aborted'] == true);
+        _interruptRunningTools();
       default:
         return;
     }
@@ -836,6 +850,8 @@ class PiRpcChat extends RpcChat {
     Object? id,
     Object? content, {
     bool isError = false,
+    Object? details,
+    bool aborted = false,
     Object? durationMs,
     Object? finishedAt,
   }) {
@@ -843,10 +859,18 @@ class PiRpcChat extends RpcChat {
     final i = _rows.lastIndexWhere((r) => r.id.endsWith('#tool:$id'));
     if (i < 0) return;
     final row = _rows[i];
-    // The first terminal result wins: a later `message_end` or
-    // `tool_execution_end` for the same call must not clear a recorded failure
-    // nor stretch an already measured duration.
-    if (!row.running) return;
+    // A settled row is never reactivated: no later channel may make it run
+    // again, rewrite its text or stretch an already measured duration.
+    if (!row.running) {
+      // A failure is the one thing a late channel can still establish: a
+      // failed tool must never be left looking completed or interrupted.
+      if (isError && !row.failed) {
+        _rows[i] = row.copyWith(failed: true, interrupted: false);
+      }
+      return;
+    }
+    final interrupted =
+        !isError && !row.failed && (aborted || toolWasInterrupted(details));
     final text = content is List
         ? content
               .whereType<Map>()
@@ -858,11 +882,25 @@ class PiRpcChat extends RpcChat {
       running: false,
       text: text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
       failed: isError,
+      interrupted: interrupted,
       durationMs:
           ChatTranscriptRow.normalizeDurationMs(durationMs) ??
           _toolElapsed(id, finishedAt) ??
           _storedElapsed(row.at, finishedAt),
     );
+  }
+
+  /// A tool row that is still running when the run ends or the process goes
+  /// away has no result coming: it is interrupted, never left running. Rows
+  /// that already finished keep their outcome.
+  void _interruptRunningTools() {
+    for (var i = 0; i < _rows.length; i++) {
+      final row = _rows[i];
+      if (!row.running) continue;
+      _rows[i] = row.failed
+          ? row.copyWith(running: false)
+          : row.copyWith(running: false, interrupted: true);
+    }
   }
 
   /// pi timestamps are epoch numbers (seconds or milliseconds).
@@ -969,6 +1007,7 @@ class PiRpcChat extends RpcChat {
     _activity = null;
     _toolProgress.clear();
     _toolProgress.finish();
+    _interruptRunningTools();
     _starting = null;
     for (final (receipt, timer) in _receipts.values) {
       timer.cancel();

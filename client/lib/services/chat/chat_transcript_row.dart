@@ -39,11 +39,13 @@ class ChatTranscriptRow {
     this.text = '',
     this.toolName = '',
     this.detail = '',
-    this.running = false,
+    bool running = false,
+    bool interrupted = false,
     this.failed = false,
     this.durationMs,
     this.at,
-  });
+  }) : interrupted = interrupted && !failed,
+       running = running && !failed && !interrupted;
 
   /// Durations under a second are noise in a transcript (the UI hides them),
   /// so a shorter value counts as "not known" rather than as a measurement.
@@ -51,7 +53,7 @@ class ChatTranscriptRow {
 
   /// A usable duration in milliseconds, or null when unknown / subsecond.
   static int? normalizeDurationMs(Object? raw) {
-    if (raw is! num) return null;
+    if (raw is! num || !raw.isFinite || raw < minDurationMs) return null;
     final value = raw.round();
     return value >= minDurationMs ? value : null;
   }
@@ -71,6 +73,7 @@ class ChatTranscriptRow {
       detail: json['detail'] as String? ?? '',
       running: json['running'] == true,
       failed: json['failed'] == true,
+      interrupted: json['interrupted'] == true,
       durationMs: normalizeDurationMs(json['durationMs']),
       at: at is int
           ? DateTime.fromMillisecondsSinceEpoch(at, isUtc: true)
@@ -98,6 +101,9 @@ class ChatTranscriptRow {
   /// known to have failed, a later update cannot make it look successful.
   final bool failed;
 
+  /// An explicit cancellation or a tool left unfinished when its turn ended.
+  final bool interrupted;
+
   /// How long the tool ran, when the store or the live stream told us. Only
   /// kept at [minDurationMs] or above.
   final int? durationMs;
@@ -115,6 +121,7 @@ class ChatTranscriptRow {
     if (detail.isNotEmpty) 'detail': detail,
     if (running) 'running': true,
     if (failed) 'failed': true,
+    if (interrupted) 'interrupted': true,
     if (normalizeDurationMs(durationMs) case final value?) 'durationMs': value,
     if (at != null) 'at': at!.millisecondsSinceEpoch,
   };
@@ -127,6 +134,7 @@ class ChatTranscriptRow {
     String? detail,
     bool? running,
     bool? failed,
+    bool? interrupted,
     int? durationMs,
     DateTime? at,
   }) => ChatTranscriptRow(
@@ -137,6 +145,7 @@ class ChatTranscriptRow {
     detail: detail ?? this.detail,
     running: running ?? this.running,
     failed: this.failed || (failed ?? false),
+    interrupted: this.interrupted || (interrupted ?? false),
     durationMs: normalizeDurationMs(durationMs) ?? this.durationMs,
     at: at ?? this.at,
   );
@@ -152,6 +161,7 @@ class ChatTranscriptRow {
           other.detail == detail &&
           other.running == running &&
           other.failed == failed &&
+          other.interrupted == interrupted &&
           other.durationMs == durationMs &&
           other.at == at;
 
@@ -164,6 +174,7 @@ class ChatTranscriptRow {
     detail,
     running,
     failed,
+    interrupted,
     durationMs,
     at,
   );

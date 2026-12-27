@@ -1,4 +1,5 @@
 import 'chat_workflow.dart';
+import 'tool_interruption.dart';
 
 /// Bounded progress of the tool work a Pi turn reported on its native RPC
 /// stream.
@@ -232,8 +233,12 @@ class PiToolProgress {
     // A terminal frame without a start frame still names a real tool call.
     if (call.rows.isEmpty) _applyInputHint(_ownRow(call), call.toolName, null);
     _applyUsage(call, usage);
+    // An explicit abort status on the result is an interruption, not a clean
+    // completion; a reported error still wins over it.
     final terminal = isError
         ? ChatWorkflowPhase.failed
+        : toolWasInterrupted(payload)
+        ? ChatWorkflowPhase.stopped
         : ChatWorkflowPhase.completed;
     final millis = _count(durationMs);
     for (final key in List.of(call.rows)) {
@@ -295,16 +300,50 @@ class PiToolProgress {
       return;
     }
     call.batch = true;
-    var index = 0;
-    for (final entry in entries) {
+    final seen = <String, int>{};
+    final next = <String>[];
+    for (var i = 0; i < entries.length; i++) {
+      final entry = entries[i];
       final id = _entryId(entry);
-      final row = _childRow(
-        call,
-        call.indexed || id.isEmpty ? '${index++}' : id,
-      );
-      _applyEntry(row, entry);
+      final ordinal = seen.update(id, (n) => n + 1, ifAbsent: () => 0);
+      final key = _detailKey(call, i, id, ordinal, next);
+      next.add(key);
+      _applyEntry(_childRow(call, key), entry);
     }
+    call.detailKeys = next;
     _dropOwnRow(call);
+  }
+
+  /// A missing ID only affects its own slot. Remember IDs learned later so
+  /// named siblings can reorder without changing identity. Repeated IDs use
+  /// occurrence order within this frame, never the human-readable name.
+  String _detailKey(
+    _Call call,
+    int index,
+    String id,
+    int ordinal,
+    List<String> next,
+  ) {
+    if (call.indexed) return '$index';
+    final token = (id, ordinal);
+    final known = call.namedKeys[token];
+    if (known != null && !next.contains(known)) return known;
+    final prior = index < call.detailKeys.length
+        ? call.detailKeys[index]
+        : null;
+    String key;
+    if (prior != null &&
+        !next.contains(prior) &&
+        (id.isEmpty || !call.namedKeys.containsValue(prior))) {
+      key = prior;
+    } else {
+      key = id.isEmpty ? '$index' : id;
+      while (!call.usedKeys.add(key)) {
+        key = '${id.isEmpty ? index : id}#${call.suffix++}';
+      }
+    }
+    if (id.isNotEmpty) call.namedKeys[token] = key;
+    return key;
   }
 
   void _applyEntry(_Row row, Map entry) {
@@ -482,10 +521,15 @@ class _Call {
 
   bool batch = false;
 
-  /// The children were created from `args.tool_uses` index order, so later
-  /// `details.results` entries must align by index instead of opening a second
-  /// set of rows under their own ids.
+  /// Children created from `args.tool_uses` always align by index.
   bool indexed = false;
+
+  /// The sub-key each `details.results` position was rendered under, so an
+  /// entry that loses (or gains) its id keeps the row it already owns.
+  var detailKeys = <String>[];
+  final namedKeys = <(String, int), String>{};
+  final usedKeys = <String>{};
+  int suffix = 1;
 
   bool ended = false;
 }
@@ -659,6 +703,8 @@ ChatWorkflowPhase? _entryPhase(Map entry) {
   if (error is String && error.trim().isNotEmpty) {
     return ChatWorkflowPhase.failed;
   }
+  // An explicitly interrupted agent is stopped, never a clean completion.
+  if (toolWasInterrupted(entry)) return ChatWorkflowPhase.stopped;
   if (entry['ok'] == true ||
       entry['success'] == true ||
       entry['completed'] == true) {

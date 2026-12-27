@@ -15,14 +15,15 @@ void main() {
     await tester.pumpWidget(
       _host(
         MobileChatProgress(
-          started: DateTime.now().subtract(const Duration(seconds: 65)),
+          started: DateTime.utc(2026),
+          now: () => DateTime.utc(2026, 1, 1, 0, 1, 5),
           foreground: const Color(0xFFE6E6E6),
           activity: 'Running Bash',
         ),
       ),
     );
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.bolt_outlined), findsOneWidget);
     expect(find.textContaining('Running Bash'), findsOneWidget);
     expect(find.textContaining('Working for 65s'), findsOneWidget);
     expect(find.byIcon(Icons.monitor_heart_outlined), findsNothing);

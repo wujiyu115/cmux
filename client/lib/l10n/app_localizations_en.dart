@@ -4276,6 +4276,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mobileSubagentWorking => 'Subagent running';
 
   @override
+  String mobileSubagentsLive(int count) {
+    return '$count subagents';
+  }
+
+  @override
+  String get mobileToolInterrupted => 'Interrupted';
+
+  @override
+  String mobileToolRunInterrupted(int count) {
+    return '$count interrupted';
+  }
+
+  @override
   String get mobileChatSessions => 'Switch session';
 
   @override

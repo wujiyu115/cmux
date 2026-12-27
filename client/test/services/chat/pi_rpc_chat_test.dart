@@ -830,4 +830,184 @@ void main() {
     expect(toolRow().durationMs, isNull);
     expect(toolRow().toJson().containsKey('durationMs'), isFalse);
   });
+
+  void toolCall(String id, {String name = 'bash'}) => emit({
+    'type': 'message_end',
+    'message': {
+      'role': 'assistant',
+      'timestamp': 1763000001000,
+      'content': [
+        {
+          'type': 'toolCall',
+          'id': id,
+          'name': name,
+          'arguments': {'command': 'sleep 60'},
+        },
+      ],
+    },
+  });
+
+  test('agent_end interrupts a tool whose result never arrived', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({'type': 'agent_start'});
+    toolCall('x');
+    emit({
+      'type': 'tool_execution_start',
+      'toolCallId': 'x',
+      'toolName': 'bash',
+      'timestamp': 1763000001000,
+    });
+    expect(toolRow().running, isTrue);
+
+    emit({'type': 'agent_end'});
+    expect(toolRow().running, isFalse);
+    expect(toolRow().interrupted, isTrue);
+    expect(toolRow().failed, isFalse);
+
+    // A late result cannot reactivate or relabel the row.
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'x',
+      'isError': false,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'late'},
+        ],
+      },
+    });
+    expect(toolRow().running, isFalse);
+    expect(toolRow().interrupted, isTrue);
+    expect(toolRow().failed, isFalse);
+    expect(toolRow().text, isEmpty);
+  });
+
+  test('disconnect leaves no stale running tool row', () async {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({'type': 'agent_start'});
+    toolCall('x');
+    emit({
+      'type': 'tool_execution_start',
+      'toolCallId': 'x',
+      'toolName': 'bash',
+      'timestamp': 1763000001000,
+    });
+    expect(toolRow().running, isTrue);
+
+    await events.close();
+    expect(toolRow().running, isFalse);
+    expect(toolRow().interrupted, isTrue);
+    expect(toolRow().failed, isFalse);
+  });
+
+  test('an explicit abort status in a tool result is an interruption', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({'type': 'agent_start'});
+    toolCall('x', name: 'read');
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'toolResult',
+        'toolCallId': 'x',
+        'toolName': 'read',
+        'isError': false,
+        'details': {'status': 'aborted'},
+        'timestamp': 1763000002000,
+        'content': [
+          {'type': 'text', 'text': 'aborted by user'},
+        ],
+      },
+    });
+    expect(toolRow().running, isFalse);
+    expect(toolRow().interrupted, isTrue);
+    expect(toolRow().failed, isFalse);
+    expect(toolRow().durationMs, 1000);
+
+    // The duplicate channel is a no-op.
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'x',
+      'isError': false,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'ok'},
+        ],
+      },
+    });
+    expect(toolRow().interrupted, isTrue);
+    expect(toolRow().text, 'aborted by user');
+  });
+
+  test('an aborted tool row still fails when the other channel errors', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({'type': 'agent_start'});
+    toolCall('x');
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'x',
+      'isError': false,
+      'result': {
+        'details': {'status': 'interrupted'},
+        'content': [
+          {'type': 'text', 'text': 'stopped'},
+        ],
+      },
+    });
+    expect(toolRow().interrupted, isTrue);
+
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'toolResult',
+        'toolCallId': 'x',
+        'isError': true,
+        'content': [],
+      },
+    });
+    expect(toolRow().failed, isTrue);
+    expect(toolRow().interrupted, isFalse);
+    expect(toolRow().running, isFalse);
+    // The first channel's text and timing are kept.
+    expect(toolRow().text, 'stopped');
+  });
+
+  test('agent_end never relabels a completed or failed tool', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({'type': 'agent_start'});
+    toolCall('ok');
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'ok',
+      'isError': false,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'done'},
+        ],
+      },
+      'timestamp': 1763000002000,
+    });
+    toolCall('bad');
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'bad',
+      'isError': true,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'exit 1'},
+        ],
+      },
+      'timestamp': 1763000003000,
+    });
+    emit({'type': 'agent_end'});
+
+    final rows = chat.transcript.value.rows
+        .where((r) => r.kind == ChatTranscriptRowKind.tool)
+        .toList();
+    expect(rows, hasLength(2));
+    expect(rows.first.running, isFalse);
+    expect(rows.first.interrupted, isFalse);
+    expect(rows.first.failed, isFalse);
+    expect(rows.last.running, isFalse);
+    expect(rows.last.interrupted, isFalse);
+    expect(rows.last.failed, isTrue);
+  });
 }

@@ -331,7 +331,7 @@ void main() {
     expect(rich, findsOneWidget);
   });
 
-  testWidgets('running tool row shows a spinner instead of the chevron', (
+  testWidgets('running tool row pulses its icon without a chevron', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -345,7 +345,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.build_outlined), findsOneWidget);
     expect(find.byIcon(Icons.expand_more), findsNothing);
   });
 

@@ -123,11 +123,11 @@ void main() {
     await tester.pumpWidget(
       _host(const ChatWorkflowState(agents: agents), includesTools: true),
     );
-    expect(find.text('Ran 2 subagents'), findsOneWidget);
+    expect(find.text('2 subagents'), findsOneWidget);
     await tester.pumpWidget(
       _host(const ChatWorkflowState(agents: agents), includesTools: false),
     );
-    expect(find.text('Ran 3 subagents'), findsOneWidget);
+    expect(find.text('3 subagents'), findsOneWidget);
   });
 
   testWidgets('multiple subagents collapse behind a summary row', (
@@ -142,7 +142,7 @@ void main() {
     final summary = find.byKey(const ValueKey('mobileSubagentSummary'));
     expect(summary, findsOneWidget);
     expect(find.byIcon(Icons.smart_toy), findsOneWidget);
-    expect(find.text('Ran 2 subagents'), findsOneWidget);
+    expect(find.text('2 subagents'), findsOneWidget);
     expect(find.text('1 running · 1 done'), findsOneWidget);
     // Roster span: first start (1000) to now (7000) while one task still runs.
     expect(find.text('6s'), findsOneWidget);
@@ -232,7 +232,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('mobileSubagentDetail.a1')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('mobileSubagent.a1')));
+    await tester.tap(find.byKey(const ValueKey('mobileSubagentToggle.a1')));
     await tester.pump();
     final detail = find.byKey(const ValueKey('mobileSubagentDetail.a1'));
     expect(detail, findsOneWidget);
@@ -242,7 +242,7 @@ void main() {
     expect(find.text('Last: Read'), findsOneWidget);
     expect(find.text('3 tool calls · 700 tokens'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('mobileSubagent.a1')));
+    await tester.tap(find.byKey(const ValueKey('mobileSubagentToggle.a1')));
     await tester.pump();
     expect(detail, findsNothing);
     await tester.pumpWidget(const SizedBox());

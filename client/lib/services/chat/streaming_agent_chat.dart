@@ -49,7 +49,11 @@ abstract class StreamingAgentChat extends RpcChat {
   void finish() {
     busy = false;
     _pending.clear();
-    rows.updateAll((_, r) => r.running ? r.copyWith(running: false) : r);
+    // A tool still marked running when the turn ends, aborts or disconnects
+    // never reported a result. Finished (failed or successful) rows stay put.
+    rows.updateAll(
+      (_, r) => r.running ? r.copyWith(running: false, interrupted: true) : r,
+    );
   }
 
   void append(String id, ChatTranscriptRowKind kind, String text) {

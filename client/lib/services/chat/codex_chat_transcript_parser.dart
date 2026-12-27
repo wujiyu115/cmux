@@ -11,7 +11,7 @@ class CodexChatTranscriptParser implements ChatTranscriptParser {
   @override
   List<ChatTranscriptRow> parse(List<int> bytes) {
     final rows = <ChatTranscriptRow>[];
-    final tools = <String, int>{};
+    final tools = <String, List<int>>{};
     String? lastSource;
     final occurrences = <String, int>{};
     for (final line in _jsonLines(bytes)) {
@@ -67,6 +67,10 @@ class CodexChatTranscriptParser implements ChatTranscriptParser {
             );
           case 'agent_reasoning':
             message(ChatTranscriptRowKind.thought, _asString(payload['text']));
+          case 'turn_aborted':
+            // Explicit structured end of an aborted turn: any tool still
+            // waiting for output was interrupted, not failed.
+            _interruptOpenTools(rows, tools);
         }
         continue;
       }
@@ -87,11 +91,13 @@ class CodexChatTranscriptParser implements ChatTranscriptParser {
         case 'function_call':
         case 'custom_tool_call':
           if (call.isEmpty) continue;
-          tools[call] = rows.length;
+          // A repeated call record for an id that is still open is a replay
+          // of the same call; keep the existing row and its state.
+          if (tools[call]?.isNotEmpty ?? false) continue;
           final args = payload['arguments'];
           rows.add(
             ChatTranscriptRow(
-              id: 'codex:tool:$call',
+              id: '$id#tool:$call',
               kind: ChatTranscriptRowKind.tool,
               toolName: _asString(payload['name']),
               detail: _toolDetail(args is String ? _tryJsonLine(args) : args),
@@ -99,18 +105,17 @@ class CodexChatTranscriptParser implements ChatTranscriptParser {
               at: at,
             ),
           );
+          _enqueueOpenTool(tools, call, rows.length - 1);
         case 'function_call_output':
         case 'custom_tool_call_output':
-          final row = tools.remove(call);
+          final row = _takeOpenTool(tools, call);
           if (row == null) continue;
+          final failed = _toolFailed(payload);
           rows[row] = rows[row].copyWith(
             running: false,
-            failed: _toolFailed(payload),
-            durationMs: ChatTranscriptRow.normalizeDurationMs(
-              payload['durationMs'] ??
-                  payload['duration_ms'] ??
-                  payload['elapsedMs'],
-            ),
+            failed: failed,
+            interrupted: !failed && toolWasInterrupted(payload),
+            durationMs: _explicitDurationMs(payload),
             text: _clip(
               _content(payload['output']),
               ClaudeStyleChatTranscriptParser.maxToolText,

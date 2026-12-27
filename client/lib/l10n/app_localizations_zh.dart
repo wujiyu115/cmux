@@ -4127,6 +4127,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileSubagentWorking => '子智能体正在运行';
 
   @override
+  String mobileSubagentsLive(int count) {
+    return '$count 个子智能体';
+  }
+
+  @override
+  String get mobileToolInterrupted => '已中断';
+
+  @override
+  String mobileToolRunInterrupted(int count) {
+    return '已中断 $count 个';
+  }
+
+  @override
   String get mobileChatSessions => '切换会话';
 
   @override
