@@ -301,7 +301,7 @@ packages:
       path: "packages/dartssh2"
       relative: true
     source: path
-    version: "2.22.2"
+    version: "4.5.1"
   dbus:
     dependency: transitive
     description:
@@ -1292,7 +1292,7 @@ packages:
       path: "packages/re-editor"
       relative: true
     source: path
-    version: "0.8.0"
+    version: "0.10.0"
   record:
     dependency: "direct main"
     description:

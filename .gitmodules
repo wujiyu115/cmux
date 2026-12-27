@@ -22,7 +22,7 @@
 [submodule "client/packages/flutter_markdown_plus"]
 	path = client/packages/flutter_markdown_plus
 	url = git@github.com:wujiyu115/flutter_markdown_plus.git
-	branch = feat/continuous-selection
+	branch = fix/cjk-line-height
 [submodule "client/packages/shared_ui"]
 	path = client/packages/shared_ui
 	url = git@github.com:wujiyu115/shared_ui.git

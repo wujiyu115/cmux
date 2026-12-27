@@ -31,6 +31,38 @@ Widget _wrap(String source) {
 }
 
 void main() {
+  for (final kind in ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION']) {
+    testWidgets('chat alert $kind text survives', (tester) async {
+      await tester.pumpWidget(
+        _wrap('> [!$kind]\n> 提醒正文\n\nTrailing paragraph.'),
+      );
+      expect(tester.takeException(), isNull);
+      final text = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((w) => w.text.toPlainText())
+          .join(' ');
+      expect(text, contains('提醒正文'));
+      expect(text, contains('Trailing paragraph.'));
+    });
+  }
+  testWidgets('Chinese chat keeps minimum strut', (tester) async {
+    await tester.pumpWidget(_wrap('**中文正文**\n下一行'));
+    final paragraphs = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .where((w) => w.text.toPlainText().contains('中文正文'));
+    expect(paragraphs, isNotEmpty);
+    for (final p in paragraphs) {
+      expect(p.strutStyle?.forceStrutHeight, isNot(true));
+    }
+  });
+  testWidgets('nested inline image still renders alt', (tester) async {
+    await tester.pumpWidget(
+      _wrap('before **![嵌套图片](https://example.invalid/a.png)** after'),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('嵌套图片'), findsOneWidget);
+  });
+
   group('ChatMarkdownSafety.sanitize', () {
     test('leaves normal markdown untouched', () {
       const source =
