@@ -321,6 +321,9 @@ class TerminalSession {
   /// Drop the saved scrollback for this pane; later output starts fresh.
   Future<void> clearScrollback() => _launch.clearScrollback();
 
+  /// Clear this pane and its replay buffers without writing to the shell.
+  Future<void> clearTerminal() => _launch.clearTerminal();
+
   /// Coarse machine label folded into the scrollback key so a WSL / SSH pane
   /// never replays a local shell's history for the same directory.
   static String _launchKind({required bool usesSsh, required bool usesWsl}) {

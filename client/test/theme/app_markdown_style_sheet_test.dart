@@ -80,29 +80,33 @@ void main() {
       return;
     }
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('probe-noto-sc');
-    loader.addFont(
-      Future<ByteData>.value(
-        io.File(fontPath).readAsBytesSync().buffer.asByteData(),
-      ),
-    );
-    await loader.load();
+    // The engine sends its font-change platform message on the real event loop.
+    await tester.runAsync(() async {
+      final loader = FontLoader('probe-noto-sc');
+      loader.addFont(
+        Future<ByteData>.value(
+          io.File(fontPath).readAsBytesSync().buffer.asByteData(),
+        ),
+      );
+      await loader.load();
+      await Future<void>.delayed(Duration.zero);
+    });
 
     final fonts = AppFontResolver.resolve(
       uiFontId: 'system',
       monoFontId: 'jetbrainsMono',
       platform: TargetPlatform.linux,
     );
-    final theme = buildLightTheme(
-      null,
-      AppTypographyScale.standard,
-      null,
-      fonts,
-    ).copyWith(
-      textTheme: ThemeData(brightness: Brightness.light).textTheme.apply(
-        fontFamily: 'probe-noto-sc',
-      ),
-    );
+    final theme =
+        buildLightTheme(
+          null,
+          AppTypographyScale.standard,
+          null,
+          fonts,
+        ).copyWith(
+          textTheme: ThemeData(brightness: Brightness.light).textTheme
+              .apply(fontFamily: 'probe-noto-sc'),
+        );
     final baseSheet = buildAppMarkdownStyleSheet(theme);
     final sheet = baseSheet.copyWith(
       p: (baseSheet.p ?? const TextStyle()).copyWith(
@@ -114,14 +118,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: MarkdownBody(
-            data: '批量新建服务器\n\n批量修改服务器配置',
-            styleSheet: sheet,
-          ),
+          body: MarkdownBody(data: '批量新建服务器\n\n批量修改服务器配置', styleSheet: sheet),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final paragraph = tester.renderObject<RenderParagraph>(
       find.byType(RichText).first,
@@ -134,6 +135,9 @@ void main() {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+    addTearDown(painter.dispose);
     expect(paragraph.size.height, greaterThanOrEqualTo(painter.height - 1.0));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 }

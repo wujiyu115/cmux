@@ -6,7 +6,9 @@ For contributors and maintainers. End-user overview: [README.md](../README.md). 
 
 | Item | Notes |
 |------|--------|
-| [Flutter](https://docs.flutter.dev/get-started/install) | **stable** channel; SDK `^3.8.1` in `client` |
+| [Flutter](https://docs.flutter.dev/get-started/install) | **stable** channel. Use Flutter 3.50.4 with Dart 3.14.4 for the tested Windows toolchain. |
+| Rust | Install stable Rust with `rustup` and put `cargo` and `rustup` on `PATH`. The terminal plugin builds locally when its exact signed binary is unavailable. |
+| Android | Use JDK 17 or 21 and the checked-in Gradle wrapper. The project uses Gradle 9.4.1, AGP 9.1.1 and Kotlin 2.4.10. |
 | Git submodules | Required on first clone for vendored `client/packages/` |
 | A shell / CLI (optional) | Any CLI you want to run inside a session terminal (e.g. `claude`, `codex`, `opencode`, `cursor`, `flashskyai`) on **PATH**; only needed when exercising terminal sessions locally |
 | Targets | **Linux / macOS / Windows / Android** (same as CI) |
@@ -21,7 +23,15 @@ git submodule update --init --recursive
 
 ## Local development
 
-Work inside `client`:
+After updating the terminal submodules, run `git submodule update --init --recursive` from the repository root. Rebuild the native library before testing so the Flutter Rust Bridge bindings and library match.
+
+```bash
+cd client/packages/flutter_alacritty/packages/rust_lib_flutter_alacritty/rust
+cargo test --locked
+cargo build --locked
+```
+
+The test loader prefers an existing release library. If you have one, also run `cargo build --release --locked` in that directory. For the following commands, start at the repository root.
 
 ```bash
 cd client
@@ -31,6 +41,8 @@ dart run tool/sync_material_icons.dart      # file type icons: regenerates lib/u
 dart run native_splash_screen_cli gen         # Linux/Windows native splash sources (gitignored; required before desktop build)
 flutter run -d linux      # or macos, windows, android
 ```
+
+On Windows, Kotlin can fail to close incremental caches when the Pub cache and the checkout are on different drives. If the Gradle log says `this and base files have different roots`, set `PUB_CACHE` on the checkout drive before `flutter pub get`, or run the Gradle build with `-Pkotlin.incremental=false` for that invocation.
 
 Native splash pixel sources under `linux/runner/native_splash_screen_*.cc` and
 `windows/runner/native_splash_screen_*.cpp` are generated and gitignored (~144MB).

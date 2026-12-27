@@ -72,8 +72,9 @@ final class _SlowStore implements TerminalScrollbackStore {
 
   @override
   Future<Uint8List?> load(String key) async {
+    final snapshot = await inner.load(key);
     await Future<void>.delayed(delay);
-    return inner.load(key);
+    return snapshot;
   }
 
   @override
@@ -205,6 +206,22 @@ void main() {
       recorder.recordBytes(utf8.encode('new\n'));
       await recorder.flush();
       expect(utf8.decode(store.streams['pane:r']!), 'old\nnew\n');
+    });
+
+    test('a delayed restore cannot resurrect cleared history', () async {
+      final store = MemoryTerminalScrollbackStore();
+      await store.save('pane:late', utf8.encode('before\n'));
+      final recorder = TerminalScrollbackRecorder(
+        key: 'pane:late',
+        store: _SlowStore(store, Duration.zero),
+      );
+      final pending = recorder.loadSaved();
+      await recorder.clear();
+      expect(await pending, isNull);
+      expect(recorder.bufferedBytes, 0);
+      recorder.recordBytes(utf8.encode('after\n'));
+      await recorder.dispose();
+      expect(utf8.decode(store.streams['pane:late']!), 'after\n');
     });
 
     test('does not write before the flush threshold', () async {
@@ -542,6 +559,54 @@ void main() {
       expect(store.streams.containsKey('pane:one'), isFalse);
       expect(utf8.decode(store.streams['pane:two']!), 'two\r\n');
     });
+
+    test(
+      'clear screen resets the engine, saved output and mirror together',
+      () async {
+        final store = MemoryTerminalScrollbackStore();
+        final transport = _FakeTransport();
+        final session = TerminalSession(
+          executable: 'shell',
+          validateLaunch: false,
+          parseExecutable: false,
+          scrollbackStore: store,
+          scrollbackKey: 'pane:clear',
+          transportStarter: _starter(() => transport),
+        );
+        final mirrored = <int>[];
+        final subscription = session.mirrorOutput.listen(mirrored.addAll);
+        addTearDown(() async {
+          await subscription.cancel();
+          session.dispose();
+          await transport.dispose();
+        });
+        session.connect(workingDirectory: workDir.path);
+        await _settle();
+        transport.outputController.add(utf8.encode('old-line\r\n' * 80));
+        await _settle();
+        await flushTerminalEngine(session.engine);
+        await session.flushScrollback();
+        expect(exportTerminalScrollback(session.engine), contains('old-line'));
+        expect(store.streams, contains('pane:clear'));
+        mirrored.clear();
+        await session.clearTerminal();
+        await flushTerminalEngine(session.engine);
+        expect(
+          exportTerminalScrollback(session.engine),
+          isNot(contains('old-line')),
+        );
+        expect(session.engine.grid.historySize, 0);
+        expect(session.engine.grid.cursorRow, 0);
+        expect(session.engine.grid.cursorCol, 0);
+        expect(store.streams, isNot(contains('pane:clear')));
+        expect(utf8.decode(mirrored), '\x1b[2J\x1b[3J\x1b[H');
+        expect(session.recentBuffer!.snapshot().bytes, mirrored);
+        transport.outputController.add(utf8.encode('fresh-line'));
+        await _settle();
+        await session.flushScrollback();
+        expect(utf8.decode((await store.load('pane:clear'))!), 'fresh-line');
+      },
+    );
 
     test('persistence can be disabled per session', () async {
       final store = MemoryTerminalScrollbackStore();

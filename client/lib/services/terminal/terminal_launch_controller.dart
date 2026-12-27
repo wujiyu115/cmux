@@ -180,7 +180,23 @@ final class TerminalLaunchController {
     final recorder = _scrollbackRecorder;
     if (recorder == null) return;
     _replayAttempted = true;
+    if (_replayGate != null) _abandonReplay();
     await recorder.clear();
+  }
+
+  Future<void> clearTerminal() async {
+    if (_disposed) return;
+    final clearing = clearScrollback();
+    // Mirror the display operation only. Never send these bytes to the PTY.
+    final mirror = _mirrorOut;
+    _recentBuffer?.clear();
+    if (mirror != null && mirror.hasListener) {
+      final clear = Uint8List.fromList('\x1b[2J\x1b[3J\x1b[H'.codeUnits);
+      _recentBuffer!.append(clear);
+      mirror.add(clear);
+    }
+    engine.clearTerminal();
+    await clearing;
   }
 
   /// Submitted-line capture feeding [_commandTracker] on shells with no OSC 133.

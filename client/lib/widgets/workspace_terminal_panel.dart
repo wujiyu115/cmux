@@ -703,7 +703,8 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
         _group.toggleZoom();
         if (mounted) setState(() {});
       case 'clear':
-        entry.session.engine.clearHistory();
+        entry.controller.clearSelection();
+        await entry.session.clearTerminal();
       case 'search':
         _openFind();
       case 'closePane':

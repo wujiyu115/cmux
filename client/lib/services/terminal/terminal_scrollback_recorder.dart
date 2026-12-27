@@ -42,6 +42,7 @@ final class TerminalScrollbackRecorder {
   int _bytesSinceFlush = 0;
   bool _disposed = false;
   bool _loaded = false;
+  bool _cleared = false;
   Uint8List? _savedSnapshot;
 
   /// Bounded bytes currently held in memory (not yet necessarily persisted).
@@ -69,7 +70,7 @@ final class TerminalScrollbackRecorder {
     _loaded = true;
     try {
       final saved = await store.load(key);
-      if (saved == null || saved.isEmpty) return null;
+      if (_cleared || _disposed || saved == null || saved.isEmpty) return null;
       _savedSnapshot = saved;
       if (_buffer.isEmpty) {
         _buffer.add(saved);
@@ -93,6 +94,8 @@ final class TerminalScrollbackRecorder {
   /// Drops the buffered stream and the persisted file. Subsequent output starts
   /// a fresh history.
   Future<void> clear() {
+    // An in-flight load must not seed the next saved stream after a clear.
+    _cleared = true;
     _buffer.clear();
     _bytesSinceFlush = 0;
     _savedSnapshot = null;
