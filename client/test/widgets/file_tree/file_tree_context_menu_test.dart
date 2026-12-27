@@ -142,6 +142,15 @@ Future<void> _drainToast(WidgetTester tester, {int seconds = 5}) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
+/// Scrolls a menu row into the panel viewport before tapping it; the merged
+/// shared_ui action menu caps tall panels at 60% of the surface height.
+Future<void> _tapMenuText(WidgetTester tester, String text) async {
+  final finder = find.text(text);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+}
+
 void main() {
   late AppLocalizations l10n;
 
@@ -149,34 +158,35 @@ void main() {
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
-  testWidgets('copy relative path puts the root-relative value on the clipboard', (
-    tester,
-  ) async {
-    _installClipboardMock(tester);
-    final chat = _RecordingChatCubit();
-    addTearDown(chat.close);
-    final cubit = await _warmCubit();
-    addTearDown(cubit.close);
-    final context = await _pumpHost(tester, chat);
+  testWidgets(
+    'copy relative path puts the root-relative value on the clipboard',
+    (tester) async {
+      _installClipboardMock(tester);
+      final chat = _RecordingChatCubit();
+      addTearDown(chat.close);
+      final cubit = await _warmCubit();
+      addTearDown(cubit.close);
+      final context = await _pumpHost(tester, chat);
 
-    unawaited(
-      _openMenu(
-        context,
-        cubit,
-        '/repo/common/convertor',
-        targetName: 'convertor',
-        isDirectory: true,
-      ),
-    );
-    await tester.pumpAndSettle();
+      unawaited(
+        _openMenu(
+          context,
+          cubit,
+          '/repo/common/convertor',
+          targetName: 'convertor',
+          isDirectory: true,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l10n.fileTreeCopyRelativePath));
-    await tester.pump();
-    await _drainToast(tester, seconds: 3);
+      await _tapMenuText(tester, l10n.fileTreeCopyRelativePath);
+      await tester.pump();
+      await _drainToast(tester, seconds: 3);
 
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    expect(data?.text, 'common/convertor');
-  });
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      expect(data?.text, 'common/convertor');
+    },
+  );
 
   testWidgets('copy relative path on a file strips to its relative path', (
     tester,
@@ -199,7 +209,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l10n.fileTreeCopyRelativePath));
+    await _tapMenuText(tester, l10n.fileTreeCopyRelativePath);
     await tester.pump();
     await _drainToast(tester, seconds: 3);
 
@@ -218,17 +228,11 @@ void main() {
     final context = await _pumpHost(tester, chat);
 
     unawaited(
-      _openMenu(
-        context,
-        cubit,
-        '/repo',
-        targetName: 'repo',
-        isDirectory: true,
-      ),
+      _openMenu(context, cubit, '/repo', targetName: 'repo', isDirectory: true),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l10n.fileTreeCopyRelativePath));
+    await _tapMenuText(tester, l10n.fileTreeCopyRelativePath);
     await tester.pump();
     await _drainToast(tester, seconds: 3);
 
@@ -266,12 +270,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l10n.fileTreeSearchScope));
+    await _tapMenuText(tester, l10n.fileTreeSearchScope);
     await tester.pumpAndSettle();
     expect(find.text(l10n.fileTreeSearchScopeExclude), findsOneWidget);
     expect(find.text(l10n.fileTreeSearchScopeInclude), findsOneWidget);
 
-    await tester.tap(find.text(l10n.fileTreeSearchScopeExclude));
+    await _tapMenuText(tester, l10n.fileTreeSearchScopeExclude);
     await tester.pump();
     await _drainToast(tester, seconds: 3);
 
@@ -310,9 +314,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l10n.fileTreeSearchScope));
+    await _tapMenuText(tester, l10n.fileTreeSearchScope);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.fileTreeSearchScopeInclude));
+    await _tapMenuText(tester, l10n.fileTreeSearchScopeInclude);
     await tester.pump();
     await _drainToast(tester, seconds: 3);
 
@@ -351,9 +355,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l10n.fileTreeSearchScope));
+    await _tapMenuText(tester, l10n.fileTreeSearchScope);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.fileTreeSearchScopeExclude));
+    await _tapMenuText(tester, l10n.fileTreeSearchScopeExclude);
     await tester.pump();
     expect(find.text(l10n.workspaceQuickOpenScopeDuplicate), findsOneWidget);
     await _drainToast(tester);
@@ -361,7 +365,9 @@ void main() {
     expect(chat.savedRules, isEmpty);
   });
 
-  testWidgets('the workspace root itself can not become a rule', (tester) async {
+  testWidgets('the workspace root itself can not become a rule', (
+    tester,
+  ) async {
     final chat = _RecordingChatCubit();
     addTearDown(chat.close);
     chat.ingestWorkspaceSessionSnapshot(
@@ -379,19 +385,13 @@ void main() {
     final context = await _pumpHost(tester, chat);
 
     unawaited(
-      _openMenu(
-        context,
-        cubit,
-        '/repo',
-        targetName: 'repo',
-        isDirectory: true,
-      ),
+      _openMenu(context, cubit, '/repo', targetName: 'repo', isDirectory: true),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l10n.fileTreeSearchScope));
+    await _tapMenuText(tester, l10n.fileTreeSearchScope);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.fileTreeSearchScopeExclude));
+    await _tapMenuText(tester, l10n.fileTreeSearchScopeExclude);
     await tester.pump();
     expect(find.text(l10n.fileTreeSearchScopeRootNotAllowed), findsOneWidget);
     await _drainToast(tester);

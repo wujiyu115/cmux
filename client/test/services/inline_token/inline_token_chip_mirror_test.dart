@@ -29,7 +29,10 @@ void main() {
       final spans = buildTpTokenMirrorLayoutSpans(
         text: 'use /writing-plans on @src/main.dart',
         baseStyle: style,
-        tokenPattern: defaultInlineTokenPattern,
+        tokenRanges: tpTokenRanges(
+          'use /writing-plans on @src/main.dart',
+          defaultInlineTokenPattern,
+        ).toList(),
         colorScheme: scheme,
         resolvePalette: resolveSlashAtTokenPalette,
       );

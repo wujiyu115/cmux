@@ -20,7 +20,7 @@ void main() {
     expect(mapped, lessThan(osBaseline));
   });
 
-  test('resolveIconMultiplier dampens user preset delta', () {
+  test('resolveIconMultiplier tracks user preset delta 1:1', () {
     const baseline = 1.0;
     final comfy = AppTypographyScale.comfortable.multiplier;
     final mapped = TpIconSizes.resolveIconMultiplier(
@@ -28,15 +28,7 @@ void main() {
       textBaseline: baseline,
     );
     final linearMapped = TpIconSizes.baselineScale * comfy;
-    expect(
-      mapped,
-      closeTo(
-        TpIconSizes.baselineScale *
-            (1.0 + (comfy - 1.0) * TpIconSizes.userScaleTracking),
-        0.001,
-      ),
-    );
-    expect(mapped, lessThan(linearMapped));
+    expect(mapped, closeTo(linearMapped, 0.001));
   });
 
   test('icon sizes scale with mapped icon multiplier in theme', () {
