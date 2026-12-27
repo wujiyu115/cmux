@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/pairing/pairing_client.dart';
+import 'mobile_layout.dart';
 import 'pairing_block_button.dart';
 import 'pairing_sheet_parts.dart';
 
@@ -125,12 +126,16 @@ class _PairingNewGroupSheetState extends State<_PairingNewGroupSheet> {
             const PairingSheetGrab(),
             PairingSheetHead(
               title: l10n.pairingNewGroup,
-              onClose:
-                  _submitting ? null : () => Navigator.of(context).pop(),
+              onClose: _submitting ? null : () => Navigator.of(context).pop(),
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                padding: const EdgeInsets.fromLTRB(
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
+                  MobileLayout.gutter,
+                  4,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -155,15 +160,12 @@ class _PairingNewGroupSheetState extends State<_PairingNewGroupSheet> {
                     // duplicate check, and the host's refusal. The host's words
                     // ride after the headline — they are untranslatable, and the
                     // only thing that tells a stale desktop from a real failure.
-                    PairingFieldHelp(
-                      switch ((duplicate, hostError)) {
-                        (true, _) => l10n.pairingNewGroupDuplicate,
-                        (_, final String error) =>
-                          '${l10n.pairingGroupCreateFailed} $error',
-                        _ => l10n.pairingNewGroupHelp,
-                      },
-                      isError: duplicate || hostError != null,
-                    ),
+                    PairingFieldHelp(switch ((duplicate, hostError)) {
+                      (true, _) => l10n.pairingNewGroupDuplicate,
+                      (_, final String error) =>
+                        '${l10n.pairingGroupCreateFailed} $error',
+                      _ => l10n.pairingNewGroupHelp,
+                    }, isError: duplicate || hostError != null),
                   ],
                 ),
               ),
@@ -171,7 +173,12 @@ class _PairingNewGroupSheetState extends State<_PairingNewGroupSheet> {
             // Prototype `.sheet-actions` (20/20/2) plus the sheet's own 18px
             // bottom padding, folded into one inset.
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.gutter,
+                MobileLayout.gap,
+                MobileLayout.gutter,
+                MobileLayout.gutter,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -181,11 +188,12 @@ class _PairingNewGroupSheetState extends State<_PairingNewGroupSheet> {
                         ? PairingCreatingLabel(label: l10n.pairingCreating)
                         : Text(l10n.pairingCreate),
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: MobileLayout.gap),
                   PairingBlockButton(
                     variant: PairingButtonVariant.quiet,
-                    onPressed:
-                        _submitting ? null : () => Navigator.of(context).pop(),
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     child: Text(l10n.cancel),
                   ),
                 ],

@@ -8,6 +8,7 @@ import '../../services/pairing/pairing_git_view.dart';
 import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
 import 'mirror_diff_page.dart';
+import 'mobile_layout.dart';
 import 'pairing_nav_bar.dart';
 import 'pairing_sheet_parts.dart';
 
@@ -116,7 +117,7 @@ class _MirrorChangesSheetState extends State<_MirrorChangesSheet> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: MobileLayout.gutter),
         itemCount: changes.files.length,
         itemBuilder: (context, index) =>
             _ChangeRow(file: changes.files[index], cubit: widget.cubit),
@@ -127,11 +128,16 @@ class _MirrorChangesSheetState extends State<_MirrorChangesSheet> {
   Widget _message(BuildContext context, String text) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        MobileLayout.sectionGap,
+        MobileLayout.gutter,
+        40,
+      ),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
+        style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant),
       ),
     );
   }
@@ -153,44 +159,50 @@ class _ChangeRow extends StatelessWidget {
       // A pushed route, not a nested sheet: a diff is a full screen of content
       // and the reader needs the whole height for it.
       onTap: () => showMirrorDiff(context, cubit, path: file.path),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: Row(
-          children: [
-            _Badge(badge: file.badge),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  if (folder.isNotEmpty)
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: MobileLayout.row),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: MobileLayout.gutter,
+            vertical: MobileLayout.gap,
+          ),
+          child: Row(
+            children: [
+              _Badge(badge: file.badge),
+              const SizedBox(width: MobileLayout.gap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      folder,
+                      name,
                       maxLines: 1,
-                      // The interesting end of a long path is its tail, so the
-                      // ellipsis goes at the front.
                       overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: pairingMutedColor(cs),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                ],
+                    if (folder.isNotEmpty)
+                      Text(
+                        folder,
+                        maxLines: 1,
+                        // The interesting end of a long path is its tail, so the
+                        // ellipsis goes at the front.
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: pairingMutedColor(cs),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.chevron_right, size: 20, color: pairingMutedColor(cs)),
-          ],
+              const SizedBox(width: MobileLayout.smallGap),
+              Icon(Icons.chevron_right, size: 22, color: pairingMutedColor(cs)),
+            ],
+          ),
         ),
       ),
     );

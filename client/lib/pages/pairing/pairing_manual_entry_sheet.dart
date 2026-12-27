@@ -6,6 +6,7 @@ import '../../services/pairing/pairing_offer.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_typography_scale.dart';
 import '../../utils/ui/app_keys.dart';
+import 'mobile_layout.dart';
 import 'pairing_block_button.dart';
 import 'pairing_tablet_layout.dart';
 
@@ -68,20 +69,24 @@ class _PairingManualEntrySheetState extends State<_PairingManualEntrySheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            spacing.lg,
-            spacing.lg,
-            spacing.lg,
-            spacing.md,
-          ),
+        child: SingleChildScrollView(
+          padding: MobileLayout.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(l10n.pairingEnterPairingCode, style: styles.lgSemibold),
+              Text(
+                l10n.pairingEnterPairingCode,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               SizedBox(height: spacing.sm),
-              Text(l10n.pairingCodeTtlHint, style: styles.mutedSm),
+              Text(
+                l10n.pairingCodeTtlHint,
+                style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
+              ),
               SizedBox(height: spacing.md),
               TpTextarea(
                 key: AppKeys.pairingManualEntryField,

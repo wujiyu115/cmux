@@ -76,6 +76,7 @@ import 'theme/app_font_resolver.dart';
 import 'theme/installed_font_enumerator.dart';
 import 'theme/app_theme.dart';
 import 'theme/color_theme.dart';
+import 'theme/mobile_control_theme.dart';
 import 'theme/team_pilot_toast_config.dart';
 import 'theme/terminal_derived_scheme.dart';
 import 'theme/workspace_surface_layers.dart';
@@ -1001,13 +1002,14 @@ class _TeamPilotMaterialAppState extends State<_TeamPilotMaterialApp> {
         useCustomColors: widget.useCustomTerminalColors,
         colorOverrides: widget.terminalColorOverrides,
       );
-      return resolveThemeDataFor(
+      final theme = resolveThemeDataFor(
         themeId,
         typographyScale: textScale,
         iconScale: iconScale,
         fonts: fonts,
         terminalTheme: terminalTheme,
       );
+      return isPairingClient ? mobileControlTheme(theme) : theme;
     }
 
     _cachedLightThemeId = widget.lightThemeId;
@@ -1088,17 +1090,20 @@ class _TeamPilotMaterialAppState extends State<_TeamPilotMaterialApp> {
               // TpTheme outside UiZoom. Spacing stays at design baseline;
               // controlScale tracks text size; iconScale uses damped policy.
               final scheme = Theme.of(context).colorScheme;
+              final toast = TpToastTheme.fromColorScheme(
+                scheme,
+                backgroundColor: scheme.workspaceCard,
+              );
               return TpTheme(
-                data: TpThemeData.fromColorScheme(
-                  scheme,
-                  scale: 1.0,
-                  iconScale: _cachedIconMultiplier ?? 1.0,
-                  controlScale: _cachedEffectiveTextMult ?? 1.0,
-                  toast: TpToastTheme.fromColorScheme(
-                    scheme,
-                    backgroundColor: scheme.workspaceCard,
-                  ),
-                ),
+                data: isPairingClient
+                    ? mobileTpTheme(scheme, toast)
+                    : TpThemeData.fromColorScheme(
+                        scheme,
+                        scale: 1.0,
+                        iconScale: _cachedIconMultiplier ?? 1.0,
+                        controlScale: _cachedEffectiveTextMult ?? 1.0,
+                        toast: toast,
+                      ),
                 child: content,
               );
             },

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/l10n_extensions.dart';
 import '../../../../services/chat/chat_transcript_row.dart';
 import '../../../../services/pairing/pairing_workspace_index.dart';
+import '../../../pairing/mobile_layout.dart';
 import 'mobile_chat_menu.dart';
 
 typedef MobileAgentChoice = ({String value, bool launch});
@@ -86,9 +87,8 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
         .where((id) => id != 'terminal' && pairingLaunchOptions.contains(id));
     void choose(String value, bool launch) {
       if (widget.current()) {
-        Navigator.of(
-          context,
-        ).pop<MobileAgentChoice>((value: value, launch: launch));
+        Navigator.of(context)
+            .pop<MobileAgentChoice>((value: value, launch: launch));
       }
     }
 
@@ -100,8 +100,8 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (open.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(l.mobileAgentSession),
+          const SizedBox(height: MobileLayout.gap),
+          _sectionLabel(context, l.mobileAgentSession),
           for (final row in open)
             ListTile(
               leading: const Icon(Icons.forum_outlined),
@@ -114,8 +114,8 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
               onTap: () => choose(row['catalogId'] as String, false),
             ),
         ],
-        const SizedBox(height: 16),
-        Text(l.mobileAgentNew),
+        const SizedBox(height: MobileLayout.gap),
+        _sectionLabel(context, l.mobileAgentNew),
         for (final agent in launch)
           ListTile(
             leading: const Icon(Icons.add),
@@ -123,6 +123,21 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
             onTap: () => choose(agent, true),
           ),
       ],
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 
@@ -181,7 +196,12 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
             ),
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.inset,
+                0,
+                MobileLayout.inset,
+                MobileLayout.sectionGap,
+              ),
               children: [
                 Row(
                   children: [
@@ -217,13 +237,16 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
                         alignment: Alignment.centerRight,
                         child: TextButton(
                           onPressed: () => Navigator.pop(context),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.square(MobileLayout.touch),
+                          ),
                           child: Text(l.mobileAgentDone),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: MobileLayout.gap),
                 if (_agents)
                   FutureBuilder(
                     future: widget.options,
@@ -234,7 +257,7 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
                   )
                 else
                   Material(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(MobileLayout.radius),
                     color: theme.colorScheme.onSurface.withValues(alpha: .07),
                     clipBehavior: Clip.antiAlias,
                     child: Column(
@@ -276,7 +299,7 @@ class _MobileAgentSettingsState extends State<MobileAgentSettings> {
                 if (!_agents &&
                     (s.busy || _pending || _failed || c?.error != null))
                   Padding(
-                    padding: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.only(top: MobileLayout.inset),
                     child: Text(
                       _pending
                           ? l.mobileAgentPending

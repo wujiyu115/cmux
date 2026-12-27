@@ -66,9 +66,10 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
         if (files && _parts.isNotEmpty)
           ListTile(
             dense: true,
+            minTileHeight: MobileLayout.row,
             leading: IconButton(
               tooltip: l.mobileParent,
-              icon: const Icon(Icons.arrow_upward),
+              icon: const Icon(Icons.arrow_upward, size: 22),
               onPressed: () => _load(_parts.sublist(0, _parts.length - 1)),
             ),
             title: Text(
@@ -111,7 +112,12 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
           ),
         if (files && _parts.isEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+            padding: const EdgeInsets.fromLTRB(
+              MobileLayout.gutter,
+              MobileLayout.smallGap,
+              MobileLayout.gutter,
+              0,
+            ),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -122,7 +128,12 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
           ),
         if (widget.tab == 4 || files && text == null && !_error)
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(
+              MobileLayout.gutter,
+              MobileLayout.gap,
+              MobileLayout.gutter,
+              MobileLayout.smallGap,
+            ),
             child: TpInput(
               key: ValueKey(_parts.join('/')),
               controller: files ? null : host._history,
@@ -149,7 +160,8 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
           ),
         if (widget.tab == 3 && data?['repo'] == true)
           ListTile(
-            leading: const Icon(Icons.account_tree_outlined),
+            minTileHeight: MobileLayout.row,
+            leading: const Icon(Icons.account_tree_outlined, size: 22),
             title: Text(
               '${data?['branch'] ?? 'HEAD'}   ↑${data?['ahead'] ?? 0}  ↓${data?['behind'] ?? 0}',
             ),
@@ -158,7 +170,7 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
           child: _error
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(MobileLayout.sectionGap),
                     child: Text(
                       files ? l.mobileFileFailed : l.mobileWorkbenchFailed,
                     ),
@@ -168,14 +180,14 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
               ? const Center(child: CircularProgressIndicator())
               : text != null
               ? SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(MobileLayout.gutter),
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: SelectableText(
                       text,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        fontSize: 14,
+                        fontSize: 15,
                       ),
                     ),
                   ),
@@ -208,10 +220,12 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
                       if (files) {
                         final name = item['name'] as String;
                         return ListTile(
+                          minTileHeight: MobileLayout.row,
                           leading: Icon(
                             item['directory'] == true
                                 ? Icons.folder_outlined
                                 : Icons.description_outlined,
+                            size: 22,
                           ),
                           title: Text(name),
                           trailing: item['directory'] == true
@@ -233,18 +247,20 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
                         );
                       }
                       if (widget.tab == 3) return _git(item);
+                      final title = (item['title'] ?? item['id']) as String;
                       return ListTile(
-                        leading: const Icon(Icons.history),
+                        minTileHeight: MobileLayout.row,
+                        leading: const Icon(Icons.history, size: 22),
                         title: Text(
-                          (item['title'] ?? item['id']) as String,
+                          title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
                           [
                             item['family'],
-                            item['id'],
-                            item['excerpt'],
+                            if (item['id'] != title) item['id'],
+                            if (item['excerpt'] != title) item['excerpt'],
                           ].whereType<String>().join(' · '),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
@@ -271,6 +287,7 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
     final staged = item['staged'] == true;
     final label = staged ? l.gitUnstage : l.gitStage;
     return ListTile(
+      minTileHeight: MobileLayout.row,
       leading: Text(item['badge'] as String),
       title: Text(path),
       subtitle: Text(staged ? l.gitStagedChanges : l.gitChanges),

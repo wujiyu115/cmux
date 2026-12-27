@@ -8,7 +8,7 @@ import 'package:teampilot/theme/app_theme.dart';
 import 'package:teampilot/theme/app_typography_scale.dart';
 
 class _Recorder {
-  final modeChanges = <PaneMode?>[];
+  final modeChanges = <PaneMode>[];
   String? value;
   bool returned = false;
 }
@@ -35,9 +35,8 @@ Widget _wrap(Widget child) {
 /// launch value, since a modal route cannot hand its result back to itself.
 Future<_Recorder> _open(
   WidgetTester tester, {
-  Map<String, PaneMode> defaults = const {},
   bool supportsCli = true,
-  PaneMode? initialMode,
+  PaneMode initialMode = PaneMode.chat,
 }) async {
   final recorder = _Recorder();
   await tester.pumpWidget(
@@ -49,7 +48,6 @@ Future<_Recorder> _open(
               onPressed: () async {
                 final value = await pickMobileLaunch(
                   context,
-                  defaults: defaults,
                   supportsCli: supportsCli,
                   initialMode: initialMode,
                   onModeChanged: recorder.modeChanges.add,
@@ -117,75 +115,57 @@ void main() {
     expect(rec.value, isNull);
   });
 
-  testWidgets('missing defaults inherit chat and return legacy agent names', (
+  testWidgets(
+    'only chat and terminal are available and chat is selected initially',
+    (tester) async {
+      final rec = await _open(tester);
+
+      final picker = tester.widget<TpSegmentedControl>(
+        find.byType(TpSegmentedControl),
+      );
+      expect(picker.labels, [l.newPaneModeChat, l.newPaneModeTerminal]);
+      expect(picker.initialLabelIndex, 0);
+      for (final agent in newTabAgents) {
+        expect(find.byKey(mobileNewTabAgentKey(agent)), findsOneWidget);
+      }
+      expect(_modeInRow('claude', l.newPaneModeChat), findsOneWidget);
+      expect(_modeInRow('codex', l.newPaneModeChat), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(mobileNewTabPlainShellKey),
+          matching: find.text(l.newPaneModeTerminal),
+        ),
+        findsOneWidget,
+      );
+
+      await _tapRow(tester, mobileNewTabAgentKey('claude'));
+
+      // Legacy launch payload: the bare agent id, no `cli:` prefix.
+      expect(rec.value, 'claude');
+      expect(rec.modeChanges, isEmpty);
+    },
+  );
+
+  testWidgets('restores the saved terminal choice without writing it again', (
     tester,
   ) async {
-    final rec = await _open(tester);
-
-    // Inheritance stays distinct from a local Chat override even if all match.
-    expect(find.text(l.newTabFollowHost), findsOneWidget);
-    expect(find.byType(TpSegmentedControl), findsOneWidget);
+    final rec = await _open(tester, initialMode: PaneMode.terminal);
+    final picker = tester.widget<TpSegmentedControl>(
+      find.byType(TpSegmentedControl),
+    );
+    expect(picker.initialLabelIndex, 1);
     for (final agent in newTabAgents) {
-      expect(find.byKey(mobileNewTabAgentKey(agent)), findsOneWidget);
+      expect(_modeInRow(agent, l.newPaneModeTerminal), findsOneWidget);
     }
-    expect(_modeInRow('claude', l.newPaneModeChat), findsOneWidget);
-    expect(_modeInRow('codex', l.newPaneModeChat), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(mobileNewTabPlainShellKey),
-        matching: find.text(l.newPaneModeTerminal),
-      ),
-      findsOneWidget,
-    );
-
     await _tapRow(tester, mobileNewTabAgentKey('claude'));
-
-    // Legacy launch payload: the bare agent id, no `cli:` prefix.
-    expect(rec.value, 'claude');
-    expect(rec.modeChanges, isEmpty);
-  });
-
-  testWidgets('mixed defaults inherit per agent and show follow host', (
-    tester,
-  ) async {
-    final rec = await _open(
-      tester,
-      defaults: const {'claude': PaneMode.terminal, 'codex': PaneMode.chat},
-    );
-
-    expect(find.text(l.newTabFollowHost), findsOneWidget);
-    expect(_modeInRow('claude', l.newPaneModeTerminal), findsOneWidget);
-    expect(_modeInRow('codex', l.newPaneModeChat), findsOneWidget);
-    expect(_modeInRow('pi', l.newPaneModeChat), findsOneWidget);
-
-    await _tapRow(tester, mobileNewTabAgentKey('claude'));
-
     expect(rec.value, 'cli:claude');
     expect(rec.modeChanges, isEmpty);
-  });
-
-  testWidgets('missing default stays chat even when another agent defaults '
-      'to terminal', (tester) async {
-    final rec = await _open(
-      tester,
-      defaults: const {'claude': PaneMode.terminal},
-    );
-
-    await _tapRow(tester, mobileNewTabAgentKey('codex'));
-
-    expect(rec.value, 'codex');
   });
 
   testWidgets('explicit mode applies to every agent and reports changes', (
     tester,
   ) async {
-    final rec = await _open(
-      tester,
-      defaults: const {'claude': PaneMode.chat},
-      initialMode: PaneMode.terminal,
-    );
-
-    expect(find.text(l.newTabFollowHost), findsOneWidget);
+    final rec = await _open(tester, initialMode: PaneMode.terminal);
     expect(_modeInRow('claude', l.newPaneModeTerminal), findsOneWidget);
     expect(_modeInRow('codex', l.newPaneModeTerminal), findsOneWidget);
     expect(_modeInRow('omp', l.newPaneModeTerminal), findsOneWidget);
@@ -218,43 +198,29 @@ void main() {
     expect(rec.value, 'cli:claude');
   });
 
-  testWidgets('follow host resets to inherited mixed defaults', (tester) async {
-    final rec = await _open(
-      tester,
-      defaults: const {'claude': PaneMode.terminal, 'codex': PaneMode.chat},
-      initialMode: PaneMode.terminal,
-    );
-
-    expect(find.text(l.newTabFollowHost), findsOneWidget);
-    expect(_modeInRow('claude', l.newPaneModeTerminal), findsOneWidget);
-    expect(_modeInRow('codex', l.newPaneModeTerminal), findsOneWidget);
-
+  testWidgets('switching back to chat clears CLI launch for all agents', (
+    tester,
+  ) async {
+    final rec = await _open(tester);
+    await _tapSegment(tester, l.newPaneModeTerminal);
     await _tapSegment(tester, l.newPaneModeChat);
-    expect(rec.modeChanges, [PaneMode.chat]);
-    expect(_modeInRow('claude', l.newPaneModeChat), findsOneWidget);
-
-    await _tapSegment(tester, l.newTabFollowHost);
-    expect(rec.modeChanges, [PaneMode.chat, null]);
-    expect(_modeInRow('claude', l.newPaneModeTerminal), findsOneWidget);
-    expect(_modeInRow('codex', l.newPaneModeChat), findsOneWidget);
-
-    await _tapRow(tester, mobileNewTabAgentKey('claude'));
-
-    // Back to inherited terminal for Claude.
-    expect(rec.value, 'cli:claude');
+    expect(rec.modeChanges, [PaneMode.terminal, PaneMode.chat]);
+    for (final agent in newTabAgents) {
+      expect(_modeInRow(agent, l.newPaneModeChat), findsOneWidget);
+    }
+    await _tapRow(tester, mobileNewTabAgentKey('pi'));
+    expect(rec.value, 'pi');
   });
 
   testWidgets('supportsCli false hides the switch and only launches chat '
       'agents', (tester) async {
     final rec = await _open(
       tester,
-      defaults: const {'claude': PaneMode.terminal},
       initialMode: PaneMode.terminal,
       supportsCli: false,
     );
 
     expect(find.byType(TpSegmentedControl), findsNothing);
-    expect(find.text(l.newTabFollowHost), findsNothing);
     for (final agent in newTabAgents) {
       expect(_modeInRow(agent, l.newPaneModeChat), findsOneWidget);
     }
@@ -313,11 +279,11 @@ void main() {
       tester.view.resetViewInsets();
     });
 
-    final rec = await _open(
-      tester,
-      defaults: const {'claude': PaneMode.terminal, 'codex': PaneMode.chat},
+    final rec = await _open(tester, initialMode: PaneMode.terminal);
+    final picker = tester.widget<TpSegmentedControl>(
+      find.byType(TpSegmentedControl),
     );
-
+    expect(picker.customWidths, [144.0, 144.0]);
     expect(tester.takeException(), isNull);
     expect(find.byKey(mobileNewTabSearchKey), findsOneWidget);
     expect(find.byKey(mobileNewTabPlainShellKey), findsOneWidget);

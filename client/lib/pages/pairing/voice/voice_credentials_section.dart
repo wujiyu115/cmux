@@ -9,6 +9,7 @@ import '../../../services/stt/stt_provider.dart';
 import '../../../utils/debounce/debounces.dart';
 import '../../../utils/logging/logger_utils.dart';
 import '../../../utils/ui/app_keys.dart';
+import '../mobile_layout.dart';
 
 /// The cloud-only part of the voice settings page: the credential fields for
 /// the chosen backend, a connection test, and the privacy note.
@@ -24,28 +25,20 @@ class VoiceCredentialsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final styles = TpTextStyles.of(context);
-    final spacing = context.tpSpacing;
     final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            spacing.lg,
-            spacing.lg,
-            spacing.lg,
-            spacing.sm,
+          padding: const EdgeInsets.only(
+            top: MobileLayout.sectionGap,
+            bottom: MobileLayout.smallGap,
           ),
           child: Text(l10n.voiceInputCredentials, style: styles.mdMedium),
         ),
         for (final field in _fieldsFor(provider))
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              spacing.lg,
-              spacing.xs,
-              spacing.lg,
-              spacing.xs,
-            ),
+            padding: const EdgeInsets.only(bottom: MobileLayout.smallGap),
             // Keyed by the field enum so flipping the provider radio builds a
             // fresh state with the correct seed, rather than reusing the prior
             // provider's `_CredentialFieldState` by position and persisting its
@@ -58,11 +51,9 @@ class VoiceCredentialsSection extends StatelessWidget {
         // Only on-device recognition sends nothing, so this note renders only
         // for a cloud backend (this widget is not built for `system`).
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            spacing.lg,
-            spacing.sm,
-            spacing.lg,
-            spacing.lg,
+          padding: const EdgeInsets.only(
+            top: MobileLayout.smallGap,
+            bottom: MobileLayout.gap,
           ),
           child: Text(
             l10n.voiceInputCloudPrivacyNote,
@@ -93,7 +84,8 @@ String _fieldLabel(AppLocalizations l10n, VoiceCredentialField field) =>
     switch (field) {
       VoiceCredentialField.volcAppId => l10n.voiceInputVolcAppId,
       VoiceCredentialField.volcAccessToken => l10n.voiceInputVolcAccessToken,
-      VoiceCredentialField.aliyunAccessKeyId => l10n.voiceInputAliyunAccessKeyId,
+      VoiceCredentialField.aliyunAccessKeyId =>
+        l10n.voiceInputAliyunAccessKeyId,
       VoiceCredentialField.aliyunAccessKeySecret =>
         l10n.voiceInputAliyunAccessKeySecret,
       VoiceCredentialField.aliyunAppKey => l10n.voiceInputAliyunAppKey,
@@ -152,9 +144,7 @@ class _CredentialFieldState extends State<_CredentialField> {
       obscureText: _obscure,
       autocorrect: false,
       enableSuggestions: false,
-      decoration: InputDecoration(
-        labelText: _fieldLabel(l10n, widget.field),
-      ),
+      decoration: InputDecoration(labelText: _fieldLabel(l10n, widget.field)),
       onChanged: (value) => _debouncer(() => _persist(value)),
       onSubmitted: (value) {
         _debouncer.cancel();
@@ -209,7 +199,8 @@ class _TestConnectionTileState extends State<_TestConnectionTile> {
     final l10n = context.l10n;
     return ListTile(
       key: AppKeys.voiceSettingsTestButton,
-      leading: const Icon(Icons.wifi_tethering),
+      minTileHeight: MobileLayout.row,
+      leading: const Icon(Icons.wifi_tethering, size: 22),
       title: Text(l10n.voiceInputTestConnection),
       trailing: _testing
           ? const SizedBox(
@@ -217,7 +208,7 @@ class _TestConnectionTileState extends State<_TestConnectionTile> {
               height: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.chevron_right),
+          : const Icon(Icons.chevron_right, size: 20),
       enabled: !_testing,
       onTap: _testing ? null : _test,
     );

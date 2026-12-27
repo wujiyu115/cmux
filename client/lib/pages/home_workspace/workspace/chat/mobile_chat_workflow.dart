@@ -125,9 +125,8 @@ class _MobileChatWorkflowState extends State<MobileChatWorkflow> {
 
   /// Roster span: first start to the last settle (or now while anything runs).
   int? _rosterSeconds(List<ChatWorkflowAgent> agents, int nowMs) {
-    final starts = [
-      for (final agent in agents) agent.startedAtMs,
-    ].whereType<int>();
+    final starts = [for (final agent in agents) agent.startedAtMs]
+        .whereType<int>();
     if (starts.isEmpty) return null;
     final start = starts.reduce((a, b) => a < b ? a : b);
     final ends = <int>[];
@@ -235,9 +234,9 @@ class _MobileChatWorkflowState extends State<MobileChatWorkflow> {
               children: [
                 MobileChatBreathing(
                   active: live,
-                  child: Icon(Icons.smart_toy, size: 16, color: look.muted),
+                  child: Icon(Icons.smart_toy, size: 20, color: look.muted),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Wrap(
                     spacing: 10,
@@ -259,7 +258,7 @@ class _MobileChatWorkflowState extends State<MobileChatWorkflow> {
                   ),
                 ),
                 if (seconds != null) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   _line(
                     formatMobileChatDuration(look.l, seconds),
                     look.type.metaIn(look.muted),
@@ -267,7 +266,7 @@ class _MobileChatWorkflowState extends State<MobileChatWorkflow> {
                 ],
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
-                  size: 16,
+                  size: 20,
                   color: look.muted,
                 ),
               ],
@@ -351,9 +350,8 @@ class _MobileChatWorkflowState extends State<MobileChatWorkflow> {
                     key: ValueKey('mobileSubagentToggle.${agent.id}'),
                     tooltip: open
                         ? MaterialLocalizations.of(context).expandedIconTapHint
-                        : MaterialLocalizations.of(
-                            context,
-                          ).collapsedIconTapHint,
+                        : MaterialLocalizations.of(context)
+                              .collapsedIconTapHint,
                     iconSize: 17,
                     visualDensity: VisualDensity.compact,
                     onPressed: () => setState(() => _choices[identity] = !open),
@@ -380,7 +378,7 @@ class _MobileChatWorkflowState extends State<MobileChatWorkflow> {
     var latest = agent;
     Widget sheet() => SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

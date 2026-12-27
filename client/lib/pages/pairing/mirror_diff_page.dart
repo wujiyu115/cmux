@@ -7,6 +7,7 @@ import '../../theme/app_fonts.dart';
 import '../../theme/app_typography_scale.dart';
 import '../../utils/ui/app_keys.dart';
 import '../../widgets/diff/diff_review_sheet.dart';
+import 'mobile_layout.dart';
 import 'pairing_nav_bar.dart';
 
 String? mirrorDraftScope(PairingClientCubit cubit) {
@@ -113,7 +114,12 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
             ),
             if (workspaceId != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                padding: const EdgeInsets.fromLTRB(
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -127,7 +133,7 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
                     ),
                     TextButton.icon(
                       onPressed: () => _openReview(workspaceId),
-                      icon: const Icon(Icons.rate_review_outlined, size: 18),
+                      icon: const Icon(Icons.rate_review_outlined, size: 20),
                       label: Text(context.l10n.chatReviewAddNote),
                     ),
                   ],
@@ -154,13 +160,13 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
     if (_failed || lines.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(MobileLayout.sectionGap),
           child: Text(
             _failed
                 ? context.l10n.pairingDiffFailed
                 : context.l10n.pairingDiffEmpty,
             textAlign: TextAlign.center,
-            style: TextStyle(color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant),
           ),
         ),
       );
@@ -170,7 +176,7 @@ class _MirrorDiffPageState extends State<_MirrorDiffPage> {
       fontSize: context.appTypography.bodySmall,
     );
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: MobileLayout.smallGap),
       itemCount: lines.length,
       itemBuilder: (context, index) =>
           _DiffLine(text: lines[index], style: style),
@@ -202,7 +208,10 @@ class _DiffLine extends StatelessWidget {
     return Container(
       width: double.infinity,
       color: background,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
+      padding: const EdgeInsets.symmetric(
+        horizontal: MobileLayout.gap,
+        vertical: 2,
+      ),
       child: Text(text, style: style.copyWith(color: foreground)),
     );
   }

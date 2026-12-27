@@ -7,6 +7,7 @@ import '../../l10n/l10n_extensions.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_typography_scale.dart';
 import '../../utils/ui/app_keys.dart';
+import 'mobile_layout.dart';
 
 /// Live connection diagnostics. LAN pairing fails in opaque ways — wrong IP,
 /// firewall, expired code — so the confirm flow shows every step the client
@@ -35,7 +36,7 @@ class _ConnectionLogViewState extends State<ConnectionLogView> {
           key: AppKeys.pairingConnectionLog,
           decoration: BoxDecoration(
             color: cs.surfaceContainerHighest.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(context.tpSpacing.md),
+            borderRadius: BorderRadius.circular(MobileLayout.radius),
             border: Border.all(color: cs.outlineVariant),
           ),
           child: Column(
@@ -73,23 +74,23 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    final spacing = context.tpSpacing;
     final typography = context.appTypography;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: MobileLayout.touch),
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: spacing.md,
-            vertical: spacing.sm,
+          padding: const EdgeInsets.symmetric(
+            horizontal: MobileLayout.gutter,
+            vertical: MobileLayout.smallGap,
           ),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   l10n.pairingConnectionLogTitle,
-                  style: TpTextStyles.of(context).xsColored(cs.onSurfaceVariant),
+                  style: TpTextStyles.of(context)
+                      .xsColored(cs.onSurfaceVariant),
                 ),
               ),
               Text(
@@ -100,13 +101,13 @@ class _Summary extends StatelessWidget {
                   color: cs.onSurfaceVariant,
                 ),
               ),
-              SizedBox(width: spacing.sm),
+              SizedBox(width: MobileLayout.smallGap),
               AnimatedRotation(
                 turns: expanded ? 0.25 : 0,
                 duration: const Duration(milliseconds: 160),
                 child: Icon(
                   Icons.chevron_right,
-                  size: 14,
+                  size: 20,
                   color: cs.onSurfaceVariant,
                 ),
               ),
@@ -126,7 +127,6 @@ class _Lines extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final spacing = context.tpSpacing;
     final typography = context.appTypography;
     final mono = appMonoTextStyle(
       context,
@@ -135,7 +135,12 @@ class _Lines extends StatelessWidget {
       color: cs.onSurfaceVariant,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(spacing.md, 0, spacing.md, spacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        0,
+        MobileLayout.gutter,
+        MobileLayout.gap,
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 132),
         child: logs.isEmpty

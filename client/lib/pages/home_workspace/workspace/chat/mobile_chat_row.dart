@@ -9,6 +9,7 @@ import '../../../../services/chat/chat_transcript_row.dart';
 import 'chat_markdown.dart';
 import 'mobile_chat_duration.dart';
 import 'mobile_chat_breathing.dart';
+import '../../../pairing/mobile_layout.dart';
 
 /// One transcript row drawn for the phone/tablet chat surface.
 ///
@@ -54,7 +55,7 @@ class MobileChatRow extends StatelessWidget {
   static const double _messageHeight = 1.5;
   static const double _metaSize = 13;
 
-  static const double _toolIconSize = 15;
+  static const double _toolIconSize = 20;
 
   // --------------------------------------------------------------------- styles
 
@@ -110,7 +111,9 @@ class MobileChatRow extends StatelessWidget {
       children: [
         if (gallery != null)
           Padding(
-            padding: EdgeInsets.only(bottom: hasText ? 6 : 0),
+            padding: EdgeInsets.only(
+              bottom: hasText ? MobileLayout.smallGap : 0,
+            ),
             child: gallery!,
           ),
         if (hasText)
@@ -138,7 +141,7 @@ class MobileChatRow extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 10,
+                            vertical: MobileLayout.gap,
                           ),
                           child: Text(row.text, style: style),
                         ),
@@ -184,32 +187,41 @@ class MobileChatRow extends StatelessWidget {
         InkWell(
           key: ValueKey('mobileChatRow.thought.${row.id}'),
           onTap: onToggle,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.chatPaneThoughts,
-                    style: _metaStyle(context, dim),
+          borderRadius: BorderRadius.circular(MobileLayout.gap),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: MobileLayout.touch),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: MobileLayout.smallGap,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.chatPaneThoughts,
+                      style: _metaStyle(context, dim),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                ExcludeSemantics(
-                  child: Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    size: 18,
-                    color: dim,
+                  const SizedBox(width: MobileLayout.smallGap),
+                  ExcludeSemantics(
+                    child: Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                      size: 20,
+                      color: dim,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
         if (expanded)
           Padding(
-            padding: const EdgeInsets.only(top: 4, left: 2, right: 2),
+            padding: const EdgeInsets.only(
+              top: MobileLayout.smallGap,
+              left: 2,
+              right: 2,
+            ),
             child: IgnorePointer(
               child: ChatMarkdown(source: row.text, style: bodyStyle),
             ),
@@ -238,9 +250,12 @@ class MobileChatRow extends StatelessWidget {
         InkWell(
           key: ValueKey('mobileChatRow.tool.${row.id}'),
           onTap: hasBody ? onToggle : null,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+          borderRadius: BorderRadius.circular(MobileLayout.gap),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: MobileLayout.touch),
+            padding: const EdgeInsets.symmetric(
+              vertical: MobileLayout.smallGap,
+            ),
             child: Row(
               children: [
                 MobileChatBreathing(
@@ -257,7 +272,7 @@ class MobileChatRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: MobileLayout.gap),
                 Expanded(
                   child: Text.rich(
                     TextSpan(
@@ -291,19 +306,19 @@ class MobileChatRow extends StatelessWidget {
                 ),
                 if (!row.running && duration != null && duration >= 1000)
                   Padding(
-                    padding: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.only(left: MobileLayout.smallGap),
                     child: Text(
                       formatMobileChatDuration(l, duration ~/ 1000),
-                      style: base.copyWith(fontSize: 11),
+                      style: base.copyWith(fontSize: 13),
                     ),
                   ),
                 if (!row.running && hasBody)
                   Padding(
-                    padding: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.only(left: MobileLayout.smallGap),
                     child: ExcludeSemantics(
                       child: Icon(
                         expanded ? Icons.expand_less : Icons.expand_more,
-                        size: 18,
+                        size: 20,
                         color: tone,
                       ),
                     ),
@@ -321,12 +336,12 @@ class MobileChatRow extends StatelessWidget {
           ),
         if (expanded && hasBody)
           Container(
-            margin: const EdgeInsets.only(top: 6),
-            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(top: MobileLayout.smallGap),
+            padding: const EdgeInsets.all(MobileLayout.gap),
             width: double.infinity,
             decoration: BoxDecoration(
               color: foreground.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(MobileLayout.gap),
             ),
             child: Text(row.text, style: _toolBodyStyle(context)),
           ),
@@ -337,7 +352,7 @@ class MobileChatRow extends StatelessWidget {
   Widget _buildNotice(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: MobileLayout.smallGap),
         child: Text(
           context.l10n.chatPaneCompacted,
           textAlign: TextAlign.center,
@@ -393,6 +408,9 @@ class MobileChatRow extends StatelessWidget {
           children: [
             for (final action in actions)
               ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: MobileLayout.inset,
+                ),
                 leading: Icon(action.icon, size: 20),
                 title: Text(
                   action.label,

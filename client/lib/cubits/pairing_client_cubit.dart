@@ -1394,9 +1394,10 @@ class PairingClientCubit extends Cubit<PairingClientState> {
   Set<String> get pinnedWorkspaceIds =>
       _savedPairing(_lastDesktop)?.pinnedWorkspaceIds ?? const {};
 
-  PaneMode? get newTabMode => _savedPairing(_lastDesktop)?.newTabMode;
+  PaneMode get newTabMode =>
+      _savedPairing(_lastDesktop)?.newTabMode ?? PaneMode.chat;
 
-  Future<bool> setNewTabMode(PaneMode? mode) {
+  Future<bool> setNewTabMode(PaneMode mode) {
     final desktop = _lastDesktop;
     return _desktopWrites.synchronized(() async {
       final saved = _savedPairing(desktop);
@@ -1406,10 +1407,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
       try {
         await _saveDesktops([
           for (final d in state.pairedDesktops)
-            if (d == saved)
-              d.copyWith(newTabMode: mode, followHost: mode == null)
-            else
-              d,
+            if (d == saved) d.copyWith(newTabMode: mode) else d,
         ]);
         return true;
       } on Object {
@@ -1456,8 +1454,7 @@ class PairingClientCubit extends Cubit<PairingClientState> {
           ...state.pairedDesktops.where((d) => d.id != desktop.id),
           desktop.copyWith(
             pinnedWorkspaceIds: _savedPairing(desktop)?.pinnedWorkspaceIds,
-            newTabMode: _savedPairing(desktop)?.newTabMode,
-            followHost: _savedPairing(desktop)?.newTabMode == null,
+            newTabMode: _savedPairing(desktop)?.newTabMode ?? PaneMode.chat,
           ),
         ]),
       );

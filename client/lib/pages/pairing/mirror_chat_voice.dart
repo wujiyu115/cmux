@@ -46,7 +46,7 @@ class MirrorChatVoice extends StatefulWidget {
   final Color foreground;
 
   /// The slot the composer reserves for this control.
-  static const double size = 40;
+  static const double size = kMinInteractiveDimension;
 
   static const double _iconSize = 22;
 
@@ -158,9 +158,8 @@ class _MirrorChatVoiceState extends State<MirrorChatVoice>
       VoiceInputFailure.permissionDenied => l10n.voiceInputPermissionDenied,
       VoiceInputFailure.failed => l10n.voiceInputFailed,
     };
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _onTap() {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:shared_ui/shared_ui.dart';
 
+import 'mobile_layout.dart';
 import 'pairing_block_button.dart';
 
 /// Viewfinder chrome drawn over the camera: a 232pt reticle plus a success ring.
@@ -126,25 +126,32 @@ class PairingScanSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final spacing = context.tpSpacing;
     return SafeArea(
       top: false,
       child: Padding(
-        padding: EdgeInsets.all(spacing.md),
+        padding: MobileLayout.pagePadding,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: cs.surface.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(MobileLayout.radius),
             border: Border.all(color: cs.outlineVariant),
           ),
-          child: Padding(
-            padding: EdgeInsets.all(spacing.md),
+          child: SingleChildScrollView(
+            padding: MobileLayout.pagePadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(hint, style: TpTextStyles.of(context).mutedSm),
-                SizedBox(height: spacing.sm),
+                Text(
+                  hint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: MobileLayout.gap),
                 PairingBlockButton(
                   key: manualButtonKey,
                   variant: PairingButtonVariant.secondary,

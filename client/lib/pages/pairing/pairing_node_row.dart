@@ -7,6 +7,7 @@ import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
 import '../../widgets/notification/session_signal_badge.dart';
 import 'mobile_chrome.dart';
+import 'mobile_layout.dart';
 
 /// One live terminal nested under an expanded workspace: indented under the
 /// workspace with a hierarchy rail, a compact glyph chip, the title with its
@@ -49,8 +50,8 @@ class PairingNodeRow extends StatelessWidget {
         ? '${node.cols}×${node.rows}'
         : null;
     final titleStyle = TextStyle(
-      fontSize: 13.5,
-      height: 1.2,
+      fontSize: 14.5,
+      height: 1.25,
       fontWeight: FontWeight.w500,
       color: busy ? muted : cs.onSurface,
     );
@@ -58,17 +59,17 @@ class PairingNodeRow extends StatelessWidget {
       // A tinted Material rather than a painted box, so the row's ink splash
       // still lands *above* the tint instead of underneath it.
       color: selected ? cs.primary.withValues(alpha: 0.12) : Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: AppKeys.pairingSessionNode(node.nodeKey),
         onTap: busy ? null : onTap,
         onLongPress: busy ? null : onLongPress,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: MobileLayout.touch),
           child: Padding(
-            padding: const EdgeInsets.only(left: 19, right: 6),
+            padding: const EdgeInsets.only(left: 16, right: 8),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 border: Border(
@@ -79,15 +80,15 @@ class PairingNodeRow extends StatelessWidget {
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(9, 6, 2, 6),
+                padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
                 child: Row(
                   children: [
                     Container(
-                      width: 26,
-                      height: 26,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
                         color: cs.surface,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
                         selected
@@ -98,7 +99,7 @@ class PairingNodeRow extends StatelessWidget {
                         semanticLabel: node.isChat
                             ? l10n.newPaneModeChat
                             : l10n.newPaneModeTerminal,
-                        size: 15,
+                        size: 20,
                         color: !node.live
                             ? muted
                             : node.isChat
@@ -106,7 +107,7 @@ class PairingNodeRow extends StatelessWidget {
                             : mobileOnlineColor(context),
                       ),
                     ),
-                    const SizedBox(width: 9),
+                    SizedBox(width: MobileLayout.gap),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,12 +120,12 @@ class PairingNodeRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (node.subtitle.isNotEmpty) ...[
-                            const SizedBox(height: 1),
+                            const SizedBox(height: 2),
                             Text(
                               node.subtitle,
                               style: appMonoTextStyle(
                                 context,
-                                fontSize: 11,
+                                fontSize: 12,
                                 height: 1.25,
                                 color: muted.withValues(alpha: 0.85),
                               ),
@@ -136,7 +137,7 @@ class PairingNodeRow extends StatelessWidget {
                       ),
                     ),
                     if (signal != null || busy || geometry != null) ...[
-                      const SizedBox(width: 6),
+                      SizedBox(width: MobileLayout.smallGap),
                       // Counters and badges, not reading text: clamped so a 2–3×
                       // system scale cannot push the pane title out of a 250dp
                       // row. The title and command line still scale and
@@ -164,7 +165,7 @@ class PairingNodeRow extends StatelessWidget {
                                 maxLines: 1,
                                 style: appMonoTextStyle(
                                   context,
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   height: 1.15,
                                   color: muted.withValues(alpha: 0.85),
                                 ),

@@ -1403,12 +1403,6 @@ abstract class AppLocalizations {
   /// **'No matching options'**
   String get newTabNoMatches;
 
-  /// No description provided for @newTabFollowHost.
-  ///
-  /// In en, this message translates to:
-  /// **'Use desktop'**
-  String get newTabFollowHost;
-
   /// No description provided for @newTabSaveFailed.
   ///
   /// In en, this message translates to:

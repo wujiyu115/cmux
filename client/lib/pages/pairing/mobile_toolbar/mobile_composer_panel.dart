@@ -11,6 +11,7 @@ import '../../../l10n/l10n_extensions.dart';
 import '../../../services/stt/stt_provider.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../utils/ui/app_keys.dart';
+import '../mobile_layout.dart';
 import '../voice/voice_settings_page.dart';
 import 'upload_failure_messenger.dart';
 import 'voice_failure_messenger.dart';
@@ -35,15 +36,9 @@ class MobileComposerPanel extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
 
-  /// Prototype `.cmd-actions .ca` is a 40px circle with a 22px glyph and 16px
-  /// gaps. Scaled down one step: the composer covers the mirrored terminal while
-  /// it is open, so its own chrome should cost as little of that as it can.
-  static const double _buttonSize = 34;
-
-  /// Glyph inside the circular action buttons, sized with them.
-  static const double _iconSize = 18;
-
-  static const double _actionGap = 12;
+  // Six controls fit in a 320dp viewport including the panel gutters.
+  static const double _buttonSize = MobileLayout.touch;
+  static const double _iconSize = 22;
 
   /// Caps the field at [_fieldLines] text lines with room to spare, so a boosted
   /// line height cannot clip; [minLines]/[maxLines] fix the visible count.
@@ -119,7 +114,10 @@ class _MobileComposerPanelState extends State<MobileComposerPanel> {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: MobileLayout.gutter,
+                vertical: MobileLayout.smallGap,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -168,88 +166,82 @@ class _MobileComposerPanelState extends State<MobileComposerPanel> {
                       ),
                     ),
                   ),
-                  // Prototype `.cmd-actions` puts 12px above the action row; 6
-                  // here. The circles carry their own visual padding, so a wide
-                  // gap only pushed the terminal further off screen.
-                  const SizedBox(height: 6),
+                  const SizedBox(height: MobileLayout.smallGap),
+                  const _UploadProgressLabel(),
                   BlocBuilder<MobileToolbarCubit, MobileToolbarState>(
                     // Only the Return-mode flag changes anything in this row, and
                     // the state re-emits on every key tap.
                     buildWhen: (before, after) =>
                         before.chatMode != after.chatMode,
-                    builder: (context, state) => Row(
-                      children: [
-                        _CircleButton(
-                          buttonKey: AppKeys.mobileComposerCloseButton,
-                          icon: Icons.close,
-                          tooltip: l10n.mobileComposerClose,
-                          onTap: () {
-                            // One of the four paths that must not leave the
-                            // microphone hot. Fire-and-forget: the callback is
-                            // synchronous and the stop is best-effort.
-                            context.read<VoiceInputCubit>().stopListening();
-                            // Drop the keyboard before the field disappears —
-                            // otherwise the focus node stays focused with no
-                            // TextField mounted and the keyboard hangs around over
-                            // the key bar.
-                            FocusScope.of(context).unfocus();
-                            cubit.setMode(MobileInputMode.keys);
-                          },
-                        ),
-                        const SizedBox(width: MobileComposerPanel._actionGap),
-                        _CircleButton(
-                          icon: Icons.keyboard_hide,
-                          tooltip: l10n.mobileToolbarHideKeyboard,
-                          onTap: () => FocusScope.of(context).unfocus(),
-                        ),
-                        const SizedBox(width: MobileComposerPanel._actionGap),
-                        _CircleButton(
-                          buttonKey: AppKeys.mobileComposerSubmitToggle,
-                          icon: state.chatMode
-                              ? Icons.keyboard_return
-                              : Icons.text_fields,
-                          tooltip: state.chatMode
-                              ? l10n.mobileComposerSubmitOn
-                              : l10n.mobileComposerSubmitOff,
-                          filled: state.chatMode,
-                          onTap: cubit.toggleChatMode,
-                        ),
-                        const SizedBox(width: MobileComposerPanel._actionGap),
-                        BlocBuilder<MediaUploadCubit, MediaUploadState>(
-                          // MediaUploadState has no value equality and progress
-                          // emits on every ack, so this guard keeps the rest of
-                          // the row out of the rebuild.
-                          buildWhen: (before, after) =>
-                              before.status != after.status ||
-                              before.progress != after.progress,
-                          builder: (context, upload) =>
-                              _AttachButton(state: upload),
-                        ),
-                        const Spacer(),
-                        BlocBuilder<VoiceInputCubit, VoiceInputState>(
-                          // VoiceInputState has no value equality: without this
-                          // guard every emit would rebuild — and restart — the
-                          // pulse animation.
-                          buildWhen: (a, b) =>
-                              a.status != b.status ||
-                              a.configured != b.configured ||
-                              a.available != b.available ||
-                              a.provider != b.provider,
-                          builder: (context, voiceState) {
-                            final voice = context.read<VoiceInputCubit>();
-                            void openSettings() => Navigator.of(
-                              context,
-                            ).push(VoiceSettingsPage.route(voice));
-                            // The mic always shows, matching the prototype's fixed
-                            // action row — a hidden control would reflow the whole
-                            // strip the moment a backend appears. When no backend
-                            // can run yet, the tap routes to settings (its only
-                            // useful outcome) instead of failing opaquely.
-                            return Padding(
-                              padding: const EdgeInsets.only(
-                                right: MobileComposerPanel._actionGap,
-                              ),
-                              child: _MicButton(
+                    builder: (context, state) => SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        runSpacing: MobileLayout.smallGap,
+                        children: [
+                          _CircleButton(
+                            buttonKey: AppKeys.mobileComposerCloseButton,
+                            icon: Icons.close,
+                            tooltip: l10n.mobileComposerClose,
+                            onTap: () {
+                              // One of the four paths that must not leave the
+                              // microphone hot. Fire-and-forget: the callback is
+                              // synchronous and the stop is best-effort.
+                              context.read<VoiceInputCubit>().stopListening();
+                              // Drop the keyboard before the field disappears —
+                              // otherwise the focus node stays focused with no
+                              // TextField mounted and the keyboard hangs around over
+                              // the key bar.
+                              FocusScope.of(context).unfocus();
+                              cubit.setMode(MobileInputMode.keys);
+                            },
+                          ),
+                          _CircleButton(
+                            icon: Icons.keyboard_hide,
+                            tooltip: l10n.mobileToolbarHideKeyboard,
+                            onTap: () => FocusScope.of(context).unfocus(),
+                          ),
+                          _CircleButton(
+                            buttonKey: AppKeys.mobileComposerSubmitToggle,
+                            icon: state.chatMode
+                                ? Icons.keyboard_return
+                                : Icons.text_fields,
+                            tooltip: state.chatMode
+                                ? l10n.mobileComposerSubmitOn
+                                : l10n.mobileComposerSubmitOff,
+                            filled: state.chatMode,
+                            onTap: cubit.toggleChatMode,
+                          ),
+                          BlocBuilder<MediaUploadCubit, MediaUploadState>(
+                            // MediaUploadState has no value equality and progress
+                            // emits on every ack, so this guard keeps the rest of
+                            // the row out of the rebuild.
+                            buildWhen: (before, after) =>
+                                before.status != after.status ||
+                                before.progress != after.progress,
+                            builder: (context, upload) =>
+                                _AttachButton(state: upload),
+                          ),
+                          BlocBuilder<VoiceInputCubit, VoiceInputState>(
+                            // VoiceInputState has no value equality: without this
+                            // guard every emit would rebuild — and restart — the
+                            // pulse animation.
+                            buildWhen: (a, b) =>
+                                a.status != b.status ||
+                                a.configured != b.configured ||
+                                a.available != b.available ||
+                                a.provider != b.provider,
+                            builder: (context, voiceState) {
+                              final voice = context.read<VoiceInputCubit>();
+                              void openSettings() =>
+                                  Navigator.of(context)
+                                      .push(VoiceSettingsPage.route(voice));
+                              // The mic always shows, matching the prototype's fixed
+                              // action row — a hidden control would reflow the whole
+                              // strip the moment a backend appears. When no backend
+                              // can run yet, the tap routes to settings (its only
+                              // useful outcome) instead of failing opaquely.
+                              return _MicButton(
                                 state: voiceState,
                                 // An unconfigured backend has no credentials, so a
                                 // tap could only fail opaquely from here.
@@ -264,18 +256,18 @@ class _MobileComposerPanelState extends State<MobileComposerPanel> {
                                 // close-at-hand entry (it is otherwise several
                                 // taps away on the home screen).
                                 onSettings: openSettings,
-                              ),
-                            );
-                          },
-                        ),
-                        _CircleButton(
-                          buttonKey: AppKeys.mobileComposerSendButton,
-                          icon: Icons.arrow_upward,
-                          tooltip: l10n.mobileComposerSend,
-                          filled: true,
-                          onTap: () => _send(state.chatMode),
-                        ),
-                      ],
+                              );
+                            },
+                          ),
+                          _CircleButton(
+                            buttonKey: AppKeys.mobileComposerSendButton,
+                            icon: Icons.arrow_upward,
+                            tooltip: l10n.mobileComposerSend,
+                            filled: true,
+                            onTap: () => _send(state.chatMode),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -315,7 +307,7 @@ class _CircleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final button = TpIconButton(
+    return TpIconButton(
       key: buttonKey,
       icon: icon,
       tooltip: tooltip,
@@ -324,16 +316,7 @@ class _CircleButton extends StatelessWidget {
       iconSize: MobileComposerPanel._iconSize,
       borderRadius: MobileComposerPanel._buttonSize / 2,
       color: filled ? cs.onPrimary : cs.onSurfaceVariant,
-      backgroundColor: filled ? cs.primary : cs.surfaceContainerHighest,
-    );
-    // Prototype `.ca`: 1px border on the non-amber chips; the amber ones drop it.
-    if (filled) return button;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: cs.outlineVariant),
-      ),
-      child: button,
+      backgroundColor: filled ? cs.primary : Colors.transparent,
     );
   }
 }
@@ -347,9 +330,7 @@ class _CircleButton extends StatelessWidget {
 /// throw that information away. While picking, and once cancelling, there is no
 /// meaningful figure, so the ring falls back to indeterminate.
 ///
-/// Tap-to-cancel rather than long-press: a long-press affordance on a 34px chip
-/// is undiscoverable, and ring-plus-× is a settled idiom. Note the attach key and
-/// `Icons.add` both disappear while busy — a *different* key appears.
+/// The cancel control replaces the attachment action during an upload.
 class _AttachButton extends StatelessWidget {
   const _AttachButton({required this.state});
 
@@ -377,29 +358,39 @@ class _AttachButton extends StatelessWidget {
     );
     if (!uploading) return chip;
 
-    // A video can take minutes on a LAN. The ring alone leaves no way to tell a
-    // slow transfer from a stalled one, so the byte figures ride alongside it.
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          l10n.mediaUploadProgress(
-            (state.progress * 100).round(),
-            _megabytes(state.sentBytes),
-            _megabytes(state.totalBytes),
+    return Tooltip(
+      message: l10n.mobileComposerCancelUpload,
+      child: GestureDetector(
+        key: AppKeys.mobileComposerCancelUploadButton,
+        onTap: () => context.read<MediaUploadCubit>().cancel(),
+        child: chip,
+      ),
+    );
+  }
+}
+
+/// Byte counts can get long. Keep the action buttons in place during uploads.
+class _UploadProgressLabel extends StatelessWidget {
+  const _UploadProgressLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<MediaUploadCubit, MediaUploadState>(
+      builder: (context, state) {
+        if (state.status != MediaUploadStatus.uploading)
+          return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: MobileLayout.smallGap),
+          child: Text(
+            context.l10n.mediaUploadProgress(
+              (state.progress * 100).round(),
+              _megabytes(state.sentBytes),
+              _megabytes(state.totalBytes),
+            ),
+            style: Theme.of(context).textTheme.labelMedium,
           ),
-          style: Theme.of(context).textTheme.labelSmall,
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: l10n.mobileComposerCancelUpload,
-          child: GestureDetector(
-            key: AppKeys.mobileComposerCancelUploadButton,
-            onTap: () => context.read<MediaUploadCubit>().cancel(),
-            child: chip,
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -407,7 +398,7 @@ class _AttachButton extends StatelessWidget {
   static int _megabytes(int bytes) => (bytes / (1024 * 1024)).ceil();
 }
 
-/// The busy form of [_CircleButton]: same 34px chip, a progress ring inside, and
+/// The busy form of [_CircleButton] has a progress ring inside and
 /// optionally a glyph centred in the ring.
 class _ProgressChip extends StatelessWidget {
   const _ProgressChip({required this.value, this.icon});
@@ -593,8 +584,7 @@ class _MicButtonState extends State<_MicButton>
       width: MobileComposerPanel._buttonSize,
       height: MobileComposerPanel._buttonSize,
       decoration: BoxDecoration(
-        color: filled ? cs.primary : cs.surfaceContainerHighest,
-        border: filled ? null : Border.all(color: cs.outlineVariant),
+        color: filled ? cs.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(
           MobileComposerPanel._buttonSize / 2,
         ),

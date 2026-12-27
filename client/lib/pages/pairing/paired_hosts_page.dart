@@ -8,6 +8,7 @@ import '../../repositories/pairing_settings_repository.dart';
 import '../../utils/ui/app_keys.dart';
 import '../../widgets/app_toast/app_toast.dart';
 import 'mobile_chrome.dart';
+import 'mobile_layout.dart';
 import 'mobile_settings_page.dart';
 import 'paired_host_row.dart';
 import 'pairing_network_strip.dart';
@@ -23,9 +24,8 @@ import 'pairing_tablet_layout.dart';
 /// empty row is not a layout, and a two-item bar under a 1024pt page reads as a
 /// phone stretched sideways.
 ///
-/// The add affordance exists twice on purpose: the floating "+" is the
-/// thumb-reachable action, and the in-card row is discoverable while reading the
-/// list. Both open the QR scanner.
+/// Keep the shortcut in the title row so it cannot cover a desktop action
+/// when the device is rotated or the list gets long.
 class PairedHostsPage extends StatefulWidget {
   const PairedHostsPage({required this.onScan, super.key});
 
@@ -88,18 +88,6 @@ class _PairedHostsPageState extends State<PairedHostsPage> {
                   )
                 : PairingTabletReadableContent(child: body),
           ),
-          floatingActionButton: _tab == MobileTab.activity
-              ? FloatingActionButton(
-                  key: AppKeys.mobileAddDesktopButton,
-                  onPressed: widget.onScan,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  elevation: 0,
-                  highlightElevation: 0,
-                  shape: const CircleBorder(),
-                  child: const Icon(Icons.add, size: 28),
-                )
-              : null,
           bottomNavigationBar: PairingTabletLayout.isTablet(context)
               ? null
               : MobileBottomNav(
@@ -126,9 +114,9 @@ class _PairedHostsPageState extends State<PairedHostsPage> {
                     child: Material(
                       elevation: 5,
                       borderRadius: BorderRadius.circular(16),
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
                         child: Row(
@@ -181,19 +169,37 @@ class _ActivityFeed extends StatelessWidget {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        8,
+        MobileLayout.gutter,
+        MobileLayout.sectionGap,
+      ),
       children: [
-        Text(
-          l10n.mobileTabActivity,
-          // Reference page title: 30 / 700, tight tracking.
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.6,
-            color: cs.onSurface,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.mobileTabActivity,
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
+            MobileRoundButton(
+              key: AppKeys.mobileAddDesktopButton,
+              tooltip: l10n.pairingScanToPair,
+              onTap: onScan,
+              icon: Icons.add,
+              iconSize: 24,
+              background: cs.primary,
+              foreground: cs.onPrimary,
+            ),
+          ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: MobileLayout.inset),
         Text(
           l10n.pairingDesktops,
           style: TextStyle(
@@ -209,11 +215,8 @@ class _ActivityFeed extends StatelessWidget {
           cubit: context.read<PairingClientCubit>(),
         ),
         if (localIp != null && localIp!.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: PairingNetworkStrip(localIp: localIp),
-          ),
+          const SizedBox(height: MobileLayout.gap),
+          PairingNetworkStrip(localIp: localIp),
         ],
       ],
     );
@@ -237,7 +240,7 @@ class _DesktopCard extends StatelessWidget {
     final hairline = mobileHairlineColor(context);
     return Material(
       color: mobileCardColor(context),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(MobileLayout.radius),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

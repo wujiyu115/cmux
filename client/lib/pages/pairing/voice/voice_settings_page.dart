@@ -7,6 +7,7 @@ import '../../../l10n/l10n_extensions.dart';
 import '../../../services/stt/stt_locales.dart';
 import '../../../services/stt/stt_provider.dart';
 import '../../../utils/ui/app_keys.dart';
+import '../mobile_layout.dart';
 import '../pairing_nav_bar.dart';
 import '../pairing_tablet_layout.dart';
 import 'voice_credentials_section.dart';
@@ -33,7 +34,6 @@ class VoiceSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final spacing = context.tpSpacing;
     return Scaffold(
       key: AppKeys.voiceSettingsPage,
       body: SafeArea(
@@ -56,40 +56,43 @@ class VoiceSettingsPage extends StatelessWidget {
                 builder: (context, state) {
                   final cubit = context.read<VoiceInputCubit>();
                   return ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      MobileLayout.gutter,
+                      MobileLayout.smallGap,
+                      MobileLayout.gutter,
+                      MobileLayout.sectionGap,
+                    ),
                     children: [
                       _SectionHeader(title: l10n.voiceInputProvider),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: spacing.lg),
-                        child: TpCard.outlined(
-                          child: RadioGroup<SttProviderType>(
-                            groupValue: state.provider,
-                            onChanged: (type) {
-                              if (type != null) cubit.setProvider(type);
-                            },
-                            child: Column(
-                              children: [
-                                for (final type in SttProviderType.values)
-                                  RadioListTile<SttProviderType>(
-                                    key: AppKeys.voiceSettingsProviderTile(
-                                      type.name,
-                                    ),
-                                    value: type,
-                                    title: Text(_providerLabel(l10n, type)),
+                      TpCard.outlined(
+                        borderRadius: MobileLayout.radius,
+                        child: RadioGroup<SttProviderType>(
+                          groupValue: state.provider,
+                          onChanged: (type) {
+                            if (type != null) cubit.setProvider(type);
+                          },
+                          child: Column(
+                            children: [
+                              for (final type in SttProviderType.values)
+                                RadioListTile<SttProviderType>(
+                                  key: AppKeys.voiceSettingsProviderTile(
+                                    type.name,
                                   ),
-                              ],
-                            ),
+                                  value: type,
+                                  minTileHeight: MobileLayout.row,
+                                  title: Text(_providerLabel(l10n, type)),
+                                ),
+                            ],
                           ),
                         ),
                       ),
-                      SizedBox(height: spacing.md),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: spacing.lg),
-                        child: TpCard.outlined(
-                          child: _LanguageRow(state: state),
-                        ),
+                      const SizedBox(height: MobileLayout.gap),
+                      TpCard.outlined(
+                        borderRadius: MobileLayout.radius,
+                        child: _LanguageRow(state: state),
                       ),
                       if (state.provider != SttProviderType.system) ...[
-                        SizedBox(height: spacing.md),
+                        const SizedBox(height: MobileLayout.sectionGap),
                         VoiceCredentialsSection(provider: state.provider),
                       ],
                     ],
@@ -120,15 +123,15 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final styles = TpTextStyles.of(context);
-    final spacing = context.tpSpacing;
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        spacing.lg,
-        spacing.lg,
-        spacing.lg,
-        spacing.sm,
+      // Already inset by the list's page padding, so the title lines up with the
+      // card edge; only the rhythm below it is added here.
+      padding: const EdgeInsets.only(bottom: MobileLayout.smallGap),
+      child: Text(
+        title,
+        style: styles.mdSemibold.copyWith(color: cs.onSurfaceVariant),
       ),
-      child: Text(title, style: styles.mdMedium),
     );
   }
 }
@@ -147,10 +150,11 @@ class _LanguageRow extends StatelessWidget {
     final cubit = context.read<VoiceInputCubit>();
     return ListTile(
       key: AppKeys.voiceSettingsLanguageTile,
-      leading: const Icon(Icons.language),
+      minTileHeight: MobileLayout.row,
+      leading: const Icon(Icons.language, size: 22),
       title: Text(l10n.voiceInputLanguage),
       subtitle: Text(_subtitle(l10n)),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(Icons.chevron_right, size: 20),
       onTap: () => _pick(context, cubit),
     );
   }
@@ -184,6 +188,7 @@ class _LanguageRow extends StatelessWidget {
             // string. Language names below are deliberately not localized —
             // each row reads as the language it selects.
             ListTile(
+              minTileHeight: MobileLayout.row,
               title: Text(l10n.voiceInputLanguageDefault),
               onTap: () {
                 cubit.setLocaleId('');
@@ -192,6 +197,7 @@ class _LanguageRow extends StatelessWidget {
             ),
             for (final locale in locales)
               ListTile(
+                minTileHeight: MobileLayout.row,
                 title: Text(locale.name),
                 onTap: () {
                   cubit.setLocaleId(locale.id);

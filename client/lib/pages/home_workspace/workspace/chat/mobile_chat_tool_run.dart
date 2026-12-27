@@ -9,8 +9,11 @@ import 'mobile_chat_breathing.dart';
 import 'mobile_tool_members.dart';
 
 /// Builds one row inside an expanded tool run.
-typedef MobileChatRowBuilder =
-    Widget Function(BuildContext context, ChatTranscriptRow row, int index);
+typedef MobileChatRowBuilder = Widget Function(
+  BuildContext context,
+  ChatTranscriptRow row,
+  int index,
+);
 
 /// Orca-like mobile tool-call run: a single tappable header summarizing a
 /// consecutive group of tool rows, expanding into the rows themselves.
@@ -186,7 +189,7 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
         : Icons.build_outlined;
     final leading = Icon(
       icon,
-      size: 16,
+      size: 20,
       color: failed > 0 ? errorColor : muted,
     );
 
@@ -197,8 +200,9 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
           key: ValueKey('mobileToolRun.${widget.rows.first.id}'),
           onTap: widget.onToggle,
           borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               children: [
                 Expanded(
@@ -226,11 +230,11 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 ExcludeSemantics(
                   child: Icon(
                     widget.expanded ? Icons.expand_less : Icons.expand_more,
-                    size: 16,
+                    size: 20,
                     color: muted,
                   ),
                 ),
@@ -240,7 +244,7 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
         ),
         if (widget.expanded)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 8),
             child: MobileToolMembers(
               identity: widget.identity ?? widget.rows.first.id,
               startsAtEnd: running != null || failed > 0,
@@ -254,7 +258,7 @@ class _MobileChatToolRunState extends State<MobileChatToolRun> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var i = 0; i < widget.rows.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 4),
+                    if (i > 0) const SizedBox(height: 8),
                     KeyedSubtree(
                       key: ValueKey(i),
                       child: KeyedSubtree(

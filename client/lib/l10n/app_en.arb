@@ -285,7 +285,6 @@
   "newTabSearch": "Search agents or terminal",
   "newTabPlainShell": "Plain terminal",
   "newTabNoMatches": "No matching options",
-  "newTabFollowHost": "Use desktop",
   "newTabSaveFailed": "Could not save the new tab preference. Your choice still applies this time.",
   "homeWorkspaceOpenWorkspaceInNewTab": "Open in new tab",
   "homeWorkspaceFavoriteWorkspace": "Favorite workspace",

@@ -279,8 +279,8 @@ extension _MobileComposer on _ChatTranscriptPaneState {
       tooltip: tip,
       icon: Icon(icon, size: 22),
       style: IconButton.styleFrom(
-        minimumSize: const Size.square(40),
-        fixedSize: const Size.square(40),
+        minimumSize: const Size.square(48),
+        fixedSize: const Size.square(48),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         foregroundColor: primary ? Theme.of(context).colorScheme.surface : fg,
         backgroundColor: primary ? fg : fg.withValues(alpha: .055),
@@ -290,7 +290,7 @@ extension _MobileComposer on _ChatTranscriptPaneState {
     );
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -351,10 +351,15 @@ extension _MobileComposer on _ChatTranscriptPaneState {
                     children: [
                       Padding(
                         padding: expanded
-                            ? const EdgeInsets.fromLTRB(10, 4, 10, 48)
-                            : const EdgeInsets.fromLTRB(48, 0, 90, 0),
+                            ? const EdgeInsets.fromLTRB(10, 4, 10, 56)
+                            : EdgeInsets.fromLTRB(
+                                56,
+                                0,
+                                widget.mobileVoice == null ? 56 : 112,
+                                0,
+                              ),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 40),
+                          constraints: const BoxConstraints(minHeight: 48),
                           child: Center(
                             heightFactor: 1,
                             child: Actions(
@@ -379,6 +384,7 @@ extension _MobileComposer on _ChatTranscriptPaneState {
                                 style: style,
                                 decoration: InputDecoration(
                                   isCollapsed: true,
+                                  constraints: const BoxConstraints(),
                                   filled: false,
                                   border: InputBorder.none,
                                   enabledBorder: InputBorder.none,
@@ -423,7 +429,7 @@ extension _MobileComposer on _ChatTranscriptPaneState {
                                           alpha: .045,
                                         ),
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
+                                          horizontal: 12,
                                         ),
                                       ),
                                       child: Row(
@@ -441,7 +447,7 @@ extension _MobileComposer on _ChatTranscriptPaneState {
                                           if (settings)
                                             const Icon(
                                               Icons.expand_more,
-                                              size: 16,
+                                              size: 18,
                                             ),
                                         ],
                                       ),
@@ -464,7 +470,7 @@ extension _MobileComposer on _ChatTranscriptPaneState {
                             ),
                           if (widget.mobileVoice case final voice?)
                             voice(_composer, enabled, fg),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           if (busy)
                             button(
                               Icons.stop_rounded,

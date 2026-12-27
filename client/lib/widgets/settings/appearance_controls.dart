@@ -13,9 +13,66 @@ import 'color_theme_picker.dart';
 ///
 /// Shared between first-launch onboarding ([OnboardingAppearanceStep]) and the
 /// mobile settings sheet — the two places a phone user can reach appearance
-/// prefs. Renders three [TpPreferenceRow]s; the caller supplies the card.
+/// prefs. The caller supplies the card and can stack controls on narrow screens.
 class AppearanceControls extends StatelessWidget {
-  const AppearanceControls({super.key});
+  const AppearanceControls({super.key, this.stacked = false});
+
+  final bool stacked;
+
+  Widget _preference({
+    required String title,
+    required String subtitle,
+    required Widget trailing,
+    required bool showDividerBelow,
+  }) {
+    if (!stacked) {
+      return TpPreferenceRow(
+        title: title,
+        subtitle: subtitle,
+        trailing: trailing,
+        showDividerBelow: showDividerBelow,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Builder(
+                builder: (context) => Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
+                child: trailing,
+              ),
+            ],
+          ),
+        ),
+        if (showDividerBelow) const Divider(height: 1, thickness: 1),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +100,8 @@ class AppearanceControls extends StatelessWidget {
       },
       builder: (context, appearance) {
         final (themeMode, lightThemeId, darkThemeId, langValue) = appearance;
-        final platformDark = MediaQuery.platformBrightnessOf(context) ==
-            Brightness.dark;
+        final platformDark =
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark;
         final activeThemeId = switch (themeMode) {
           'light' => lightThemeId,
           'dark' => darkThemeId,
@@ -55,13 +112,30 @@ class AppearanceControls extends StatelessWidget {
           'dark' => Brightness.dark,
           _ => platformDark ? Brightness.dark : Brightness.light,
         };
+        Future<void> chooseColorTheme() async {
+          final selected = await ColorThemePicker.show(
+            context,
+            selectedId: activeThemeId,
+            brightness: activeBrightness,
+            importedThemes: UserTerminalThemeRegistry.instance.themes,
+          );
+          if (selected == null) return;
+          await controller.setActiveColorTheme(
+            selected,
+            platformDark: platformDark,
+          );
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TpPreferenceRow(
+            _preference(
               title: l10n.themeModeTitle,
               subtitle: l10n.themeModeDescription,
               trailing: TpSegmentedPicker<String>(
+                mobileBreakpoint: stacked
+                    ? double.infinity
+                    : kTpSegmentedPickerMobileBreakpoint,
                 segments: [
                   TpSegmentedOption<String>(
                     value: 'light',
@@ -84,30 +158,38 @@ class AppearanceControls extends StatelessWidget {
               ),
               showDividerBelow: true,
             ),
-            TpPreferenceRow(
+            _preference(
               title: l10n.colorThemeDialogTitle,
               subtitle: l10n.lightThemeDescription,
-              trailing: TpButton(
-                variant: TpButtonVariant.secondary,
-                onPressed: () async {
-                  final selected = await ColorThemePicker.show(
-                    context,
-                    selectedId: activeThemeId,
-                    brightness: activeBrightness,
-                    importedThemes:
-                        UserTerminalThemeRegistry.instance.themes,
-                  );
-                  if (selected == null) return;
-                  await controller.setActiveColorTheme(
-                    selected,
-                    platformDark: platformDark,
-                  );
-                },
-                child: Text(l10n.colorThemeName(activeThemeId)),
-              ),
+              trailing: stacked
+                  ? OutlinedButton(
+                      onPressed: chooseColorTheme,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.colorThemeName(activeThemeId),
+                              textAlign: TextAlign.start,
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, size: 20),
+                        ],
+                      ),
+                    )
+                  : TpButton(
+                      variant: TpButtonVariant.secondary,
+                      onPressed: chooseColorTheme,
+                      child: Text(l10n.colorThemeName(activeThemeId)),
+                    ),
               showDividerBelow: true,
             ),
-            TpPreferenceRow(
+            _preference(
               title: l10n.language,
               subtitle: l10n.languageDescription,
               trailing: TpCompactSelect<String>(

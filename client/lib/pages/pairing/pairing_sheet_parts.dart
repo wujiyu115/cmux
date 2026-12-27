@@ -4,6 +4,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
 import '../../theme/app_fonts.dart';
+import 'mobile_layout.dart';
 import 'pairing_tablet_layout.dart';
 
 /// The mobile prototype's bottom-sheet furniture, shared by the create sheets so
@@ -19,8 +20,8 @@ import 'pairing_tablet_layout.dart';
 Color pairingMutedColor(ColorScheme cs) =>
     cs.onSurfaceVariant.withValues(alpha: 0.7);
 
-/// Shows [child] as a prototype `.sheet`: 20px top corners, at most 78% tall,
-/// lifted clear of the soft keyboard.
+/// Keep some context above a sheet. When the keyboard opens, let the form
+/// use all the space above it. Each form already pads out the keyboard inset.
 Future<T?> showPairingSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -29,18 +30,25 @@ Future<T?> showPairingSheet<T>({
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: cs.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     constraints: BoxConstraints(
-      maxHeight: MediaQuery.sizeOf(context).height * 0.78,
       // Tablet (iPad / Android): the prototype sheet is 393pt of content; uncapped it turns
       // into a one-row toolbar across the bottom of a 1366pt screen, so cap it
       // and let [showModalBottomSheet] centre it. A phone passes its own width.
       maxWidth: PairingTabletLayout.sheetMaxWidthFor(context),
     ),
-    builder: builder,
+    builder: (sheetContext) => ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.viewInsetsOf(sheetContext).bottom > 0
+            ? double.infinity
+            : MediaQuery.sizeOf(sheetContext).height * 0.85,
+      ),
+      child: builder(sheetContext),
+    ),
   );
 }
 
@@ -67,8 +75,7 @@ class PairingSheetGrab extends StatelessWidget {
   }
 }
 
-/// Prototype `.sheet-head`: 17/600 title plus a 40px round close target whose
-/// negative margin lets it sit in the header's own padding.
+/// Title and close target share a center line, including multi-line titles.
 class PairingSheetHead extends StatelessWidget {
   const PairingSheetHead({super.key, required this.title, this.onClose});
 
@@ -81,29 +88,25 @@ class PairingSheetHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+      padding: const EdgeInsets.fromLTRB(MobileLayout.gutter, 4, 4, 4),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 10),
-          Transform.translate(
-            offset: const Offset(8, -8),
-            child: TpIconButton(
-              icon: Icons.close,
-              tooltip: context.l10n.close,
-              size: 40,
-              iconSize: 20,
-              borderRadius: 20,
-              color: pairingMutedColor(cs),
-              backgroundColor: Colors.transparent,
-              onTap: onClose,
-            ),
+          const SizedBox(width: MobileLayout.smallGap),
+          TpIconButton(
+            icon: Icons.close,
+            tooltip: context.l10n.close,
+            size: MobileLayout.touch,
+            iconSize: 22,
+            borderRadius: MobileLayout.touch / 2,
+            color: pairingMutedColor(cs),
+            backgroundColor: Colors.transparent,
+            onTap: onClose,
           ),
         ],
       ),
@@ -121,12 +124,17 @@ class PairingSheetSubtitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        0,
+        MobileLayout.gutter,
+        MobileLayout.inset,
+      ),
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 13.5,
-          height: 1.5,
+          fontSize: 14,
+          height: 1.45,
           color: cs.onSurfaceVariant,
         ),
       ),
@@ -157,25 +165,30 @@ class PairingFieldLabel extends StatelessWidget {
     final counterUsed = used;
     final counterMax = max;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 0, 2, 7),
+      padding: const EdgeInsets.only(bottom: MobileLayout.smallGap),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.26,
-              color: cs.onSurfaceVariant,
+          Expanded(
+            child: Wrap(
+              spacing: MobileLayout.smallGap,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                ),
+                if (marker != null)
+                  Text(marker!, style: TextStyle(fontSize: 13, color: muted)),
+              ],
             ),
           ),
-          if (marker != null) ...[
-            const SizedBox(width: 6),
-            Text(marker!, style: TextStyle(fontSize: 13, color: muted)),
-          ],
-          const Spacer(),
+          const SizedBox(width: MobileLayout.smallGap),
           if (counterUsed != null && counterMax != null)
             // Mono: proportional digits would shift the label as you type.
             Text(
@@ -199,7 +212,7 @@ class PairingFieldHelp extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 7, 2, 0),
+      padding: const EdgeInsets.only(top: MobileLayout.smallGap),
       child: Text(
         text,
         style: TextStyle(
@@ -270,7 +283,7 @@ class PairingSheetTextField extends StatelessWidget {
         maxLengthEnforcement: MaxLengthEnforcement.enforced,
         textInputAction: TextInputAction.done,
         onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
-        style: const TextStyle(fontSize: 17),
+        style: const TextStyle(fontSize: 16),
         decoration: InputDecoration(
           hintText: hintText,
           // The field label carries the counter; the built-in one would repeat
@@ -460,8 +473,11 @@ class _OptionRow<T> extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        constraints: const BoxConstraints(minHeight: MobileLayout.row),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MobileLayout.gutter,
+          vertical: MobileLayout.gap,
+        ),
         child: Row(
           children: [
             Expanded(
@@ -476,7 +492,7 @@ class _OptionRow<T> extends StatelessWidget {
                         color: selected ? accent : cs.onSurface,
                       )
                     : TextStyle(
-                        fontSize: 18,
+                        fontSize: 16,
                         color: selected ? accent : cs.onSurface,
                       ),
               ),

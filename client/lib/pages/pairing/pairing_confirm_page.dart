@@ -9,6 +9,7 @@ import '../../theme/app_fonts.dart';
 import '../../theme/app_typography_scale.dart';
 import '../../utils/ui/app_keys.dart';
 import 'connection_log_view.dart';
+import 'mobile_layout.dart';
 import 'pairing_block_button.dart';
 import 'pairing_host_glyph.dart';
 import 'pairing_nav_bar.dart';
@@ -52,42 +53,47 @@ class PairingConfirmPage extends StatelessWidget {
                     // a log; stretched to 1366pt the log lines and the step rail
                     // drift apart. No-op on a phone.
                     child: PairingTabletReadableContent(
-                      child: ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          spacing.lg,
-                          spacing.lg,
-                          spacing.lg,
-                          spacing.lg,
+                      // Keep the log mounted while scrolling between steps.
+                      child: SingleChildScrollView(
+                        padding: MobileLayout.pagePadding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _HostCard(state: state),
+                            const SizedBox(height: MobileLayout.sectionGap),
+                            Text(
+                              l10n.pairingStepProgressTitle,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(height: spacing.md),
+                            TpStepRail(
+                              key: AppKeys.pairingStepRail,
+                              items: buildPairingStageItems(
+                                l10n: l10n,
+                                statuses: state.stageStatuses,
+                              ),
+                            ),
+                            SizedBox(height: spacing.md),
+                            const ConnectionLogView(),
+                          ],
                         ),
-                        children: [
-                          _HostCard(state: state),
-                          SizedBox(height: spacing.xl),
-                          Text(
-                            l10n.pairingStepProgressTitle,
-                            style: TpTextStyles.of(context).xsColored(
-                              Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          SizedBox(height: spacing.md),
-                          TpStepRail(
-                            key: AppKeys.pairingStepRail,
-                            items: buildPairingStageItems(
-                              l10n: l10n,
-                              statuses: state.stageStatuses,
-                            ),
-                          ),
-                          SizedBox(height: spacing.md),
-                          const ConnectionLogView(),
-                        ],
                       ),
                     ),
                   ),
-                  _Footer(
-                    connecting: connecting,
-                    isError: isError,
-                    error: state.error,
-                    onConnect: cubit.confirmPairing,
-                    onCancel: cubit.cancel,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+                    ),
+                    child: _Footer(
+                      connecting: connecting,
+                      isError: isError,
+                      error: state.error,
+                      onConnect: cubit.confirmPairing,
+                      onCancel: cubit.cancel,
+                    ),
                   ),
                 ],
               ),
@@ -125,7 +131,7 @@ class _HostCard extends StatelessWidget {
     );
 
     return TpCard.outlined(
-      padding: EdgeInsets.all(spacing.md),
+      padding: MobileLayout.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -149,7 +155,7 @@ class _HostCard extends StatelessWidget {
                       Text(
                         url,
                         style: mono,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -201,12 +207,10 @@ class _Footer extends StatelessWidget {
         // The bar's surface stays full-bleed; only the button column is capped so
         // it lines up with the readable column above it on a tablet.
         child: PairingTabletReadableContent(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              spacing.lg,
-              spacing.md,
-              spacing.lg,
-              spacing.md,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: MobileLayout.gutter,
+              vertical: MobileLayout.gap,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -243,7 +247,7 @@ class _Footer extends StatelessWidget {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             ),
                             SizedBox(width: spacing.sm),
-                            Text(l10n.pairingConnecting),
+                            Flexible(child: Text(l10n.pairingConnecting)),
                           ],
                         )
                       : Text(isError ? l10n.pairingRetry : l10n.pairingConnect),

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../cubits/pairing_transfer_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
+import 'mobile_layout.dart';
 
 String _size(int bytes) {
   if (bytes >= 1 << 30) return '${(bytes / (1 << 30)).toStringAsFixed(2)} GiB';
@@ -86,9 +87,22 @@ class MobileTransferBar extends StatelessWidget {
         TransferPhase.idle => '',
       };
       return Card(
-        margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        margin: const EdgeInsets.fromLTRB(
+          MobileLayout.gutter,
+          MobileLayout.smallGap,
+          MobileLayout.gutter,
+          MobileLayout.smallGap,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MobileLayout.radius),
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+          padding: const EdgeInsets.fromLTRB(
+            MobileLayout.inset,
+            MobileLayout.gap,
+            MobileLayout.smallGap,
+            MobileLayout.gap,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -98,7 +112,7 @@ class MobileTransferBar extends StatelessWidget {
                     state.upload ? Icons.upload_file : Icons.download,
                     size: 20,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: MobileLayout.smallGap),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,7 +123,7 @@ class MobileTransferBar extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
                           status,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -122,12 +136,15 @@ class MobileTransferBar extends StatelessWidget {
               ),
               if (!complete)
                 Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: LinearProgressIndicator(value: progress, minHeight: 3),
+                  padding: const EdgeInsets.only(right: MobileLayout.smallGap),
+                  child: LinearProgressIndicator(value: progress, minHeight: 4),
                 ),
               if (complete && state.path != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 16),
+                  padding: const EdgeInsets.only(
+                    top: MobileLayout.smallGap,
+                    right: MobileLayout.smallGap,
+                  ),
                   child: SelectableText(
                     l.mobileTransferSaved(state.path!),
                     style: Theme.of(context).textTheme.bodySmall,

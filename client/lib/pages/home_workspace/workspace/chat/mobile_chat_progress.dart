@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../../../l10n/l10n_extensions.dart';
 import 'mobile_chat_breathing.dart';
 
@@ -64,7 +66,7 @@ class _MobileChatProgressState extends State<MobileChatProgress> {
             active: running,
             child: Icon(
               running ? Icons.bolt_outlined : Icons.monitor_heart_outlined,
-              size: 17,
+              size: 20,
               color: muted,
             ),
           ),

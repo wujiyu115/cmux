@@ -10,6 +10,7 @@ import '../../utils/ui/app_keys.dart';
 import '../../widgets/settings/appearance_controls.dart';
 import 'debug_log_page.dart';
 import 'host_pane_defaults_page.dart';
+import 'mobile_layout.dart';
 import 'pairing_nav_bar.dart';
 import 'voice/voice_settings_page.dart';
 
@@ -62,7 +63,6 @@ class MobileSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    final spacing = context.tpSpacing;
 
     final content = Column(
       children: [
@@ -72,18 +72,24 @@ class MobileSettingsPage extends StatelessWidget {
         ),
         Expanded(
           child: ListView(
-            padding: EdgeInsets.all(spacing.lg),
+            padding: MobileLayout.pagePadding,
             children: [
               // One card grouping appearance rows + the voice entry, matching
               // the prototype's single settings card.
               TpCard.outlined(
+                borderRadius: MobileLayout.radius,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const AppearanceControls(),
+                    LayoutBuilder(
+                      builder: (context, constraints) => AppearanceControls(
+                        stacked: constraints.maxWidth < 480,
+                      ),
+                    ),
                     Divider(height: 1, thickness: 1, color: cs.outlineVariant),
                     ListTile(
                       key: AppKeys.mobileSettingsVoiceRow,
+                      minTileHeight: MobileLayout.row,
                       // Explicit sizes: the app's icon scale is damped, so
                       // theme-sized glyphs render too small here.
                       leading: const Icon(Icons.mic_none, size: 22),
@@ -98,6 +104,7 @@ class MobileSettingsPage extends StatelessWidget {
                     Divider(height: 1, thickness: 1, color: cs.outlineVariant),
                     ListTile(
                       key: AppKeys.mobileSettingsDebugLogRow,
+                      minTileHeight: MobileLayout.row,
                       leading: const Icon(Icons.bug_report_outlined, size: 22),
                       title: Text(l10n.debugLogTitle),
                       trailing: const Icon(Icons.chevron_right, size: 20),
@@ -108,7 +115,7 @@ class MobileSettingsPage extends StatelessWidget {
                 ),
               ),
               if (desktops.isNotEmpty) ...[
-                SizedBox(height: spacing.md),
+                const SizedBox(height: MobileLayout.gap),
                 _HostSettingsCard(desktops: desktops, client: hostSettings),
               ],
             ],
@@ -141,11 +148,17 @@ class _HostSettingsCard extends StatelessWidget {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
     return TpCard.outlined(
+      borderRadius: MobileLayout.radius,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            padding: const EdgeInsets.fromLTRB(
+              MobileLayout.inset,
+              MobileLayout.inset,
+              MobileLayout.inset,
+              MobileLayout.smallGap,
+            ),
             child: Text(
               l10n.hostSettingsSectionTitle,
               style: TpTextStyles.of(context).smColored(cs.onSurfaceVariant),
@@ -156,17 +169,17 @@ class _HostSettingsCard extends StatelessWidget {
               Divider(height: 1, thickness: 1, color: cs.outlineVariant),
             ListTile(
               key: AppKeys.mobileSettingsHostRow(desktop.id),
+              minTileHeight: MobileLayout.row,
               leading: const Icon(Icons.desktop_windows_outlined, size: 22),
               title: Text(desktop.name),
               subtitle: Text(
                 l10n.hostSettingsRowSubtitle(desktop.displayUrl),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: const Icon(Icons.chevron_right, size: 20),
-              onTap: () => Navigator.of(
-                context,
-              ).push(HostPaneDefaultsPage.route(desktop, client: client)),
+              onTap: () => Navigator.of(context)
+                  .push(HostPaneDefaultsPage.route(desktop, client: client)),
             ),
           ],
         ],

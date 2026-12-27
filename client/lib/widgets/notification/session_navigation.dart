@@ -44,9 +44,8 @@ class _SessionNavigationState extends State<SessionNavigation> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final saved = PageStorage.maybeOf(
-      context,
-    )?.readState(context, identifier: widget.inbox);
+    final saved = PageStorage.maybeOf(context)
+        ?.readState(context, identifier: widget.inbox);
     if (saved is SessionSection) {
       _section = saved;
       _visited.add(saved);
@@ -56,9 +55,8 @@ class _SessionNavigationState extends State<SessionNavigation> {
   void _select(SessionSection section) {
     if (section == _section) return;
     FocusScope.of(context).unfocus();
-    PageStorage.maybeOf(
-      context,
-    )?.writeState(context, section, identifier: widget.inbox);
+    PageStorage.maybeOf(context)
+        ?.writeState(context, section, identifier: widget.inbox);
     setState(() {
       _section = section;
       _visited.add(section);
@@ -89,18 +87,17 @@ class _SessionNavigationState extends State<SessionNavigation> {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
-                widget.mobile ? 14 : 8,
+                widget.mobile ? 16 : 8,
                 widget.mobile ? 0 : 8,
-                widget.mobile ? 14 : 8,
+                widget.mobile ? 16 : 8,
                 6,
               ),
               child: LayoutBuilder(
                 builder: (context, box) {
                   final narrow =
                       box.maxWidth <
-                      MediaQuery.textScalerOf(
-                        context,
-                      ).scale(l.localeName.startsWith('zh') ? 178 : 290);
+                      MediaQuery.textScalerOf(context)
+                          .scale(l.localeName.startsWith('zh') ? 178 : 290);
                   return Row(
                     children: [
                       for (final s in SessionSection.values)
@@ -177,7 +174,7 @@ class _SessionNavigationState extends State<SessionNavigation> {
       maxLines: 1,
       style: TextStyle(
         color: color,
-        fontSize: 12,
+        fontSize: widget.mobile ? 14 : 12,
         fontWeight: active ? FontWeight.w600 : FontWeight.w500,
       ),
     );
@@ -196,7 +193,9 @@ class _SessionNavigationState extends State<SessionNavigation> {
             borderRadius: BorderRadius.circular(9),
             onTap: () => _select(section),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: widget.mobile ? 44 : 36),
+              constraints: BoxConstraints(
+                minHeight: widget.mobile ? kMinInteractiveDimension : 36,
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
                 child: Row(
@@ -210,7 +209,7 @@ class _SessionNavigationState extends State<SessionNavigation> {
                       )
                     else ...[
                       if (count == 0) ...[
-                        Icon(icon, size: 16, color: color),
+                        Icon(icon, size: widget.mobile ? 20 : 16, color: color),
                         const SizedBox(width: 4),
                       ],
                       Flexible(child: text),
@@ -270,16 +269,19 @@ class _LiveSessionsState extends State<_LiveSessions> {
       final byWorkspace = a.workspace.compareTo(b.workspace);
       return byWorkspace == 0 ? a.title.compareTo(b.title) : byWorkspace;
     });
-    final inset = widget.mobile ? 14.0 : 8.0;
+    final inset = widget.mobile ? 16.0 : 8.0;
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(inset, 4, inset, 8),
+          padding: EdgeInsets.fromLTRB(inset, widget.mobile ? 8 : 4, inset, 8),
           child: TpInput(
             key: const ValueKey('session-list-search'),
             decoration: InputDecoration(
               hintText: l.inboxSearch,
-              prefixIcon: const Icon(Icons.search_rounded, size: 17),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                size: widget.mobile ? 20 : 17,
+              ),
             ),
             onChanged: (value) =>
                 setState(() => _search = value.trim().toLowerCase()),

@@ -3,13 +3,12 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
 import 'mobile_chrome.dart';
+import 'mobile_layout.dart';
 
 /// The top bar shared by the mobile pairing screens: back affordance, a title,
 /// and one optional trailing slot.
 ///
-/// The pairing client is a 1:1 port of the 393-logical-px prototype, so the
-/// sizes here are the prototype's exact px (not scaled [TpTextStyles] roles):
-/// `.appbar` min-height 56, large title 26/700, centered title 18/600.
+/// Use matching side slots for a centered title and a taller header for top-level pages.
 ///
 /// Not an [AppBar]: these screens are phases of one flow inside a single shell
 /// rather than pushed routes, so there is no Navigator entry for an AppBar's
@@ -47,9 +46,8 @@ class PairingNavBar extends StatelessWidget {
   final bool large;
 
   /// Prototype `.appbar` min-height and horizontal padding (px, 393 space).
-  static const double height = 56;
-  static const double _hPadding = 16;
-  static const double _slotWidth = 48;
+  static const double height = MobileLayout.row;
+  static const double _slotWidth = MobileLayout.touch;
 
   @override
   Widget build(BuildContext context) {
@@ -62,8 +60,8 @@ class PairingNavBar extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: height),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: _hPadding,
-            vertical: large ? 10 : 0,
+            horizontal: MobileLayout.gutter,
+            vertical: large ? 8 : 4,
           ),
           child: large ? _buildLarge(context, cs) : _buildCentered(context, cs),
         ),
@@ -91,9 +89,8 @@ class PairingNavBar extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            // Prototype centered `.appbar` title: 18px / 600.
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
@@ -175,7 +172,7 @@ class PairingNavAction extends StatelessWidget {
     return TpIconButton(
       icon: icon,
       tooltip: tooltip,
-      size: 48,
+      size: MobileLayout.touch,
       iconSize: iconSize,
       borderRadius: 24,
       backgroundColor: mobileCardColor(context),

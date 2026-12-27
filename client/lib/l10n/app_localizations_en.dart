@@ -720,9 +720,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newTabNoMatches => 'No matching options';
 
   @override
-  String get newTabFollowHost => 'Use desktop';
-
-  @override
   String get newTabSaveFailed =>
       'Could not save the new tab preference. Your choice still applies this time.';
 

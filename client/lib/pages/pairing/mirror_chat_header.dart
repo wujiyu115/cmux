@@ -46,13 +46,13 @@ class MirrorChatHeader extends StatelessWidget {
           IconButton(
             onPressed: client.leaveMirror,
             tooltip: l.back,
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 21),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 22),
           ),
           if (switchView != null)
             IconButton(
               onPressed: offline ? null : switchView,
               tooltip: l.mobileToTerminal,
-              icon: const Icon(Icons.terminal, size: 21),
+              icon: const Icon(Icons.terminal, size: 22),
             ),
           Expanded(
             child: Column(
@@ -64,7 +64,7 @@ class MirrorChatHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: fg,
-                    fontSize: 17,
+                    fontSize: 20,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -85,8 +85,8 @@ class MirrorChatHeader extends StatelessWidget {
           IconButton(
             tooltip: l.mobileChatSessions,
             icon: Container(
-              width: 23,
-              height: 23,
+              width: 24,
+              height: 24,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 border: Border.all(color: fg, width: 1.7),

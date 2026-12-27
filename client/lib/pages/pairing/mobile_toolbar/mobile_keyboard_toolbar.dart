@@ -10,6 +10,7 @@ import '../../../l10n/l10n_extensions.dart';
 import '../../../models/toolbar_key.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../utils/ui/app_keys.dart';
+import '../mobile_layout.dart';
 import 'mobile_toolbar_customize_page.dart';
 
 /// Shortcut-key strip that sits between the mirrored terminal and the soft
@@ -21,11 +22,8 @@ import 'mobile_toolbar_customize_page.dart';
 class MobileKeyboardToolbar extends StatelessWidget {
   const MobileKeyboardToolbar({super.key});
 
-  /// The strip sits between the terminal and the soft keyboard, so every pixel
-  /// it takes is a row of output the user cannot see. 44 keeps the caps at the
-  /// 34px the platform still considers a comfortable target while giving one more
-  /// terminal line back than the prototype's 52.
-  static const double barHeight = 44;
+  /// The whole strip occupies a single row above the soft keyboard.
+  static const double barHeight = MobileLayout.touch;
 
   /// Slightly above the icon-button default (`sizes.md` ≈ 24) rather than the 28
   /// it was: at 28 the three trailing glyphs read heavier than the key caps they
@@ -275,8 +273,8 @@ class _ToolbarKeyCapState extends State<_ToolbarKeyCap> {
       // Prototype `.keycap` scaled down with the bar: min-width 34, height 34
       // (44-bar minus 5+5 margin), padding 0 10, radius 8, 1px border, mono 14.
       child: Container(
-        constraints: const BoxConstraints(minWidth: 34),
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+        constraints: const BoxConstraints(minWidth: 40),
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(

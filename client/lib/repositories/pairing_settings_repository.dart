@@ -18,7 +18,7 @@ class PairedDesktop {
     this.lastConnectedAt,
     this.lastConnectedUrl,
     this.pinnedWorkspaceIds = const {},
-    this.newTabMode,
+    this.newTabMode = PaneMode.chat,
   });
 
   final String id;
@@ -43,8 +43,8 @@ class PairedDesktop {
   /// Device-local favorites for this pairing. No workspace paths or titles.
   final Set<String> pinnedWorkspaceIds;
 
-  /// Local override for this host. Null inherits each agent's desktop setting.
-  final PaneMode? newTabMode;
+  /// Mobile launch mode saved separately for each paired desktop.
+  final PaneMode newTabMode;
 
   /// Address to show for this desktop: the one that last worked, else the first
   /// advertised candidate, else the bare id.
@@ -72,7 +72,6 @@ class PairedDesktop {
     String? lastConnectedUrl,
     Set<String>? pinnedWorkspaceIds,
     PaneMode? newTabMode,
-    bool followHost = false,
   }) => PairedDesktop(
     id: id,
     name: name ?? this.name,
@@ -83,7 +82,7 @@ class PairedDesktop {
     lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
     lastConnectedUrl: lastConnectedUrl ?? this.lastConnectedUrl,
     pinnedWorkspaceIds: pinnedWorkspaceIds ?? this.pinnedWorkspaceIds,
-    newTabMode: followHost ? null : newTabMode ?? this.newTabMode,
+    newTabMode: newTabMode ?? this.newTabMode,
   );
 
   Map<String, Object?> toJson() => {
@@ -97,7 +96,7 @@ class PairedDesktop {
       'lastConnectedAt': lastConnectedAt!.millisecondsSinceEpoch,
     if (lastConnectedUrl != null) 'lastConnectedUrl': lastConnectedUrl,
     if (pinnedWorkspaceIds.isNotEmpty) 'pins': pinnedWorkspaceIds.toList(),
-    if (newTabMode != null) 'newTabMode': newTabMode!.wire,
+    'newTabMode': newTabMode.wire,
   };
 
   static PairedDesktop? fromJson(Object? raw) {
@@ -114,9 +113,10 @@ class PairedDesktop {
           (raw['wsUrls'] as List?)?.whereType<String>().toList() ?? const [],
       hostPublicKeyB64: pk,
       deviceToken: token,
-      newTabMode: PaneMode.values
-          .where((m) => m.wire == raw['newTabMode'])
-          .firstOrNull,
+      // Older pairings omitted the mode when the desktop chose it.
+      newTabMode: raw['newTabMode'] == PaneMode.terminal.wire
+          ? PaneMode.terminal
+          : PaneMode.chat,
       pinnedWorkspaceIds: pins is List
           ? Set<String>.unmodifiable(
               pins.whereType<String>().where((id) => id.isNotEmpty),

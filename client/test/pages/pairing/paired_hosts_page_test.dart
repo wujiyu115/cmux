@@ -83,7 +83,26 @@ void main() {
     expect(find.byKey(AppKeys.pairedHostRow('d1')), findsOneWidget);
   });
 
-  testWidgets('the pair row and the floating add both open the scanner', (
+  testWidgets(
+    'the add action stays clear of the desktop list in both orientations',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      cubit.set(const PairingClientState(pairedDesktops: [_desktop]));
+      for (final size in [const Size(320, 640), const Size(720, 320)]) {
+        await tester.binding.setSurfaceSize(size);
+        await pump(tester, onScan: () {});
+        await tester.pumpAndSettle();
+        final add = tester.getRect(find.byKey(AppKeys.mobileAddDesktopButton));
+        final row = tester.getRect(find.byKey(AppKeys.pairedHostRow('d1')));
+        expect(add.width, greaterThanOrEqualTo(48));
+        expect(add.bottom, lessThan(row.top));
+        expect(add.right, closeTo(row.right, 1));
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets('the pair row and the header shortcut both open the scanner', (
     tester,
   ) async {
     var scans = 0;

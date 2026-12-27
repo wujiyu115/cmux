@@ -87,7 +87,7 @@ class _MobileFileEditorState extends State<_MobileFileEditor> {
             children: [
               if (_error)
                 Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(MobileLayout.inset),
                   child: Text(
                     l.mobileSaveError,
                     style: TextStyle(
@@ -112,7 +112,7 @@ class _MobileFileEditorState extends State<_MobileFileEditor> {
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.all(14),
+                    contentPadding: MobileLayout.pagePadding,
                   ),
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n_extensions.dart';
+import 'mobile_layout.dart';
 import 'pairing_sheet_parts.dart';
 
 /// One action from [showMirrorActionsSheet].
@@ -21,41 +22,43 @@ Future<MirrorAction?> showMirrorActionsSheet(
       final l10n = sheetContext.l10n;
       return SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const PairingSheetGrab(),
-            PairingSheetHead(
-              title: l10n.mirrorActionsTitle,
-              onClose: () => Navigator.of(sheetContext).pop(),
-            ),
-            _ActionRow(
-              icon: Icons.difference_outlined,
-              label: l10n.gitDiff,
-              // Same semantics as the nav-bar badge: null is "unknown", which
-              // must not claim a clean repo by showing 0.
-              trailing: (changeCount == null || changeCount == 0)
-                  ? null
-                  : l10n.mirrorActionChangedCount(changeCount),
-              onTap: () => Navigator.of(sheetContext).pop(MirrorAction.gitDiff),
-            ),
-            _ActionRow(
-              icon: Icons.vertical_align_bottom,
-              label: l10n.mirrorScrollToLatest,
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(MirrorAction.scrollToLatest),
-            ),
-            const SizedBox(height: 8),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PairingSheetGrab(),
+              PairingSheetHead(
+                title: l10n.mirrorActionsTitle,
+                onClose: () => Navigator.of(sheetContext).pop(),
+              ),
+              _ActionRow(
+                icon: Icons.difference_outlined,
+                label: l10n.gitDiff,
+                // Same semantics as the nav-bar badge: null is "unknown", which
+                // must not claim a clean repo by showing 0.
+                trailing: (changeCount == null || changeCount == 0)
+                    ? null
+                    : l10n.mirrorActionChangedCount(changeCount),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(MirrorAction.gitDiff),
+              ),
+              _ActionRow(
+                icon: Icons.vertical_align_bottom,
+                label: l10n.mirrorScrollToLatest,
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(MirrorAction.scrollToLatest),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       );
     },
   );
 }
 
-/// Prototype `.sheet-opt` shape — 52 tall, 20 inset — as an action row: leading
-/// glyph, label, optional muted trailing counter.
+/// Mirror action with an optional change count.
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
     required this.icon,
@@ -75,28 +78,26 @@ class _ActionRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        constraints: const BoxConstraints(minHeight: MobileLayout.row),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MobileLayout.gutter,
+          vertical: MobileLayout.gap,
+        ),
         child: Row(
           children: [
             Icon(icon, size: 22, color: cs.onSurfaceVariant),
-            const SizedBox(width: 14),
+            const SizedBox(width: MobileLayout.gap),
             Expanded(
               child: Text(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 17, color: cs.onSurface),
+                style: TextStyle(fontSize: 16, color: cs.onSurface),
               ),
             ),
             if (trailing != null) ...[
               const SizedBox(width: 12),
               Text(
                 trailing!,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: pairingMutedColor(cs),
-                ),
+                style: TextStyle(fontSize: 13.5, color: pairingMutedColor(cs)),
               ),
             ],
           ],

@@ -71,10 +71,13 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('stays inside a 40x40 slot', (tester) async {
+  testWidgets('matches the 48dp composer action target', (tester) async {
     await voice.load();
     await pump(tester);
-    expect(tester.getSize(find.byType(MirrorChatVoice)), const Size(40, 40));
+    expect(
+      tester.getSize(find.byType(MirrorChatVoice)),
+      const Size.square(kMinInteractiveDimension),
+    );
   });
 
   testWidgets('inserts a final transcript at the caret', (tester) async {

@@ -31,17 +31,20 @@ class MirrorSelectionBar extends StatelessWidget {
         key: AppKeys.pairingMirrorCopyButton,
         onTap: onCopy,
         borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.copy_rounded, size: 16, color: cs.onSurface),
-              const SizedBox(width: 6),
+              Icon(Icons.copy_rounded, size: 20, color: cs.onSurface),
+              const SizedBox(width: 8),
               Text(
                 l10n.pairingMirrorCopySelection,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w500,
                   color: cs.onSurface,
                 ),

@@ -60,10 +60,10 @@ class _MobileAgentBoardState extends State<_MobileAgentBoard> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(14),
+        padding: MobileLayout.pagePadding,
         children: [
           for (final item in widget.items) _agent(item),
-          const SizedBox(height: 14),
+          const SizedBox(height: MobileLayout.sectionGap),
           TpTextarea(
             controller: host._prompt,
             minHeight: 90,
@@ -73,6 +73,7 @@ class _MobileAgentBoardState extends State<_MobileAgentBoard> {
           ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
+            minTileHeight: MobileLayout.row,
             value: host._repeat,
             title: Text(l.agentSchedule),
             onChanged: (v) => setState(() => host._repeat = v == true),
@@ -88,6 +89,7 @@ class _MobileAgentBoardState extends State<_MobileAgentBoard> {
             ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
+              minTileHeight: MobileLayout.row,
               value: host._persist,
               title: Text(l.chatScheduleRestore),
               subtitle: Text(l.chatScheduleHint),
@@ -122,6 +124,7 @@ class _MobileAgentBoardState extends State<_MobileAgentBoard> {
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
+          minTileHeight: MobileLayout.row,
           leading: Checkbox(
             value: host._selected.contains(id),
             onChanged: item['ready'] != true
@@ -147,10 +150,14 @@ class _MobileAgentBoardState extends State<_MobileAgentBoard> {
                 '${l.agentProfileUsage} ${item['tokens']}',
             ].whereType<String>().join(' · '),
           ),
-          trailing: const Icon(Icons.open_in_new),
+          trailing: const Icon(Icons.open_in_new, size: 22),
           onTap: () => host.perform(() => host.openPane('ws:$id')),
         ),
-        if (reply.isNotEmpty) SelectableText(reply, maxLines: 4),
+        if (reply.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: MobileLayout.smallGap),
+            child: SelectableText(reply, maxLines: 4),
+          ),
         if (job != null) _schedule(id, job),
         const Divider(),
       ],
@@ -194,7 +201,8 @@ class _MobileAgentBoardState extends State<_MobileAgentBoard> {
       ),
       children: [
         Wrap(
-          spacing: 8,
+          spacing: MobileLayout.smallGap,
+          runSpacing: MobileLayout.smallGap,
           children: [
             TpButton(
               onPressed: () => update(),
@@ -210,6 +218,7 @@ class _MobileAgentBoardState extends State<_MobileAgentBoard> {
         for (final run in (job['runs'] as List).cast<_Data>())
           ListTile(
             dense: true,
+            minTileHeight: MobileLayout.touch,
             title: Text(
               '${DateTime.fromMillisecondsSinceEpoch(run['at'] as int).toString().split('.').first} · ${switch (run['status']) {
                 'running' => l.agentRunning,

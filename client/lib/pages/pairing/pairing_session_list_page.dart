@@ -9,6 +9,7 @@ import '../../services/pairing/pairing_client.dart';
 import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
 import 'mobile_chrome.dart';
+import 'mobile_layout.dart';
 import 'pairing_delete_sheet.dart';
 import 'pairing_reconnect_strip.dart';
 import 'paired_new_tab.dart';
@@ -135,10 +136,10 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                                   ScrollViewKeyboardDismissBehavior.onDrag,
                               slivers: [
                                 SliverPadding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    14,
-                                    8,
-                                    14,
+                                  padding: EdgeInsets.fromLTRB(
+                                    MobileLayout.gutter,
+                                    MobileLayout.smallGap,
+                                    MobileLayout.gutter,
                                     0,
                                   ),
                                   sliver: SliverList.list(
@@ -147,7 +148,7 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                                         ListTile(
                                           contentPadding:
                                               const EdgeInsets.symmetric(
-                                                horizontal: 10,
+                                                horizontal: MobileLayout.inset,
                                               ),
                                           leading: Badge.count(
                                             count: pending.length,
@@ -177,18 +178,24 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                                         Card.filled(
                                           color: mobileCardColor(context),
                                           margin: const EdgeInsets.only(
-                                            bottom: 12,
+                                            bottom: MobileLayout.gap,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              MobileLayout.radius,
+                                            ),
                                           ),
                                           child: ListTile(
                                             contentPadding:
                                                 const EdgeInsets.symmetric(
-                                                  horizontal: 14,
+                                                  horizontal:
+                                                      MobileLayout.inset,
                                                 ),
                                             leading: Icon(
                                               Icons.history_rounded,
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.primary,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
                                             ),
                                             title: Text(
                                               recent.title,
@@ -216,9 +223,9 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                                               '${l10n.pairingWorkspaces}  ${visible.length}',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.titleSmall,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleSmall,
                                             ),
                                           ),
                                           _FilterButton(
@@ -231,7 +238,7 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 4),
+                                      SizedBox(height: MobileLayout.smallGap),
                                       if (state.workspaces.isEmpty)
                                         _EmptyNotice(
                                           text: l10n.pairingNoWorkspaces,
@@ -246,10 +253,10 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                                 ),
                                 SliverPadding(
                                   padding: const EdgeInsets.fromLTRB(
-                                    14,
+                                    MobileLayout.gutter,
                                     0,
-                                    14,
-                                    20,
+                                    MobileLayout.gutter,
+                                    MobileLayout.sectionGap,
                                   ),
                                   sliver: _WorkspaceTree(
                                     workspaces: visible,
@@ -271,7 +278,12 @@ class _PairingSessionListPageState extends State<PairingSessionListPage> {
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                          padding: const EdgeInsets.fromLTRB(
+                            MobileLayout.gutter,
+                            MobileLayout.smallGap,
+                            MobileLayout.gutter,
+                            MobileLayout.gap,
+                          ),
                           child: Row(
                             children: [
                               Expanded(
@@ -585,28 +597,44 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        MobileLayout.smallGap,
+        MobileLayout.gutter,
+        4,
+      ),
       child: Row(
         children: [
           MobileRoundButton(
             icon: Icons.arrow_back,
             tooltip: context.l10n.back,
             onTap: onBack,
-            iconSize: 19,
+            size: MobileLayout.touch,
+            iconSize: 20,
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: MobileLayout.gap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  state.activeHostName ?? context.l10n.pairingDesktopFallback,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                  ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final name =
+                        state.activeHostName ??
+                        context.l10n.pairingDesktopFallback;
+                    return Tooltip(
+                      message: name,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: constraints.maxWidth < 180 ? 18 : 20,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 3),
                 Row(
@@ -627,7 +655,7 @@ class _TopBar extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -637,12 +665,13 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: MobileLayout.smallGap),
           MobileRoundButton(
             key: AppKeys.pairingWorkspaceMoreButton,
             icon: Icons.more_horiz,
             tooltip: context.l10n.moreActions,
             onTap: onMore,
+            size: MobileLayout.touch,
           ),
         ],
       ),
@@ -664,7 +693,7 @@ class _EmptyNotice extends StatelessWidget {
           text,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 15,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
@@ -699,31 +728,31 @@ class _FilterButton extends StatelessWidget {
       button: true,
       child: InkWell(
         key: AppKeys.pairingOnlineOnlyToggle,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(MobileLayout.radius),
         onTap: onTap,
         child: Container(
           alignment: Alignment.center,
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          constraints: const BoxConstraints(minHeight: MobileLayout.touch),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: active ? cs.primaryContainer : null,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(MobileLayout.radius),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 active ? Icons.check_circle_outline : Icons.filter_list,
-                size: 16,
+                size: 20,
                 color: active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
               ),
-              const SizedBox(width: 4),
+              SizedBox(width: MobileLayout.smallGap / 2),
               Text(
                 compact
                     ? '$badgeCount'
                     : '${context.l10n.pairingOnlyOnline}  $badgeCount',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                 ),
               ),
@@ -750,17 +779,20 @@ class _SearchPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      height: MobileLayout.touch,
+      padding: EdgeInsetsDirectional.only(
+        start: MobileLayout.gutter,
+        end: query.isEmpty ? MobileLayout.gutter : 0,
+      ),
       decoration: BoxDecoration(
         color: mobileCardColor(context),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(MobileLayout.touch / 2),
         border: Border.all(color: mobileHairlineColor(context)),
       ),
       child: Row(
         children: [
-          Icon(Icons.search, size: 18, color: cs.onSurfaceVariant),
-          const SizedBox(width: 8),
+          Icon(Icons.search, size: 20, color: cs.onSurfaceVariant),
+          SizedBox(width: MobileLayout.smallGap),
           Expanded(
             child: TextField(
               key: AppKeys.pairingWorkspaceSearchField,
@@ -791,11 +823,14 @@ class _SearchPill extends StatelessWidget {
                 controller.clear();
                 onChanged('');
               },
-              borderRadius: BorderRadius.circular(12),
-              child: Icon(
-                Icons.cancel,
-                size: 17,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+              borderRadius: BorderRadius.circular(24),
+              child: SizedBox.square(
+                dimension: MobileLayout.touch,
+                child: Icon(
+                  Icons.cancel,
+                  size: 20,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+                ),
               ),
             ),
         ],
@@ -822,9 +857,9 @@ class _CreateButton extends StatelessWidget {
           key: AppKeys.pairingWorkspaceCreateButton,
           onTap: onTap,
           child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(Icons.add, size: 22, color: cs.onPrimary),
+            width: MobileLayout.touch,
+            height: MobileLayout.touch,
+            child: Icon(Icons.add, size: 24, color: cs.onPrimary),
           ),
         ),
       ),
@@ -854,43 +889,49 @@ class _GroupSection extends StatelessWidget {
     final label = title ?? context.l10n.workspaceNavUngrouped;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-        child: Row(
-          children: [
-            AnimatedRotation(
-              turns: expanded ? 0.25 : 0,
-              duration: const Duration(milliseconds: 160),
-              child: Icon(
-                Icons.chevron_right,
-                size: 16,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.3,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: MobileLayout.touch),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: MobileLayout.smallGap,
+          ),
+          child: Row(
+            children: [
+              AnimatedRotation(
+                turns: expanded ? 0.25 : 0,
+                duration: const Duration(milliseconds: 160),
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 18,
                   color: cs.onSurfaceVariant,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$count',
-              style: appMonoTextStyle(
-                context,
-                fontSize: 12,
-                color: cs.onSurfaceVariant,
+              SizedBox(width: MobileLayout.smallGap),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
+              SizedBox(width: MobileLayout.smallGap),
+              Text(
+                '$count',
+                style: appMonoTextStyle(
+                  context,
+                  fontSize: 13,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/pairing/pairing_client.dart';
 import '../../theme/app_fonts.dart';
+import 'mobile_layout.dart';
 import 'pairing_block_button.dart';
 import 'pairing_remote_dir_browser_page.dart';
 import 'pairing_sheet_parts.dart';
@@ -171,8 +172,7 @@ class _PairingNewWorkspaceSheetState extends State<_PairingNewWorkspaceSheet> {
     });
   }
 
-  bool get _canSubmit =>
-      (_folderPath?.isNotEmpty ?? false) && !_submitting;
+  bool get _canSubmit => (_folderPath?.isNotEmpty ?? false) && !_submitting;
 
   Future<void> _submit() async {
     final folder = _folderPath;
@@ -223,7 +223,12 @@ class _PairingNewWorkspaceSheetState extends State<_PairingNewWorkspaceSheet> {
             PairingSheetSubtitle(l10n.pairingNewWorkspaceSubtitle),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                padding: const EdgeInsets.fromLTRB(
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
+                  MobileLayout.gutter,
+                  4,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -236,7 +241,7 @@ class _PairingNewWorkspaceSheetState extends State<_PairingNewWorkspaceSheet> {
                         value: _target?.label ?? '',
                         onTap: _submitting ? null : _pickTarget,
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                     ],
                     PairingFieldLabel(
                       label: l10n.pairingNewWorkspaceFolderLabel,
@@ -253,7 +258,7 @@ class _PairingNewWorkspaceSheetState extends State<_PairingNewWorkspaceSheet> {
                           ? l10n.pairingNewWorkspaceFolderPicked
                           : l10n.pairingNewWorkspaceFolderHelp,
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     PairingFieldLabel(
                       label: l10n.pairingNewWorkspaceNameLabel,
                       marker: l10n.pairingFieldOptional,
@@ -272,7 +277,7 @@ class _PairingNewWorkspaceSheetState extends State<_PairingNewWorkspaceSheet> {
                       maxLength: _nameMaxLength,
                       onSubmitted: _submit,
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     PairingFieldLabel(
                       label: l10n.pairingNewWorkspaceGroupLabel,
                     ),
@@ -296,7 +301,12 @@ class _PairingNewWorkspaceSheetState extends State<_PairingNewWorkspaceSheet> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.gutter,
+                MobileLayout.gap,
+                MobileLayout.gutter,
+                MobileLayout.gutter,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -306,11 +316,12 @@ class _PairingNewWorkspaceSheetState extends State<_PairingNewWorkspaceSheet> {
                         ? PairingCreatingLabel(label: l10n.pairingCreating)
                         : Text(l10n.pairingCreate),
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: MobileLayout.gap),
                   PairingBlockButton(
                     variant: PairingButtonVariant.quiet,
-                    onPressed:
-                        _submitting ? null : () => Navigator.of(context).pop(),
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     child: Text(l10n.cancel),
                   ),
                 ],
@@ -347,17 +358,17 @@ class _PathBox extends StatelessWidget {
     return CustomPaint(
       painter: filled ? null : _DashedBorderPainter(color: cs.outlineVariant),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        constraints: const BoxConstraints(minHeight: MobileLayout.row),
+        padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
         decoration: BoxDecoration(
           color: cs.surface,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(MobileLayout.radius),
           border: filled ? Border.all(color: cs.outlineVariant) : null,
         ),
         child: Row(
           children: [
             Icon(Icons.folder_outlined, size: 22, color: muted),
-            const SizedBox(width: 12),
+            SizedBox(width: MobileLayout.gap),
             Expanded(
               child: Text(
                 filled ? path! : placeholder,
@@ -371,7 +382,8 @@ class _PathBox extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            // Prototype `.btn.ghost.sm`: 40 tall, 11px radius, 15px label.
+            // Prototype `.btn.ghost.sm`, raised to the 48 touch target and the
+            // shared 12 radius.
             _SmallGhostButton(label: browseLabel, onPressed: onBrowse),
           ],
         ),
@@ -396,10 +408,12 @@ class _SmallGhostButton extends StatelessWidget {
         // clamps height to a 26px compact track, so a minimum of 40 alone yields
         // `40<=h<=26` — not-normalized constraints that blow up as a
         // hundred-thousand-pixel overflow rather than a clipped button.
-        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
-        maximumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, MobileLayout.touch)),
+        maximumSize: const WidgetStatePropertyAll(
+          Size(double.infinity, MobileLayout.touch),
+        ),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 16),
+          EdgeInsets.symmetric(horizontal: 14),
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: const WidgetStatePropertyAll(
@@ -409,7 +423,7 @@ class _SmallGhostButton extends StatelessWidget {
         backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHighest),
         side: WidgetStatePropertyAll(BorderSide(color: cs.outlineVariant)),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       child: Text(label),
@@ -431,7 +445,7 @@ class _DashedBorderPainter extends CustomPainter {
       ..strokeWidth = 1;
     final rect = RRect.fromRectAndRadius(
       Offset.zero & size,
-      const Radius.circular(14),
+      const Radius.circular(16),
     );
     for (final metric in (Path()..addRRect(rect)).computeMetrics()) {
       var distance = 0.0;
@@ -451,6 +465,9 @@ class _DashedBorderPainter extends CustomPainter {
 /// Last path segment, tolerating either separator — the host may be Windows or
 /// POSIX, and the phone never learns which.
 String _basename(String path) {
-  final parts = path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).toList();
+  final parts = path
+      .split(RegExp(r'[\\/]'))
+      .where((p) => p.isNotEmpty)
+      .toList();
   return parts.isEmpty ? path : parts.last;
 }

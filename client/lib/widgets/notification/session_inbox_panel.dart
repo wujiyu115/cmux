@@ -96,7 +96,7 @@ class _SessionInboxPanelState extends State<SessionInboxPanel> {
   @override
   Widget build(BuildContext context) {
     final visible = _visibleItems();
-    final gap = widget.mobile ? 8.0 : 6.0;
+    final gap = widget.mobile ? 16.0 : 6.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,11 +120,11 @@ class _SessionInboxPanelState extends State<SessionInboxPanel> {
     final l = context.l10n;
     final cs = Theme.of(context).colorScheme;
     final styles = TpTextStyles.of(context);
-    final pad = widget.mobile ? 10.0 : 8.0;
-    final buttonSize = widget.mobile ? 36.0 : 28.0;
-    final iconSize = widget.mobile ? 18.0 : 16.0;
+    final pad = widget.mobile ? 16.0 : 8.0;
+    final buttonSize = widget.mobile ? kMinInteractiveDimension : 28.0;
+    final iconSize = widget.mobile ? 22.0 : 16.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(pad, pad, pad, 4),
+      padding: EdgeInsets.fromLTRB(pad, 8, widget.mobile ? 4 : pad, 4),
       child: Row(
         children: [
           Expanded(
@@ -134,11 +134,13 @@ class _SessionInboxPanelState extends State<SessionInboxPanel> {
               style: styles.sm,
               decoration: InputDecoration(
                 hintText: l.inboxSearch,
-                prefixIcon: const Icon(Icons.search, size: 16),
-                prefixIconConstraints: const BoxConstraints(
-                  minWidth: 30,
-                  minHeight: 30,
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: widget.mobile ? 20 : 16,
                 ),
+                prefixIconConstraints: widget.mobile
+                    ? null
+                    : const BoxConstraints(minWidth: 30, minHeight: 30),
               ),
               onChanged: (value) => setState(() => _query = value),
             ),
@@ -189,7 +191,7 @@ class _SessionInboxPanelState extends State<SessionInboxPanel> {
         ),
       );
     }
-    const pad = 10.0;
+    const pad = 16.0;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: EdgeInsets.fromLTRB(pad, 2, pad, 6),
@@ -216,9 +218,15 @@ class _SessionInboxPanelState extends State<SessionInboxPanel> {
     return FilterChip(
       selected: selected,
       showCheckmark: false,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      visualDensity: widget.mobile
+          ? VisualDensity.standard
+          : VisualDensity.compact,
+      materialTapTargetSize: widget.mobile
+          ? MaterialTapTargetSize.padded
+          : MaterialTapTargetSize.shrinkWrap,
+      padding: widget.mobile
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+          : const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
       backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
       selectedColor: cs.secondaryContainer,
@@ -230,7 +238,16 @@ class _SessionInboxPanelState extends State<SessionInboxPanel> {
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: styles.xsMediumColored(fg)),
+          Text(
+            label,
+            style: widget.mobile
+                ? TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: fg,
+                  )
+                : styles.xsMediumColored(fg),
+          ),
           if (count > 0) ...[
             const SizedBox(width: 4),
             Text('$count', style: styles.xsColored(fg.withValues(alpha: 0.7))),
@@ -281,14 +298,14 @@ class _SessionInboxPanelState extends State<SessionInboxPanel> {
     final time = item.atMs > 0 && item.atMs <= 8640000000000000
         ? _inboxTimeLabel(l.localeName, item.atMs)
         : null;
-    final toggleSize = widget.mobile ? 34.0 : 26.0;
-    final rowPad = widget.mobile ? 10.0 : 7.0;
+    final toggleSize = widget.mobile ? kMinInteractiveDimension : 26.0;
+    final rowPad = widget.mobile ? 12.0 : 7.0;
     final titleStyle = unread
         ? styles.smSemiboldColored(cs.onSurface)
         : styles.smColored(cs.onSurface);
     final metaStyle = styles
         .xsColored(cs.onSurfaceVariant)
-        .copyWith(fontSize: widget.mobile ? 12 : 11);
+        .copyWith(fontSize: widget.mobile ? 13 : 11);
 
     return Padding(
       key: ValueKey('session-inbox-row-${item.id}'),

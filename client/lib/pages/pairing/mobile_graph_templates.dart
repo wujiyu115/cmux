@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
+import 'mobile_layout.dart';
 
 /// Collapsible task-graph template manager for the paired mobile workbench.
 ///
@@ -458,17 +459,17 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(dialogContext).textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: MobileLayout.smallGap),
             Text(
               '${item.name} · ${item.count} ${l.mobileGraphTemplateTaskUnit}',
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: MobileLayout.gap),
             Text(body),
-            const SizedBox(height: 16),
+            const SizedBox(height: MobileLayout.inset),
             Wrap(
               alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
+              spacing: MobileLayout.smallGap,
+              runSpacing: MobileLayout.smallGap,
               children: [
                 TpButton(
                   key: const ValueKey('mobileGraphTemplateConfirmCancel'),
@@ -495,40 +496,54 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
     final l = context.l10n;
     final theme = Theme.of(context);
     return TpCard.outlined(
+      borderRadius: MobileLayout.radius,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             key: const ValueKey('mobileGraphTemplateHeader'),
             onTap: widget.enabled ? _toggle : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.library_books_outlined,
-                    size: 20,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l.mobileGraphTemplateTitle,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                  if (widget.enabled)
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: MobileLayout.touch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MobileLayout.inset,
+                  vertical: MobileLayout.smallGap,
+                ),
+                child: Row(
+                  children: [
                     Icon(
-                      _open ? Icons.expand_less : Icons.expand_more,
+                      Icons.library_books_outlined,
                       size: 20,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                ],
+                    const SizedBox(width: MobileLayout.smallGap),
+                    Expanded(
+                      child: Text(
+                        l.mobileGraphTemplateTitle,
+                        style: theme.textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (widget.enabled)
+                      Icon(
+                        _open ? Icons.expand_less : Icons.expand_more,
+                        size: 20,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
           if (!widget.enabled)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.inset,
+                0,
+                MobileLayout.inset,
+                MobileLayout.inset,
+              ),
               child: Text(
                 l.mobileGraphTemplateUnavailable,
                 style: theme.textTheme.bodySmall,
@@ -536,7 +551,12 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
             ),
           if (widget.enabled && _open)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.inset,
+                0,
+                MobileLayout.inset,
+                MobileLayout.inset,
+              ),
               child: _buildBody(context),
             ),
         ],
@@ -553,7 +573,7 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(l.mobileGraphTemplateSaveNotice, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: MobileLayout.gap),
         TpInput(
           key: const ValueKey('mobileGraphTemplateName'),
           controller: _name,
@@ -561,10 +581,10 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
           decoration: InputDecoration(hintText: l.mobileGraphTemplateNameHint),
           onSubmitted: (_) => unawaited(_onSave()),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: MobileLayout.gap),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: MobileLayout.smallGap,
+          runSpacing: MobileLayout.smallGap,
           children: [
             TpButton(
               key: const ValueKey('mobileGraphTemplateSave'),
@@ -584,7 +604,7 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
         ),
         if (_workspaceBusy)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: MobileLayout.smallGap),
             child: Text(
               l.mobileGraphTemplateWorkspaceBusy,
               style: theme.textTheme.bodySmall,
@@ -612,7 +632,7 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
           ),
         if (_stale)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: MobileLayout.smallGap),
             child: Text(
               l.mobileGraphTemplateStale,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -622,7 +642,7 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
           ),
         if (_error != null)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: MobileLayout.smallGap),
             child: Text(
               _error!,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -632,7 +652,7 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
           ),
         if (_status != null)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: MobileLayout.smallGap),
             child: Text(
               _status!,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -649,7 +669,7 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
             ),
           ),
         if (_items.isNotEmpty) ...[
-          const Divider(height: 20),
+          const Divider(height: MobileLayout.sectionGap),
           for (final item in _items) _buildItem(context, item),
         ],
       ],
@@ -667,30 +687,31 @@ class _MobileGraphTemplatesState extends State<MobileGraphTemplates> {
         _taskCount + item.count <= _maxGraphTasks;
     final canDelete = base;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: MobileLayout.smallGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(
                   item.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium,
+                  style: theme.textTheme.bodyLarge,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: MobileLayout.smallGap),
               TpStatusBadge(
                 label: '${item.count} ${l.mobileGraphTemplateTaskUnit}',
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: MobileLayout.smallGap),
           Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: MobileLayout.smallGap,
+            runSpacing: MobileLayout.smallGap,
             children: [
               TpButton(
                 key: ValueKey('mobileGraphTemplateApply:${item.id}'),

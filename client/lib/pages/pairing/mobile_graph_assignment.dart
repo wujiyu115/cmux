@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../l10n/l10n_extensions.dart';
+import 'mobile_layout.dart';
 
 typedef _Entry = ({String task, String pane, String title, String label});
 
@@ -337,9 +338,9 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
                 l.mobileGraphAssignmentConfirmTitle,
                 style: theme.textTheme.titleMedium,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: MobileLayout.smallGap),
               Text(l.mobileGraphAssignmentConfirmBody),
-              const SizedBox(height: 10),
+              const SizedBox(height: MobileLayout.gap),
               for (final entry in _entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -350,11 +351,11 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: MobileLayout.gap),
               Wrap(
                 alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
+                spacing: MobileLayout.smallGap,
+                runSpacing: MobileLayout.smallGap,
                 children: [
                   TpButton(
                     key: const ValueKey('mobileGraphAssignmentConfirmCancel'),
@@ -379,7 +380,7 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
 
   Widget _message(String text, {Color? color, Key? key}) => Padding(
     key: key,
-    padding: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.only(top: MobileLayout.smallGap),
     child: Text(
       text,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
@@ -392,42 +393,54 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
     final theme = Theme.of(context);
     final supported = _supported;
     return TpCard.outlined(
+      borderRadius: MobileLayout.radius,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             key: const ValueKey('mobileGraphAssignmentHeader'),
             onTap: supported ? _toggle : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.swap_horiz,
-                    size: 20,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l.mobileGraphAssignmentTitle,
-                      style: theme.textTheme.titleSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (supported)
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: MobileLayout.touch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MobileLayout.inset,
+                  vertical: MobileLayout.smallGap,
+                ),
+                child: Row(
+                  children: [
                     Icon(
-                      _open ? Icons.expand_less : Icons.expand_more,
+                      Icons.swap_horiz,
                       size: 20,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                ],
+                    const SizedBox(width: MobileLayout.smallGap),
+                    Expanded(
+                      child: Text(
+                        l.mobileGraphAssignmentTitle,
+                        style: theme.textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (supported)
+                      Icon(
+                        _open ? Icons.expand_less : Icons.expand_more,
+                        size: 20,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
           if (!supported)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.inset,
+                0,
+                MobileLayout.inset,
+                MobileLayout.inset,
+              ),
               child: Text(
                 l.mobileGraphAssignmentUnavailable,
                 style: theme.textTheme.bodySmall,
@@ -435,7 +448,12 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
             ),
           if (supported && _open)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.inset,
+                0,
+                MobileLayout.inset,
+                MobileLayout.inset,
+              ),
               child: _buildBody(context),
             ),
         ],
@@ -453,7 +471,7 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(l.mobileGraphAssignmentNotice, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: MobileLayout.gap),
         if (_tasks.isEmpty)
           Text(l.mobileGraphAssignmentEmpty, style: theme.textTheme.bodySmall)
         else if (_panes.isEmpty)
@@ -463,20 +481,20 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
             l.mobileGraphAssignmentSelectHint,
             style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: MobileLayout.smallGap),
           Wrap(
-            spacing: 8,
-            runSpacing: 6,
+            spacing: MobileLayout.smallGap,
+            runSpacing: MobileLayout.smallGap,
             children: [
               for (final (index, pane) in _panes.indexed)
                 _paneChip(l, index, pane),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: MobileLayout.gap),
           if (!_available) _message(_unavailable(l)),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: MobileLayout.smallGap,
+            runSpacing: MobileLayout.smallGap,
             children: [
               TpButton(
                 key: const ValueKey('mobileGraphAssignmentPreview'),
@@ -501,7 +519,7 @@ class _MobileGraphAssignmentState extends State<MobileGraphAssignment> {
           if (_status != null)
             _message(_status!, color: theme.colorScheme.primary),
           if (_ticket != null) ...[
-            const Divider(height: 20),
+            const Divider(height: MobileLayout.sectionGap),
             for (final entry in _entries)
               Padding(
                 key: ValueKey('mobileGraphAssignmentEntry:${entry.task}'),

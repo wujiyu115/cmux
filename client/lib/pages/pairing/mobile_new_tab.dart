@@ -4,6 +4,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/pane_mode.dart';
 import '../../services/pairing/pairing_workspace_index.dart';
+import 'mobile_layout.dart';
 import 'pairing_sheet_parts.dart';
 
 /// Launch value for a standalone plain shell.
@@ -33,26 +34,21 @@ Key mobileNewTabAgentKey(String agent) =>
 ///   the legacy launch payload;
 /// - `cli:<agent>` when the agent CLI starts inside a terminal pane.
 ///
-/// [initialMode] null follows the host's per-agent [defaults] (a missing entry
-/// means chat). Passing a mode overrides every agent until either the user picks
-/// a different mode or picks the "follow host" segment, which resets back to
-/// null through [onModeChanged]. Keep this choice visible even if every agent
-/// currently inherits the same mode.
+/// [initialMode] is the last explicit choice on this phone for the paired
+/// desktop. The selected mode applies to every agent.
 ///
 /// When [supportsCli] is false the host cannot inject an agent CLI into a shell
 /// pane, so the mode switch is hidden and every agent launches as chat, next to
 /// the standalone plain shell.
 Future<String?> pickMobileLaunch(
   BuildContext context, {
-  required Map<String, PaneMode> defaults,
   required bool supportsCli,
-  PaneMode? initialMode,
-  required ValueChanged<PaneMode?> onModeChanged,
+  PaneMode initialMode = PaneMode.chat,
+  required ValueChanged<PaneMode> onModeChanged,
 }) {
   return showPairingSheet<String>(
     context: context,
     builder: (_) => _MobileNewTabSheet(
-      defaults: defaults,
       supportsCli: supportsCli,
       initialMode: initialMode,
       onModeChanged: onModeChanged,
@@ -62,30 +58,28 @@ Future<String?> pickMobileLaunch(
 
 class _MobileNewTabSheet extends StatefulWidget {
   const _MobileNewTabSheet({
-    required this.defaults,
     required this.supportsCli,
     required this.initialMode,
     required this.onModeChanged,
   });
 
-  final Map<String, PaneMode> defaults;
   final bool supportsCli;
-  final PaneMode? initialMode;
-  final ValueChanged<PaneMode?> onModeChanged;
+  final PaneMode initialMode;
+  final ValueChanged<PaneMode> onModeChanged;
 
   @override
   State<_MobileNewTabSheet> createState() => _MobileNewTabSheetState();
 }
 
 class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
-  PaneMode? _mode;
+  late PaneMode _mode;
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    _mode = widget.initialMode;
+    _mode = widget.supportsCli ? widget.initialMode : PaneMode.chat;
     _searchController.addListener(_onQueryChanged);
   }
 
@@ -101,30 +95,12 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
 
   String get _query => _searchController.text.trim().toLowerCase();
 
-  PaneMode _inheritedMode(String agent) {
-    if (!widget.supportsCli) return PaneMode.chat;
-    return widget.defaults[agent] ?? PaneMode.chat;
-  }
-
-  PaneMode _effectiveMode(String agent) {
-    if (!widget.supportsCli) return PaneMode.chat;
-    return _mode ?? _inheritedMode(agent);
-  }
-
-  int get _selectedSegment => switch (_mode) {
-    PaneMode.chat => 0,
-    PaneMode.terminal => 1,
-    null => 2,
-  };
+  static const _modes = [PaneMode.chat, PaneMode.terminal];
 
   void _onSegmentToggle(int? index) {
-    if (index == null || index == _selectedSegment) return;
-    final PaneMode? next = switch (index) {
-      0 => PaneMode.chat,
-      1 => PaneMode.terminal,
-      2 => null,
-      _ => _mode,
-    };
+    if (index == null || index < 0 || index >= _modes.length) return;
+    final next = _modes[index];
+    if (next == _mode) return;
     setState(() => _mode = next);
     widget.onModeChanged(next);
   }
@@ -139,7 +115,7 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
   };
 
   String _launchValue(String agent) {
-    if (_effectiveMode(agent) == PaneMode.chat) return agent;
+    if (_mode == PaneMode.chat) return agent;
     return '$newTabCliPrefix$agent';
   }
 
@@ -177,7 +153,12 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
             ),
             if (widget.supportsCli) _modeSelector(l),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.gutter,
+                MobileLayout.gap,
+                MobileLayout.gutter,
+                4,
+              ),
               child: TpInput(
                 key: mobileNewTabSearchKey,
                 controller: _searchController,
@@ -185,11 +166,11 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: l.newTabSearch,
-                  prefixIcon: const Icon(Icons.search, size: 18),
+                  prefixIcon: const Icon(Icons.search, size: 20),
                   suffixIcon: query.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.close, size: 18),
+                          icon: const Icon(Icons.close, size: 20),
                           tooltip: l.close,
                           onPressed: _searchController.clear,
                         ),
@@ -198,7 +179,12 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
+                padding: const EdgeInsets.fromLTRB(
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
+                  MobileLayout.gutter,
+                  MobileLayout.inset,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -211,7 +197,9 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
                           Navigator.of(context).pop(newTabTerminalLaunch),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: MobileLayout.smallGap,
+                      ),
                       child: Divider(height: 1, color: cs.outlineVariant),
                     ),
                     if (agents.isEmpty)
@@ -221,7 +209,7 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
                           l.newTabNoMatches,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 15,
                             color: pairingMutedColor(cs),
                           ),
                         ),
@@ -239,33 +227,34 @@ class _MobileNewTabSheetState extends State<_MobileNewTabSheet> {
   }
 
   Widget _modeSelector(AppLocalizations l) {
-    final labels = [
-      l.newPaneModeChat,
-      l.newPaneModeTerminal,
-      l.newTabFollowHost,
-    ];
-    final selected = _selectedSegment;
+    final labels = [l.newPaneModeChat, l.newPaneModeTerminal];
+    final selected = _modes.indexOf(_mode);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: TpSegmentedControl(
-            key: ValueKey('mobile-new-tab-mode-$selected-${labels.length}'),
-            totalSwitches: labels.length,
-            initialLabelIndex: selected,
-            labels: labels,
-            minHeight: 36,
-            onToggle: _onSegmentToggle,
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        MobileLayout.smallGap,
+        MobileLayout.gutter,
+        0,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => TpSegmentedControl(
+          key: ValueKey('mobile-new-tab-mode-$selected'),
+          totalSwitches: labels.length,
+          initialLabelIndex: selected,
+          labels: labels,
+          customWidths: List.filled(
+            labels.length,
+            constraints.maxWidth / labels.length,
           ),
+          minHeight: MobileLayout.touch,
+          onToggle: _onSegmentToggle,
         ),
       ),
     );
   }
 
   Widget _agentRow(AppLocalizations l, String agent) {
-    final isChat = _effectiveMode(agent) == PaneMode.chat;
+    final isChat = _mode == PaneMode.chat;
     return _NewTabRow(
       key: mobileNewTabAgentKey(agent),
       icon: isChat ? Icons.forum_outlined : Icons.terminal,
@@ -299,13 +288,13 @@ class _NewTabRow extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: const BoxConstraints(minHeight: MobileLayout.row),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Row(
             children: [
               Icon(icon, size: 22, color: muted),
-              const SizedBox(width: 12),
+              SizedBox(width: MobileLayout.gap),
               Expanded(
                 child: Text(
                   title,
@@ -317,9 +306,9 @@ class _NewTabRow extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: MobileLayout.smallGap),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 104),
+                constraints: const BoxConstraints(maxWidth: 112),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -333,7 +322,7 @@ class _NewTabRow extends StatelessWidget {
                     modeLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: cs.onSurface),
+                    style: TextStyle(fontSize: 13, color: cs.onSurface),
                   ),
                 ),
               ),

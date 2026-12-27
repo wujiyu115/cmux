@@ -5,6 +5,7 @@ import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/pairing/pairing_client.dart';
 import '../../theme/app_fonts.dart';
+import 'mobile_layout.dart';
 import 'pairing_block_button.dart';
 import 'pairing_nav_bar.dart';
 
@@ -106,7 +107,6 @@ class _PairingRemoteDirBrowserPageState
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    final spacing = context.tpSpacing;
     final listing = _listing;
     final target = widget.target;
     // A listed directory is the only thing worth confirming, so the button waits
@@ -129,11 +129,11 @@ class _PairingRemoteDirBrowserPageState
             ),
             if (listing != null)
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  spacing.lg,
-                  spacing.sm,
-                  spacing.lg,
-                  spacing.sm,
+                padding: const EdgeInsets.fromLTRB(
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
                 ),
                 child: Text(
                   // Drives sit above any directory, so there is no path to show
@@ -152,17 +152,17 @@ class _PairingRemoteDirBrowserPageState
               ),
             if (_error != null)
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  spacing.lg,
-                  spacing.sm,
-                  spacing.lg,
-                  spacing.sm,
+                padding: const EdgeInsets.fromLTRB(
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
+                  MobileLayout.gutter,
+                  MobileLayout.smallGap,
                 ),
                 child: Text(
                   // Localized headline plus the host's untranslatable reason,
                   // the same shape the create sheets use.
                   '${l10n.pairingBrowseFailed}\n$_error',
-                  style: TextStyle(color: cs.error),
+                  style: TextStyle(fontSize: 15, color: cs.error),
                 ),
               ),
             Expanded(
@@ -177,11 +177,11 @@ class _PairingRemoteDirBrowserPageState
             ),
             if (hasDirectory)
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  spacing.lg,
-                  spacing.sm,
-                  spacing.lg,
-                  spacing.md,
+                padding: const EdgeInsets.fromLTRB(
+                  MobileLayout.gutter,
+                  MobileLayout.gap,
+                  MobileLayout.gutter,
+                  MobileLayout.gutter,
                 ),
                 child: PairingBlockButton(
                   onPressed: () => Navigator.of(context).pop(listing.path),
@@ -212,7 +212,6 @@ class _DirList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    final spacing = context.tpSpacing;
     if (listing == null) return const SizedBox.shrink();
     final parent = listing!.parent;
     final dirs = listing!.dirs;
@@ -225,7 +224,7 @@ class _DirList extends StatelessWidget {
         parent == null && current.isNotEmpty && roots.isNotEmpty;
 
     return ListView(
-      padding: EdgeInsets.symmetric(horizontal: spacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: MobileLayout.gutter),
       children: [
         if (parent != null)
           _Row(
@@ -250,11 +249,13 @@ class _DirList extends StatelessWidget {
           ),
         if (dirs.isEmpty && parent == null && roots.isEmpty)
           Padding(
-            padding: EdgeInsets.symmetric(vertical: spacing.xl),
+            padding: const EdgeInsets.symmetric(
+              vertical: MobileLayout.sectionGap,
+            ),
             child: Center(
               child: Text(
                 l10n.pairingBrowseEmpty,
-                style: TextStyle(color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant),
               ),
             ),
           )
@@ -263,9 +264,7 @@ class _DirList extends StatelessWidget {
             _Row(
               icon: Icons.folder_outlined,
               label: name,
-              onTap: () => onEnter(
-                _join(current, name),
-              ),
+              onTap: () => onEnter(_join(current, name)),
             ),
       ],
     );
@@ -322,7 +321,7 @@ class _Row extends StatelessWidget {
           border: Border(bottom: BorderSide(color: cs.outlineVariant)),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: MobileLayout.row),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: spacing.xs,
@@ -330,8 +329,8 @@ class _Row extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(icon, size: context.tpIconSizes.md, color: color),
-                SizedBox(width: spacing.sm),
+                Icon(icon, size: 22, color: color),
+                SizedBox(width: MobileLayout.gap),
                 Expanded(
                   child: Text(
                     label,

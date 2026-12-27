@@ -7,6 +7,7 @@ import '../../../l10n/l10n_extensions.dart';
 import '../../../models/toolbar_key.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../utils/ui/app_keys.dart';
+import '../mobile_layout.dart';
 import '../pairing_nav_bar.dart';
 import 'mobile_toolbar_labels.dart';
 
@@ -31,7 +32,6 @@ class MobileToolbarCustomizePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final styles = TpTextStyles.of(context);
-    final spacing = context.tpSpacing;
     final cubit = context.read<MobileToolbarCubit>();
     return Scaffold(
       key: AppKeys.mobileToolbarCustomizePage,
@@ -52,132 +52,150 @@ class MobileToolbarCustomizePage extends StatelessWidget {
                     onTap: cubit.resetLayout,
                   ),
                 ),
-              Padding(
-                padding: EdgeInsets.all(spacing.lg),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n.mobileToolbarVisibleGroups(
-                          state.visibleGroupCount,
+                Padding(
+                  padding: MobileLayout.pagePadding,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.mobileToolbarVisibleGroups(
+                            state.visibleGroupCount,
+                          ),
+                          style: styles.mdMedium,
                         ),
-                        style: styles.mdMedium,
                       ),
-                    ),
-                    // Tooltips preview the resulting count, so they must clamp the
-                    // same way the cubit does or the buttons promise "0" and "17".
-                    TpIconButton(
-                      icon: Icons.remove,
-                      tooltip: l10n.mobileToolbarVisibleGroups(
-                        (state.visibleGroupCount - 1).clamp(1, groupCount),
+                      // Tooltips preview the resulting count, so they must clamp the
+                      // same way the cubit does or the buttons promise "0" and "17".
+                      TpIconButton(
+                        icon: Icons.remove,
+                        tooltip: l10n.mobileToolbarVisibleGroups(
+                          (state.visibleGroupCount - 1).clamp(1, groupCount),
+                        ),
+                        onTap: () => cubit.setVisibleGroupCount(
+                          state.visibleGroupCount - 1,
+                        ),
                       ),
-                      onTap: () => cubit.setVisibleGroupCount(
-                        state.visibleGroupCount - 1,
+                      SizedBox(width: MobileLayout.gap),
+                      TpIconButton(
+                        icon: Icons.add,
+                        tooltip: l10n.mobileToolbarVisibleGroups(
+                          (state.visibleGroupCount + 1).clamp(1, groupCount),
+                        ),
+                        onTap: () => cubit.setVisibleGroupCount(
+                          state.visibleGroupCount + 1,
+                        ),
                       ),
-                    ),
-                    SizedBox(width: spacing.sm),
-                    TpIconButton(
-                      icon: Icons.add,
-                      tooltip: l10n.mobileToolbarVisibleGroups(
-                        (state.visibleGroupCount + 1).clamp(1, groupCount),
-                      ),
-                      onTap: () => cubit.setVisibleGroupCount(
-                        state.visibleGroupCount + 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (state.mostUsedKeys.isNotEmpty)
-                _MostUsed(keys: state.mostUsedKeys.take(8).toList()),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: spacing.lg),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(l10n.mobileToolbarReorderHint, style: styles.sm),
-                ),
-              ),
-              Expanded(
-                child: ReorderableListView.builder(
-                  padding: EdgeInsets.symmetric(vertical: spacing.md),
-                  itemCount: state.groupOrder.length,
-                  onReorder: (oldIndex, newIndex) => cubit.reorderGroups(
-                    oldIndex,
-                    // ReorderableListView reports the insertion index, which sits
-                    // one too high for a downward drag; the cubit wants a
-                    // post-removal index.
-                    newIndex > oldIndex ? newIndex - 1 : newIndex,
+                    ],
                   ),
-                  itemBuilder: (context, index) {
-                    final id = state.groupOrder[index];
-                    final group = toolbarGroupById(id);
-                    final visible = index < state.visibleGroupCount;
-                    final cs = Theme.of(context).colorScheme;
-                    final preview = group?.keys.map((k) => k.label).join('  ');
-                    return Padding(
-                      key: AppKeys.mobileToolbarGroupTile(id),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: spacing.lg,
-                        vertical: spacing.sm,
-                      ),
-                      child: Row(
-                        children: [
-                          // Display-only: visibility is driven by the count
-                          // stepper (index < visibleGroupCount), not a per-row
-                          // toggle. The amber-vs-grey eye mirrors that state.
-                          Icon(
-                            visible ? Icons.visibility : Icons.visibility_off,
-                            size: context.tpIconSizes.lg,
-                            color: visible ? cs.primary : cs.onSurfaceVariant,
-                          ),
-                          SizedBox(width: spacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  toolbarGroupLabel(id, l10n),
-                                  // Prototype `.keyrow .kname`: 19 / 600.
-                                  style: const TextStyle(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                if (preview != null &&
-                                    preview.isNotEmpty) ...[
-                                  SizedBox(height: spacing.xxs),
-                                  Text(
-                                    preview,
-                                    // Prototype `.keyrow .kpreview`: mono 15.
-                                    style: appMonoTextStyle(
-                                      context,
-                                      fontSize: 15,
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: spacing.sm),
-                          ReorderableDragStartListener(
-                            index: index,
-                            child: Icon(
-                              Icons.drag_handle,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
                 ),
-              ),
+                if (state.mostUsedKeys.isNotEmpty)
+                  _MostUsed(keys: state.mostUsedKeys.take(8).toList()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: MobileLayout.gutter,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      l10n.mobileToolbarReorderHint,
+                      style: styles.sm,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ReorderableListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: MobileLayout.gap,
+                    ),
+                    itemCount: state.groupOrder.length,
+                    onReorder: (oldIndex, newIndex) => cubit.reorderGroups(
+                      oldIndex,
+                      // ReorderableListView reports the insertion index, which sits
+                      // one too high for a downward drag; the cubit wants a
+                      // post-removal index.
+                      newIndex > oldIndex ? newIndex - 1 : newIndex,
+                    ),
+                    itemBuilder: (context, index) {
+                      final id = state.groupOrder[index];
+                      final group = toolbarGroupById(id);
+                      final visible = index < state.visibleGroupCount;
+                      final cs = Theme.of(context).colorScheme;
+                      final preview = group?.keys
+                          .map((k) => k.label)
+                          .join('  ');
+                      return Padding(
+                        key: AppKeys.mobileToolbarGroupTile(id),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: MobileLayout.gutter,
+                          vertical: MobileLayout.gap,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: MobileLayout.row - MobileLayout.gap * 2,
+                          ),
+                          child: Row(
+                            children: [
+                              // Display-only: visibility is driven by the count
+                              // stepper (index < visibleGroupCount), not a per-row
+                              // toggle. The amber-vs-grey eye mirrors that state.
+                              Icon(
+                                visible
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                                size: context.tpIconSizes.lg,
+                                color: visible
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: MobileLayout.gap),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      toolbarGroupLabel(id, l10n),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    if (preview != null &&
+                                        preview.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        preview,
+                                        // Prototype `.keyrow .kpreview`: mono 15.
+                                        style: appMonoTextStyle(
+                                          context,
+                                          fontSize: 15,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: MobileLayout.smallGap),
+                              ReorderableDragStartListener(
+                                index: index,
+                                child: Icon(
+                                  Icons.drag_handle,
+                                  size: 22,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ],
             );
           },
@@ -196,30 +214,34 @@ class _MostUsed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spacing = context.tpSpacing;
     final styles = TpTextStyles.of(context);
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(spacing.lg, 0, spacing.lg, spacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        0,
+        MobileLayout.gutter,
+        MobileLayout.sectionGap,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(context.l10n.mobileToolbarMostUsed, style: styles.mdMedium),
-          SizedBox(height: spacing.sm),
+          const SizedBox(height: MobileLayout.smallGap),
           Wrap(
-            spacing: spacing.sm,
-            runSpacing: spacing.sm,
+            spacing: MobileLayout.smallGap,
+            runSpacing: MobileLayout.smallGap,
             children: [
               for (final key in keys)
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: cs.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(spacing.sm),
+                    borderRadius: BorderRadius.circular(MobileLayout.smallGap),
                   ),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: spacing.sm,
-                      vertical: spacing.xs,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: MobileLayout.smallGap,
+                      vertical: 4,
                     ),
                     child: Text(key.label, style: styles.smMedium),
                   ),

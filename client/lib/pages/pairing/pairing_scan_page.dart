@@ -112,15 +112,39 @@ class _PairingScanPageState extends State<PairingScanPage> {
                 fit: StackFit.expand,
                 children: [
                   MobileScanner(controller: _controller, onDetect: _onDetect),
-                  PairingScanReticle(hit: _hit),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: PairingScanSheet(
-                      hint: l10n.pairingPointAtQr,
-                      manualLabel: l10n.pairingEnterManually,
-                      manualButtonKey: AppKeys.pairingScanManualButton,
-                      onManualEntry: _enterManually,
-                    ),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final sheet = PairingScanSheet(
+                        hint: l10n.pairingPointAtQr,
+                        manualLabel: l10n.pairingEnterManually,
+                        manualButtonKey: AppKeys.pairingScanManualButton,
+                        onManualEntry: _enterManually,
+                      );
+                      final reticle = Expanded(
+                        child: PairingScanReticle(hit: _hit),
+                      );
+                      if (constraints.maxHeight < 400 &&
+                          constraints.maxWidth >= 520) {
+                        return Row(
+                          children: [
+                            reticle,
+                            Expanded(child: sheet),
+                          ],
+                        );
+                      }
+                      return Column(
+                        children: [
+                          reticle,
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: 560,
+                              maxHeight: constraints.maxHeight * 0.55,
+                            ),
+                            child: sheet,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

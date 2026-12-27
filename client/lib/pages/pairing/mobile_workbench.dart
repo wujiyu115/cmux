@@ -10,6 +10,7 @@ import '../../l10n/l10n_extensions.dart';
 import 'paired_new_tab.dart';
 import 'mirror_diff_page.dart';
 import 'mobile_graph_assignment.dart';
+import 'mobile_layout.dart';
 import 'mobile_graph_timeline.dart';
 import 'mobile_graph_templates.dart';
 import 'pairing_sheet_parts.dart';
@@ -115,10 +116,10 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
               children: [
                 TpDialogHeader(title: title),
                 Flexible(child: SingleChildScrollView(child: Text(detail))),
-                const SizedBox(height: 16),
+                const SizedBox(height: MobileLayout.inset),
                 Wrap(
                   alignment: WrapAlignment.end,
-                  spacing: 8,
+                  spacing: MobileLayout.smallGap,
                   children: [
                     TpButton(
                       onPressed: () => Navigator.pop(context, false),
@@ -200,30 +201,37 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                       onTap: _acting
                           ? null
                           : () => setState(() => _tab = tab.$3),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              tab.$1,
-                              color: tab.$3 == _tab
-                                  ? Theme.of(context).colorScheme.primary
-                                  : null,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              tab.$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: tab.$3 == _tab
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: MobileLayout.touch,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                tab.$1,
+                                size: 22,
+                                color: tab.$3 == _tab
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              Text(
+                                tab.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: tab.$3 == _tab
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -298,19 +306,19 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
   Widget _panes(PairingClientState state) {
     final l = context.l10n;
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: MobileLayout.pagePadding,
       children: [
         if (widget.supported) ...[
           Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 10),
+            padding: const EdgeInsets.only(bottom: MobileLayout.gap),
             child: Text(
               l.mobilePaneActions,
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: MobileLayout.smallGap,
+            runSpacing: MobileLayout.smallGap,
             children: [
               ActionChip(
                 avatar: const Icon(Icons.add),
@@ -353,6 +361,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                       decoration: InputDecoration(hintText: l.mobileRename),
                     ),
                   ),
+                  const SizedBox(width: MobileLayout.smallGap),
                   TpButton(
                     onPressed: () => perform(() async {
                       await call('rename', {'name': _name.text});
@@ -365,8 +374,9 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
             ],
           ),
         ],
+        const SizedBox(height: MobileLayout.sectionGap),
         Padding(
-          padding: const EdgeInsets.only(top: 18),
+          padding: const EdgeInsets.only(bottom: MobileLayout.smallGap),
           child: Text(
             l.mobileSwitchPane,
             style: Theme.of(context).textTheme.titleSmall,
@@ -375,7 +385,10 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
         for (final workspace in state.workspaces)
           if (workspace.panes.any((p) => p.live)) ...[
             Padding(
-              padding: const EdgeInsets.only(top: 18, bottom: 4),
+              padding: const EdgeInsets.only(
+                top: MobileLayout.sectionGap,
+                bottom: MobileLayout.smallGap,
+              ),
               child: Text(
                 workspace.title,
                 style: Theme.of(context).textTheme.titleSmall,
@@ -385,6 +398,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
               if (pane.live && pane.catalogId != null)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  minTileHeight: MobileLayout.row,
                   selected: pane.catalogId == widget.catalogId,
                   leading: Icon(
                     pane.catalogId == widget.catalogId
@@ -392,6 +406,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                         : pane.isChat
                         ? Icons.forum_outlined
                         : Icons.terminal,
+                    size: 22,
                     semanticLabel: pane.isChat
                         ? l.newPaneModeChat
                         : l.newPaneModeTerminal,

@@ -4,6 +4,7 @@ import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/pairing/pairing_client.dart';
 import '../../utils/ui/app_keys.dart';
+import 'mobile_layout.dart';
 import 'pairing_block_button.dart';
 import 'pairing_sheet_parts.dart';
 
@@ -108,49 +109,59 @@ class _PairingDeleteSheetState extends State<_PairingDeleteSheet> {
     final hostError = _error;
     return SafeArea(
       top: false,
-      child: Column(
-        key: AppKeys.pairingDeleteSheet,
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const PairingSheetGrab(),
-          PairingSheetHead(
-            title: widget.title,
-            onClose: _submitting ? null : () => Navigator.of(context).pop(),
-          ),
-          PairingSheetSubtitle(widget.message),
-          if (hostError != null)
+      child: SingleChildScrollView(
+        child: Column(
+          key: AppKeys.pairingDeleteSheet,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PairingSheetGrab(),
+            PairingSheetHead(
+              title: widget.title,
+              onClose: _submitting ? null : () => Navigator.of(context).pop(),
+            ),
+            PairingSheetSubtitle(widget.message),
+            if (hostError != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MobileLayout.gutter,
+                ),
+                child: PairingFieldHelp(
+                  '${l10n.pairingDeleteFailed} $hostError',
+                  isError: true,
+                ),
+              ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-              child: PairingFieldHelp(
-                '${l10n.pairingDeleteFailed} $hostError',
-                isError: true,
+              padding: const EdgeInsets.fromLTRB(
+                MobileLayout.gutter,
+                8,
+                MobileLayout.gutter,
+                16,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PairingBlockButton(
+                    key: AppKeys.pairingDeleteConfirmButton,
+                    destructive: true,
+                    onPressed: _submitting ? null : _submit,
+                    child: _submitting
+                        ? PairingCreatingLabel(label: l10n.pairingDeleting)
+                        : Text(widget.confirmLabel),
+                  ),
+                  const SizedBox(height: MobileLayout.smallGap),
+                  PairingBlockButton(
+                    variant: PairingButtonVariant.quiet,
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    child: Text(l10n.cancel),
+                  ),
+                ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PairingBlockButton(
-                  key: AppKeys.pairingDeleteConfirmButton,
-                  destructive: true,
-                  onPressed: _submitting ? null : _submit,
-                  child: _submitting
-                      ? PairingCreatingLabel(label: l10n.pairingDeleting)
-                      : Text(widget.confirmLabel),
-                ),
-                const SizedBox(height: 10),
-                PairingBlockButton(
-                  variant: PairingButtonVariant.quiet,
-                  onPressed:
-                      _submitting ? null : () => Navigator.of(context).pop(),
-                  child: Text(l10n.cancel),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

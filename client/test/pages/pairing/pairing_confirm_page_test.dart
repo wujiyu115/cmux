@@ -139,7 +139,9 @@ void main() {
     );
     await pump(tester);
 
-    expect(find.text('Connection log'), findsOneWidget);
+    await tester.ensureVisible(find.text('Connection log'));
+    await tester.pump();
+    expect(find.text('Connection log').hitTestable(), findsOneWidget);
     expect(find.text('3 lines'), findsOneWidget);
   });
 

@@ -155,6 +155,28 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('320dp keeps upload cancellation and send on the same row', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await startUpload(t);
+    uploader.onProgress?.call(5, 10);
+    await t.pump();
+    final cancel = t.getRect(
+      find.byKey(AppKeys.mobileComposerCancelUploadButton),
+    );
+    final send = t.getRect(find.byKey(AppKeys.mobileComposerSendButton));
+    expect(cancel.height, greaterThanOrEqualTo(48));
+    expect(cancel.center.dy, closeTo(send.center.dy, 1));
+    expect(send.right, lessThanOrEqualTo(320));
+    expect(
+      t.getBottomLeft(find.textContaining('50%')).dy,
+      lessThan(cancel.top),
+    );
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('shows a determinate spinner while uploading', (t) async {
     await startUpload(t);
     uploader.onProgress?.call(5, 10);
@@ -179,10 +201,7 @@ void main() {
     // so the picked file's claimed length is the 10 MiB the ticks report
     // against.
     picker.next = [
-      PickedMedia(
-        filename: 'clip.mp4',
-        source: _HugeSource(10 * 1024 * 1024),
-      ),
+      PickedMedia(filename: 'clip.mp4', source: _HugeSource(10 * 1024 * 1024)),
     ];
     await pump(t);
     await t.tap(find.byKey(AppKeys.mobileComposerAttachButton));

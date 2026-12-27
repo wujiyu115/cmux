@@ -7,6 +7,7 @@ import '../../theme/app_fonts.dart';
 import '../../utils/ui/app_keys.dart';
 import '../../widgets/notification/session_signal_badge.dart';
 import 'mobile_chrome.dart';
+import 'mobile_layout.dart';
 import 'pairing_node_row.dart';
 
 /// One workspace and its terminals, as a collapsible row in the desktop detail
@@ -132,11 +133,11 @@ class _PairingWorkspaceGroupState extends State<PairingWorkspaceGroup>
         !workspace.title.toLowerCase().contains(widget.search);
     final open = _expanded || matched;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: MobileLayout.gap),
       child: Material(
         color: mobileCardColor(context),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(MobileLayout.radius),
           side: BorderSide(color: mobileHairlineColor(context)),
         ),
         clipBehavior: Clip.antiAlias,
@@ -217,11 +218,11 @@ class _Summary extends StatelessWidget {
       key: AppKeys.pairingWorkspaceHeader(workspace.workspaceId),
       onTap: onTap,
       onLongPress: onLongPress,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: MobileLayout.row),
         child: Padding(
-          padding: const EdgeInsets.only(left: 8, right: 2),
+          padding: const EdgeInsets.only(left: 12, right: 4),
           child: Row(
             children: [
               AnimatedRotation(
@@ -229,31 +230,31 @@ class _Summary extends StatelessWidget {
                 duration: const Duration(milliseconds: 160),
                 child: Icon(
                   Icons.chevron_right,
-                  size: 16,
+                  size: 18,
                   color: cs.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: 4),
               Icon(
                 expanded ? Icons.folder_open_rounded : Icons.folder_outlined,
-                size: 18,
+                size: 22,
                 color: expanded ? cs.primary : cs.onSurfaceVariant,
               ),
-              const SizedBox(width: 6),
+              SizedBox(width: MobileLayout.smallGap),
               Expanded(
                 child: Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 15,
                     height: 1.2,
                     fontWeight: FontWeight.w600,
                     color: cs.onSurface,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              SizedBox(width: MobileLayout.smallGap),
               _HeaderCounters(
                 liveCount: liveCount,
                 needsInput: needsInput,
@@ -268,10 +269,10 @@ class _Summary extends StatelessWidget {
                   onPressed: onPin,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
-                    width: 40,
-                    height: 44,
+                    width: MobileLayout.touch,
+                    height: MobileLayout.touch,
                   ),
-                  iconSize: 17,
+                  iconSize: 20,
                   color: pinned ? cs.primary : cs.onSurfaceVariant,
                   icon: Icon(
                     pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
@@ -457,7 +458,7 @@ class _Body extends StatelessWidget {
               if (onNewChat != null)
                 TextButton.icon(
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 48),
+                    minimumSize: const Size(0, MobileLayout.touch),
                     maximumSize: Size.infinite,
                     foregroundColor: cs.primary,
                   ),
@@ -467,14 +468,14 @@ class _Body extends StatelessWidget {
                           dimension: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.add, size: 17),
+                      : const Icon(Icons.add, size: 20),
                   label: Text(l10n.newTabTitle),
                 ),
               TextButton.icon(
                 key: AppKeys.pairingOpenTerminalButton(workspace.workspaceId),
                 style: TextButton.styleFrom(
                   foregroundColor: cs.onSurface,
-                  minimumSize: const Size(0, 48),
+                  minimumSize: const Size(0, MobileLayout.touch),
                   maximumSize: Size.infinite,
                 ),
                 onPressed: activatingKey == null
@@ -487,7 +488,7 @@ class _Body extends StatelessWidget {
                         ),
                       )
                     : null,
-                icon: const Icon(Icons.terminal_rounded, size: 18),
+                icon: const Icon(Icons.terminal_rounded, size: 20),
                 label: Text(
                   workspace.panes.isEmpty
                       ? l10n.pairingOpenTerminalHere

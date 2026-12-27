@@ -116,7 +116,7 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
         onRefresh: () => _send(const {'op': 'state'}),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           children: [
             Text(l.mobileGraphUnsupported),
             const SizedBox(height: 12),
@@ -153,12 +153,14 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(14),
+        padding: MobileLayout.pagePadding,
         children: [
           ListTile(
             contentPadding: EdgeInsets.zero,
+            minTileHeight: 56,
             leading: Icon(
               paused ? Icons.pause_circle_outline : Icons.account_tree_outlined,
+              size: 22,
             ),
             title: Text(l.mobileGraphSummary(running, tasks.length)),
             subtitle: Text(paused ? l.mobileGraphPaused : l.mobileGraphActive),
@@ -192,17 +194,17 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
                 children: [
                   Icon(
                     Icons.restore,
-                    size: 18,
+                    size: 20,
                     color: Theme.of(context).colorScheme.tertiary,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Expanded(child: Text(l.mobileGraphRestored)),
                 ],
               ),
             ),
           if (persistenceKnown)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(vertical: MobileLayout.gap),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -228,7 +230,7 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
               ),
             ),
           Wrap(
-            spacing: 8,
+            spacing: 12,
             runSpacing: 8,
             children: [
               if (paused)
@@ -244,6 +246,7 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
                   child: Text(l.agentGraphPause),
                 ),
               TpButton(
+                variant: TpButtonVariant.outline,
                 onPressed: () => _send(const {'op': 'state'}),
                 child: Text(l.mobileReload),
               ),
@@ -256,17 +259,18 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             decoration: InputDecoration(labelText: l.agentGraphConcurrency),
             onSubmitted: _concurrencySubmitted,
           ),
-          const Divider(height: 28),
+          const Divider(height: 24),
           Text(
             l.mobileGraphCreate,
-            style: Theme.of(context).textTheme.titleSmall,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           TpInput(
             key: const ValueKey('mobileGraphTitle'),
             controller: _title,
             decoration: InputDecoration(labelText: l.agentGraphTaskTitle),
           ),
+          const SizedBox(height: MobileLayout.gap),
           TpTextarea(
             key: const ValueKey('mobileGraphPrompt'),
             controller: _prompt,
@@ -281,8 +285,8 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
               style: Theme.of(context).textTheme.labelMedium,
             ),
             Wrap(
-              spacing: 8,
-              runSpacing: 4,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 for (final worker in workers)
                   ChoiceChip(
@@ -305,8 +309,8 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
               style: Theme.of(context).textTheme.labelMedium,
             ),
             Wrap(
-              spacing: 8,
-              runSpacing: 4,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 for (final task in tasks)
                   FilterChip(
@@ -331,6 +335,7 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             CheckboxListTile(
               key: const ValueKey('mobileGraphIncludeSummaries'),
               contentPadding: EdgeInsets.zero,
+              minTileHeight: 48,
               value: _includeSummaries,
               title: Text(l.mobileGraphIncludeSummaries),
               onChanged: (v) => setState(() => _includeSummaries = v == true),
@@ -338,6 +343,7 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             CheckboxListTile(
               key: const ValueKey('mobileGraphRequireApproval'),
               contentPadding: EdgeInsets.zero,
+              minTileHeight: 48,
               value: _requireApproval,
               title: Text(l.mobileGraphRequireApproval),
               onChanged: (v) => setState(() => _requireApproval = v == true),
@@ -347,10 +353,10 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             alignment: Alignment.centerLeft,
             child: TpButton(onPressed: _add, child: Text(l.agentGraphAdd)),
           ),
-          const Divider(height: 28),
+          const Divider(height: 24),
           Text(
             l.mobileGraphTasks,
-            style: Theme.of(context).textTheme.titleSmall,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           if (tasks.isEmpty)
             Padding(
@@ -384,6 +390,7 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
     final workspace = task['workspace'];
     return ExpansionTile(
       tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 12),
       title: Text(
         task['title'] as String,
         maxLines: 2,
@@ -419,8 +426,8 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
         ),
         const SizedBox(height: 8),
         Wrap(
-          spacing: 8,
-          runSpacing: 4,
+          spacing: 12,
+          runSpacing: 8,
           children: [
             if (awaiting && workerId != null && task['ticket'] is int)
               TpButton(
@@ -462,8 +469,8 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             style: Theme.of(context).textTheme.labelMedium,
           ),
           Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: 12,
+            runSpacing: 8,
             children: [
               for (final worker in workers)
                 if (worker['id'] != workerId)
@@ -488,8 +495,8 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             style: Theme.of(context).textTheme.labelMedium,
           ),
           Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: 12,
+            runSpacing: 8,
             children: [
               for (final other in tasks)
                 if (other['id'] != id)
@@ -516,7 +523,7 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
             ],
           ),
         ],
-        if (attempts.isNotEmpty) const Divider(height: 20),
+        if (attempts.isNotEmpty) const Divider(height: 24),
         for (final attempt in attempts)
           Align(
             alignment: Alignment.centerLeft,
@@ -559,11 +566,11 @@ class _MobileGraphBoardState extends State<_MobileGraphBoard> {
     return Container(
       key: ValueKey('mobileWorkspace-$id'),
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

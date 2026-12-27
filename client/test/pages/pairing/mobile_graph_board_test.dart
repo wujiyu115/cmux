@@ -6,6 +6,8 @@ import 'package:teampilot/l10n/app_localizations.dart';
 import 'package:teampilot/pages/pairing/mobile_workbench.dart';
 import 'package:teampilot/repositories/pairing_settings_repository.dart';
 import 'package:teampilot/services/pairing/pairing_client.dart';
+import 'package:teampilot/theme/app_theme.dart';
+import 'package:teampilot/theme/mobile_control_theme.dart';
 
 class _Mobile extends PairingClientCubit {
   _Mobile(this.graph) : super(settings: InMemoryPairingSettingsRepository()) {
@@ -115,6 +117,54 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('mobile task form uses touch sized controls at 320dp', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = _Mobile(_snapshot(tasks: []));
+    addTearDown(client.close);
+    final theme = mobileControlTheme(buildDarkTheme());
+    final scheme = theme.colorScheme;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: theme,
+        home: TpTheme(
+          data: mobileTpTheme(
+            scheme,
+            TpToastTheme.fromColorScheme(
+              scheme,
+              backgroundColor: scheme.surface,
+            ),
+          ),
+          child: MobileWorkbench(
+            cubit: client,
+            catalogId: 'ws:1',
+            chat: false,
+            supported: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openGraph(tester);
+    final field = tester.getRect(
+      find.byKey(const ValueKey('mobileGraphTitle')),
+    );
+    expect(field.height, greaterThanOrEqualTo(48));
+    expect(field.width, greaterThanOrEqualTo(288));
+    expect(
+      tester.getSize(find.byType(TpButton).first).height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'timeline is local and only expanded template controls fetch shared names',
     (tester) async {

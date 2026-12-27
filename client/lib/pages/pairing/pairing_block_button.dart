@@ -1,16 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Prototype `.btn` family: the full-width call-to-action language of the mobile
-/// pairing flow — 50 logical tall, 12px radius, 15/600 label (the app's phone
-/// pages size text ~15% down from the prototype's 16 to offset the mobile text
-/// boost). The shared [TpButton] cannot express this: its theme caps every
-/// button at the compact 26px desktop track.
-///
-/// Variants map to the prototype's classes:
-/// [PairingButtonVariant.filled] `.btn-primary`, [PairingButtonVariant.secondary]
-/// `.btn-secondary`, [PairingButtonVariant.quiet] `.btn-quiet` (44 tall, 14/500).
-/// [PairingButtonVariant.outlined] is the transparent bordered form used inline
-/// in workspace rows.
+import 'mobile_layout.dart';
+
+/// Full-width pairing actions grow to accommodate translated labels.
 ///
 /// Colors stay theme-driven: filled paints [ColorScheme.primary] /
 /// [ColorScheme.onPrimary]; secondary fills [ColorScheme.surface] with an
@@ -36,19 +28,18 @@ class PairingBlockButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final quiet = variant == PairingButtonVariant.quiet;
-    // Both sizes pinned so the global button theme (which clamps height to the
-    // 26px compact track) cannot shrink this back below the prototype metrics.
-    final height = quiet ? 44.0 : 50.0;
+    final height = quiet ? MobileLayout.touch : 52.0;
     final base = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(double.infinity, height)),
-      maximumSize: WidgetStatePropertyAll(Size(double.infinity, height)),
+      maximumSize: const WidgetStatePropertyAll(Size.infinite),
+      visualDensity: VisualDensity.standard,
       padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: quiet ? 12 : 18),
+        EdgeInsets.symmetric(horizontal: quiet ? 12 : 16, vertical: 10),
       ),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       textStyle: WidgetStatePropertyAll(
         TextStyle(
-          fontSize: quiet ? 14 : 15,
+          fontSize: quiet ? 15 : 16,
           fontWeight: quiet ? FontWeight.w500 : FontWeight.w600,
         ),
       ),
@@ -73,18 +64,14 @@ class PairingBlockButton extends StatelessWidget {
         PairingButtonVariant.secondary => base.copyWith(
           backgroundColor: WidgetStatePropertyAll(cs.surface),
           foregroundColor: WidgetStatePropertyAll(cs.onSurface),
-          side: WidgetStatePropertyAll(
-            BorderSide(color: cs.outlineVariant),
-          ),
+          side: WidgetStatePropertyAll(BorderSide(color: cs.outlineVariant)),
           overlayColor: WidgetStatePropertyAll(
             cs.onSurface.withValues(alpha: 0.08),
           ),
         ),
         PairingButtonVariant.outlined => base.copyWith(
           foregroundColor: WidgetStatePropertyAll(cs.onSurface),
-          side: WidgetStatePropertyAll(
-            BorderSide(color: cs.outlineVariant),
-          ),
+          side: WidgetStatePropertyAll(BorderSide(color: cs.outlineVariant)),
           overlayColor: WidgetStatePropertyAll(
             cs.onSurface.withValues(alpha: 0.08),
           ),

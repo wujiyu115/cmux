@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/l10n_extensions.dart';
+import '../../../pairing/mobile_layout.dart';
 
 /// Local actions use the same suggestion list as agent-supplied commands.
 typedef ChatShortcut = ({String label, VoidCallback run});
@@ -37,12 +38,18 @@ Future<void> showMobileChatMenu(
           ),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              MobileLayout.inset,
+              0,
+              MobileLayout.inset,
+              MobileLayout.inset,
+            ),
             children: [
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 20,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -61,7 +68,7 @@ Future<void> showMobileChatMenu(
                 if (group.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Material(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(MobileLayout.radius),
                     clipBehavior: Clip.antiAlias,
                     color: theme.colorScheme.onSurface.withValues(alpha: .065),
                     child: Column(
@@ -69,7 +76,7 @@ Future<void> showMobileChatMenu(
                         for (final (i, item) in group.indexed) ...[
                           if (i > 0) const Divider(indent: 52, height: 1),
                           ListTile(
-                            leading: Icon(item.icon, size: 21),
+                            leading: Icon(item.icon, size: 22),
                             title: Text(item.title),
                             trailing: item.detail == null
                                 ? null
@@ -137,7 +144,11 @@ Future<String?> pickMobileChatValue(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
+                  ),
                   if (choices.length > 7)
                     Padding(
                       padding: const EdgeInsets.all(12),
@@ -201,13 +212,13 @@ class MobileChatSuggestions extends StatelessWidget {
     final l = context.l10n;
     final muted = foreground.withValues(alpha: .67);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: MobileLayout.gap),
       child: Material(
         color: Color.alphaBlend(
           foreground.withValues(alpha: .08),
           Theme.of(context).colorScheme.surface,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(MobileLayout.radius),
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -235,10 +246,13 @@ class MobileChatSuggestions extends StatelessWidget {
                   final skill = value.startsWith('/skill:');
                   return InkWell(
                     onTap: () => onPick(value),
-                    child: Padding(
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minHeight: MobileLayout.touch,
+                      ),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 7,
+                        horizontal: MobileLayout.inset,
+                        vertical: 10,
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,10 +263,10 @@ class MobileChatSuggestions extends StatelessWidget {
                                 : skill
                                 ? Icons.view_in_ar_outlined
                                 : Icons.terminal,
-                            size: 18,
+                            size: 20,
                             color: muted,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: MobileLayout.gap),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

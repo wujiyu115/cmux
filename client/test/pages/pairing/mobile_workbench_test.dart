@@ -125,7 +125,15 @@ void main() {
       expect(client.calls, isEmpty);
       expect(find.text('Demo'), findsOneWidget);
       await tap('New tab');
-      expect(find.text('Use desktop'), findsOneWidget);
+      expect(find.text('Use desktop'), findsNothing);
+      // The desktop advertises different Pi and Codex defaults.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('mobile-new-tab-agent-codex')),
+          matching: find.text('Chat'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Plain terminal'), findsOneWidget);
       for (final name in [
         'Codex',

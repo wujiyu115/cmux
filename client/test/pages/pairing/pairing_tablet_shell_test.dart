@@ -149,42 +149,39 @@ void main() {
       expect(cubit.activated.single.paneId, 'p1');
     });
 
-    testWidgets(
-      'the sidebar is 336 wide on a real tablet, and a share of the window when '
-      'a pinned shell is squeezed under the breakpoint',
-      (tester) async {
-        cubit.set(
-          const PairingClientState(
-            phase: PairingClientPhase.connected,
-            activeHostName: 'Studio',
-            workspaces: [_wsA],
-          ),
-        );
-        await pumpAt(
-          tester,
-          const Size(1024, 768),
-          PairingTabletShell(state: cubit.state),
-        );
-        expect(
-          tester.getSize(find.byKey(AppKeys.pairingSessionListPage)).width,
-          336,
-        );
+    testWidgets('the sidebar is 336 wide on a real tablet, and a share of the window when '
+        'a pinned shell is squeezed under the breakpoint', (tester) async {
+      cubit.set(
+        const PairingClientState(
+          phase: PairingClientPhase.connected,
+          activeHostName: 'Studio',
+          workspaces: [_wsA],
+        ),
+      );
+      await pumpAt(
+        tester,
+        const Size(1024, 768),
+        PairingTabletShell(state: cubit.state),
+      );
+      expect(
+        tester.getSize(find.byKey(AppKeys.pairingSessionListPage)).width,
+        336,
+      );
 
-        // The pinned case: the window shrank back under the breakpoint while a
-        // mirror was open, so the two panes share it instead of the mirror being
-        // re-parented (which would blank its engine).
-        await pumpAt(
-          tester,
-          const Size(560, 800),
-          PairingTabletShell(state: cubit.state),
-        );
-        expect(
-          tester.getSize(find.byKey(AppKeys.pairingSessionListPage)).width,
-          closeTo(235.2, 0.1),
-        );
-        expect(tester.takeException(), isNull);
-      },
-    );
+      // The pinned case: the window shrank back under the breakpoint while a
+      // mirror was open, so the two panes share it instead of the mirror being
+      // re-parented (which would blank its engine).
+      await pumpAt(
+        tester,
+        const Size(560, 800),
+        PairingTabletShell(state: cubit.state),
+      );
+      expect(
+        tester.getSize(find.byKey(AppKeys.pairingSessionListPage)).width,
+        closeTo(235.2, 0.1),
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('PairingSessionListPage in the sidebar', () {
@@ -236,7 +233,7 @@ void main() {
       );
 
       final title = tester.widget<Text>(find.text('Studio'));
-      expect(title.style?.fontSize, 19);
+      expect(title.style?.fontSize, 20);
 
       await pumpAt(
         tester,

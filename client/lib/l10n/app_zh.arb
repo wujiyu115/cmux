@@ -282,7 +282,6 @@
   "newTabSearch": "搜索智能体或终端",
   "newTabPlainShell": "普通终端",
   "newTabNoMatches": "没有匹配的选项",
-  "newTabFollowHost": "跟随电脑",
   "newTabSaveFailed": "未能保存新建标签页偏好，本次选择仍然有效。",
   "homeWorkspaceOpenWorkspaceInNewTab": "在新标签页中打开",
   "homeWorkspaceFavoriteWorkspace": "收藏工作区",

@@ -5,7 +5,7 @@ import '../../l10n/l10n_extensions.dart';
 import '../../services/pairing/pairing_client.dart';
 import 'mobile_new_tab.dart';
 
-/// Resolve the host's current defaults for both workspace and pane launchers.
+/// Check whether this desktop supports launching agents in a terminal.
 /// A sheet opened on one connection must never launch on another desktop.
 Future<String?> showPairedNewTab(
   BuildContext context,
@@ -26,7 +26,6 @@ Future<String?> showPairedNewTab(
   final failure = context.l10n.newTabSaveFailed;
   final result = await pickMobileLaunch(
     context,
-    defaults: host?.agentModes ?? const {},
     supportsCli: host?.supportsAgentCli ?? false,
     initialMode: cubit.newTabMode,
     onModeChanged: (mode) async {

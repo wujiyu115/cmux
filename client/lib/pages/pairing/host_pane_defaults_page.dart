@@ -7,6 +7,7 @@ import '../../repositories/pairing_settings_repository.dart';
 import '../../services/pairing/host_settings_client.dart';
 import '../../services/pairing/pairing_client.dart';
 import '../../utils/ui/app_keys.dart';
+import 'mobile_layout.dart';
 import 'pairing_nav_bar.dart';
 
 /// Edits the pane defaults of a paired desktop: what a window it creates next
@@ -113,7 +114,6 @@ class _HostPaneDefaultsPageState extends State<HostPaneDefaultsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final spacing = context.tpSpacing;
     return Scaffold(
       key: AppKeys.hostPaneDefaultsPage,
       body: SafeArea(
@@ -123,14 +123,14 @@ class _HostPaneDefaultsPageState extends State<HostPaneDefaultsPage> {
               title: l10n.hostPaneDefaultsTitle,
               onBack: () => Navigator.of(context).maybePop(),
             ),
-            Expanded(child: _buildBody(context, spacing)),
+            Expanded(child: _buildBody(context)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, TpSpacing spacing) {
+  Widget _buildBody(BuildContext context) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
     if (_busy) {
@@ -139,7 +139,7 @@ class _HostPaneDefaultsPageState extends State<HostPaneDefaultsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const CircularProgressIndicator(),
-            SizedBox(height: spacing.md),
+            const SizedBox(height: MobileLayout.gap),
             Text(l10n.hostSettingsConnecting),
           ],
         ),
@@ -150,7 +150,7 @@ class _HostPaneDefaultsPageState extends State<HostPaneDefaultsPage> {
     if (defaults == null) {
       return Center(
         child: Padding(
-          padding: EdgeInsets.all(spacing.lg),
+          padding: const EdgeInsets.all(MobileLayout.gutter),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -160,14 +160,15 @@ class _HostPaneDefaultsPageState extends State<HostPaneDefaultsPage> {
                 style: TpTextStyles.of(context).smColored(cs.error),
               ),
               if (error != null) ...[
-                SizedBox(height: spacing.sm),
+                const SizedBox(height: MobileLayout.smallGap),
                 Text(
                   error,
                   textAlign: TextAlign.center,
-                  style: TpTextStyles.of(context).xsColored(cs.onSurfaceVariant),
+                  style: TpTextStyles.of(context)
+                      .xsColored(cs.onSurfaceVariant),
                 ),
               ],
-              SizedBox(height: spacing.md),
+              const SizedBox(height: MobileLayout.gap),
               TpButton(
                 variant: TpButtonVariant.secondary,
                 onPressed: _load,
@@ -179,44 +180,64 @@ class _HostPaneDefaultsPageState extends State<HostPaneDefaultsPage> {
       );
     }
     return ListView(
-      padding: EdgeInsets.all(spacing.lg),
+      padding: MobileLayout.pagePadding,
       children: [
         _hostHeader(context),
-        SizedBox(height: spacing.md),
+        const SizedBox(height: MobileLayout.gap),
         TpCard.outlined(
+          borderRadius: MobileLayout.radius,
+          padding: const EdgeInsets.all(MobileLayout.inset),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TpPreferenceRow(
-                title: l10n.newPaneModeTitle,
-                subtitle: l10n.hostPaneDefaultsModeDescription,
-                trailing: TpSegmentedControl(
+              Text(
+                l10n.newPaneModeTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.hostPaneDefaultsModeDescription,
+                style: TpTextStyles.of(context).mutedSm,
+              ),
+              const SizedBox(height: MobileLayout.gap),
+              LayoutBuilder(
+                builder: (context, constraints) => TpSegmentedControl(
                   key: ValueKey('host-pane-mode-${defaults.mode.name}'),
                   labels: [l10n.newPaneModeTerminal, l10n.newPaneModeChat],
                   totalSwitches: 2,
                   initialLabelIndex: defaults.mode == PaneMode.chat ? 1 : 0,
-                  minHeight: 36,
+                  customWidths: List.filled(2, constraints.maxWidth / 2),
+                  minHeight: MobileLayout.touch,
                   onToggle: (index) => _save(
                     mode: index == 1 ? PaneMode.chat : PaneMode.terminal,
                   ),
                 ),
-                showDividerBelow: true,
               ),
-              TpPreferenceRow(
-                title: l10n.chatAgentCommandTitle,
-                subtitle: l10n.hostPaneDefaultsCommandDescription,
-                trailing: SizedBox(
-                  width: 148,
-                  child: _HostCommandField(
-                    value: defaults.chatAgentCommand,
-                    onCommit: (value) => _save(chatAgentCommand: value),
-                  ),
+              const SizedBox(height: MobileLayout.sectionGap),
+              Text(
+                l10n.chatAgentCommandTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.hostPaneDefaultsCommandDescription,
+                style: TpTextStyles.of(context).mutedSm,
+              ),
+              const SizedBox(height: MobileLayout.smallGap),
+              _HostCommandField(
+                value: defaults.chatAgentCommand,
+                onCommit: (value) => _save(chatAgentCommand: value),
               ),
             ],
           ),
         ),
-        SizedBox(height: spacing.md),
+        const SizedBox(height: MobileLayout.gap),
         Text(
           l10n.hostPaneDefaultsFootnote,
           style: TpTextStyles.of(context).xsColored(cs.onSurfaceVariant),
@@ -229,8 +250,8 @@ class _HostPaneDefaultsPageState extends State<HostPaneDefaultsPage> {
     final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Icon(Icons.desktop_windows_outlined, size: 18, color: cs.primary),
-        const SizedBox(width: 8),
+        Icon(Icons.desktop_windows_outlined, size: 20, color: cs.primary),
+        const SizedBox(width: MobileLayout.smallGap),
         Expanded(
           child: Text(
             '${widget.desktop.name} · ${widget.desktop.displayUrl}',
@@ -297,7 +318,7 @@ class _HostCommandFieldState extends State<_HostCommandField> {
       key: AppKeys.hostPaneDefaultsCommandField,
       controller: _controller,
       focusNode: _focus,
-      textAlign: TextAlign.end,
+      textAlign: TextAlign.start,
       autocorrect: false,
       enableSuggestions: false,
       textInputAction: TextInputAction.done,
@@ -305,8 +326,8 @@ class _HostCommandFieldState extends State<_HostCommandField> {
         if (value != widget.value) widget.onCommit(value);
       },
       decoration: const InputDecoration(
-        isDense: true,
         border: UnderlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(vertical: 12),
       ),
     );
   }

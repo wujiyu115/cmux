@@ -53,6 +53,31 @@ Future<BuildContext> _pumpEntry(WidgetTester tester, LayoutCubit layout) async {
 }
 
 void main() {
+  testWidgets(
+    'phone appearance controls have full rows below their descriptions',
+    (tester) async {
+      final layout = LayoutCubit();
+      addTearDown(layout.close);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final width in [320.0, 390.0]) {
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        await tester.pumpWidget(
+          _wrap(layout, child: const MobileSettingsPage()),
+        );
+        await tester.pumpAndSettle();
+        final language = tester.getRect(
+          find.byType(TpCompactSelect<String>).last,
+        );
+        final title = tester.getRect(find.text('Language'));
+        expect(language.top, greaterThan(title.bottom));
+        expect(language.left, closeTo(title.left, 1));
+        expect(language.width, greaterThanOrEqualTo(width - 68));
+        expect(language.height, greaterThanOrEqualTo(48));
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('the page exposes the appearance controls and pops back', (
     tester,
   ) async {

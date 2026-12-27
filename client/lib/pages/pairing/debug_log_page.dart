@@ -9,6 +9,7 @@ import '../../services/storage/app_storage.dart';
 import '../../utils/logging/logger_utils.dart';
 import '../../utils/ui/app_keys.dart';
 import '../system/log_helpers.dart';
+import 'mobile_layout.dart';
 import 'pairing_nav_bar.dart';
 
 /// Phone-sized viewer for the app's diagnostic log, plus the switch that decides
@@ -32,9 +33,8 @@ class DebugLogPage extends StatefulWidget {
   final String? appDataRoot;
 
   /// Route helper, matching the other pushed mobile pages.
-  static Route<void> route({String? appDataRoot}) => MaterialPageRoute(
-    builder: (_) => DebugLogPage(appDataRoot: appDataRoot),
-  );
+  static Route<void> route({String? appDataRoot}) =>
+      MaterialPageRoute(builder: (_) => DebugLogPage(appDataRoot: appDataRoot));
 
   @override
   State<DebugLogPage> createState() => _DebugLogPageState();
@@ -96,10 +96,7 @@ class _DebugLogPageState extends State<DebugLogPage> {
     setState(() => _enabled = value);
     final preferences = await SharedPreferences.getInstance();
     await DebugLogSettings.write(preferences, value);
-    await AppLogger.instance.setFileLoggingEnabled(
-      value,
-      appDataRoot: _root,
-    );
+    await AppLogger.instance.setFileLoggingEnabled(value, appDataRoot: _root);
     // Turning it on creates the file, so re-read to pick up the new path.
     await _load();
   }
@@ -117,7 +114,6 @@ class _DebugLogPageState extends State<DebugLogPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    final spacing = context.tpSpacing;
 
     return Scaffold(
       key: AppKeys.debugLogPage,
@@ -129,11 +125,17 @@ class _DebugLogPageState extends State<DebugLogPage> {
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: spacing.lg),
+              padding: const EdgeInsets.symmetric(
+                horizontal: MobileLayout.gutter,
+              ),
               child: TpCard.outlined(
+                borderRadius: MobileLayout.radius,
+                padding: const EdgeInsets.all(MobileLayout.inset),
                 child: TpPreferenceRow(
                   title: l10n.debugLogWriteToFile,
                   subtitle: l10n.debugLogWriteToFileHint,
+                  padding: EdgeInsets.zero,
+                  showDividerBelow: false,
                   trailing: Switch(
                     key: AppKeys.debugLogEnableSwitch,
                     value: _enabled,
@@ -142,17 +144,18 @@ class _DebugLogPageState extends State<DebugLogPage> {
                 ),
               ),
             ),
-            SizedBox(height: spacing.sm),
+            const SizedBox(height: MobileLayout.smallGap),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: spacing.lg),
+              padding: const EdgeInsets.symmetric(
+                horizontal: MobileLayout.gutter,
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       _path ?? l10n.debugLogNoFile,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: cs.onSurfaceVariant),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -197,16 +200,18 @@ class _DebugLogPageState extends State<DebugLogPage> {
     // Selectable rather than plain Text: on a phone, picking one stack frame out
     // is often all the user wants, and copy-all is the wrong tool for that.
     return ListView.builder(
-      padding: EdgeInsets.all(context.tpSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(
+        MobileLayout.gutter,
+        MobileLayout.gap,
+        MobileLayout.gutter,
+        MobileLayout.sectionGap,
+      ),
       itemCount: _lines.length,
       itemBuilder: (context, index) {
         final line = _lines[index];
         return SelectableText(
           line,
-          style: logMonospaceStyle(
-            context,
-            color: logLineColor(context, line),
-          ),
+          style: logMonospaceStyle(context, color: logLineColor(context, line)),
         );
       },
     );
@@ -221,13 +226,12 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: EdgeInsets.all(context.tpSpacing.xl),
+      padding: const EdgeInsets.all(MobileLayout.sectionGap),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     ),
   );

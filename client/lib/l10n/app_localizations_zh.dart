@@ -692,9 +692,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newTabNoMatches => '没有匹配的选项';
 
   @override
-  String get newTabFollowHost => '跟随电脑';
-
-  @override
   String get newTabSaveFailed => '未能保存新建标签页偏好，本次选择仍然有效。';
 
   @override

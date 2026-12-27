@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n_extensions.dart';
 import '../../utils/ui/app_keys.dart';
+import 'mobile_layout.dart';
 
 /// Phone-shell chrome, restyled after Orca's mobile app: a near-black page with
 /// rounded gray cards, circular glyph chips, and an icon + label bottom bar.
@@ -69,7 +70,7 @@ class MobileBottomNav extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 60,
+          height: 64,
           child: Row(
             children: [
               _Item(
@@ -179,7 +180,7 @@ class _NavLabel extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: color,
           ),
@@ -277,15 +278,15 @@ class _Item extends StatelessWidget {
   }
 }
 
-/// 40pt circular chip used for the back / more affordances above a detail list.
+/// Circular action in the title row of a mobile page.
 class MobileRoundButton extends StatelessWidget {
   const MobileRoundButton({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.size = 40,
-    this.iconSize = 20,
+    this.size = MobileLayout.touch,
+    this.iconSize = 22,
     this.foreground,
     this.background,
   });
@@ -347,11 +348,15 @@ class MobileCardActionRow extends StatelessWidget {
     final color = foreground ?? Theme.of(context).colorScheme.primary;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: MobileLayout.row),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MobileLayout.inset,
+          vertical: MobileLayout.gap,
+        ),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: color),
+            Icon(icon, size: 22, color: color),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -361,7 +366,7 @@ class MobileCardActionRow extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                   color: color,
                 ),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
