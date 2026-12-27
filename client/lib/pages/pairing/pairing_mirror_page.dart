@@ -21,9 +21,7 @@ import '../home_workspace/workspace/chat/chat_transcript_pane.dart';
 import '../../cubits/voice_input_cubit.dart';
 import '../../repositories/mobile_toolbar_repository.dart';
 import '../../services/stt/transcript_insertion.dart';
-import '../../services/terminal/keyboard_inset_pty_hold.dart';
 import '../../services/terminal/terminal_fonts.dart';
-import '../../services/terminal/terminal_layout_coordinator.dart';
 import '../../services/terminal/terminal_theme_mapper.dart';
 import '../../utils/logging/logger_utils.dart';
 import '../../utils/shell_quote.dart';
@@ -39,13 +37,14 @@ import 'pairing_reconnect_strip.dart';
 import 'mirror_changes_sheet.dart';
 import 'mirror_selection_bar.dart';
 import 'mirror_terminal_stack.dart';
+import 'mirror_terminal_viewport.dart';
 import 'pairing_nav_bar.dart';
 
 /// Live, interactive mirror of a desktop session.
 ///
 /// A fresh [TerminalEngine] renders the host's snapshot-then-live PTY bytes; the
 /// view is **not** read-only, so keystrokes flow back to the desktop PTY as input
-/// frames and viewport changes (rotation / soft keyboard) send resize frames.
+/// frames. Only real grid changes, such as rotation, resize the host PTY.
 /// Mirror-only: this phone never spawns a local PTY.
 class PairingMirrorPage extends StatefulWidget {
   const PairingMirrorPage({super.key, this.generation = 0});
@@ -55,15 +54,10 @@ class PairingMirrorPage extends StatefulWidget {
   State<PairingMirrorPage> createState() => _PairingMirrorPageState();
 }
 
-class _PairingMirrorPageState extends State<PairingMirrorPage>
-    with WidgetsBindingObserver {
+class _PairingMirrorPageState extends State<PairingMirrorPage> {
   late TerminalEngine _engine;
   late TerminalController _controller;
   late final MobileToolbarCubit _toolbar;
-
-  /// Reaches [TerminalViewState.beginPtyHold] — the only way to bracket the
-  /// soft-keyboard animation from out here.
-  var _terminalViewKey = GlobalKey<TerminalViewState>();
 
   /// Last theme handed to the engine, so a rebuild that changed nothing about the
   /// colours does not re-enter the Rust side.
@@ -153,14 +147,6 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   Timer? _chatPoll;
   StreamSubscription<void>? _changeHints;
 
-  /// Turns the IME animation's per-frame insets into one PTY resize.
-  late final _keyboardHold = KeyboardInsetPtyHold(
-    target: () {
-      final state = _terminalViewKey.currentState;
-      return state == null ? null : ptyHoldTargetFor(state);
-    },
-  );
-
   /// The composer's draft outlives the panel: flipping to the key bar unmounts
   /// the panel, and the half-typed command has to still be there on the way
   /// back. It dies with the page, which is why it is not persisted.
@@ -182,9 +168,8 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _engine = TerminalEngine(config: TerminalConfig.defaults());
-    _controller = TerminalController();
+    _controller = TerminalController()..attach(_engine);
 
     final cubit = context.read<PairingClientCubit>();
     // Host → engine: snapshot then live bytes, already ordered by the host.
@@ -260,11 +245,10 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     unawaited(_localInput?.cancel());
     // The new snapshot replays raw terminal bytes and needs a clean engine.
     // Keep chat, drafts and toolbar owned by this page across the handoff.
-    _terminalViewKey = GlobalKey<TerminalViewState>();
     _engine = TerminalEngine(
       config: terminalConfigFromTheme(_resolveTerminalTheme()),
     );
-    _controller = TerminalController();
+    _controller = TerminalController()..attach(_engine);
     _hostOutput = cubit.activeSubscription?.output.listen(_engine.feed);
     _localInput = _engine.output.listen(
       (bytes) => cubit.sendInput(_toolbar.consumeModifiers(bytes)),
@@ -472,20 +456,6 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     );
   }
 
-  /// The soft keyboard does not arrive in one step — see [KeyboardInsetPtyHold]
-  /// for why every frame of that animation must not become its own SIGWINCH.
-  /// Read from [View] rather than `MediaQuery`: this fires before the inherited
-  /// widget is rebuilt, so the MediaQuery value here is still the old one.
-  @override
-  void didChangeMetrics() {
-    super.didChangeMetrics();
-    if (!mounted) return;
-    final view = View.of(context);
-    _keyboardHold.onInsetChanged(
-      view.viewInsets.bottom / view.devicePixelRatio,
-    );
-  }
-
   /// One gallery pick, as many files as the sheet allows — images and videos
   /// together, uploaded one at a time by the cubit.
   ///
@@ -594,10 +564,6 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    // Before the terminal view goes: a flush here would push a grid nobody is
-    // looking at any more.
-    _keyboardHold.dispose();
     _hostOutput?.cancel();
     _localInput?.cancel();
     // Cancel before disposing the controller: an in-flight result must not
@@ -637,6 +603,8 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
     // The same theme the desktop pane passes, so the mirror renders the app's
     // terminal colours instead of the engine's built-in defaults.
     final terminalTheme = _resolveTerminalTheme();
+    // Scaffold consumes the bottom inset before building its body.
+    final keyboardHeight = MirrorTerminalViewport.keyboardHeightOf(context);
     final offline = context.select<PairingClientCubit, bool>(
       (c) => c.state.reconnecting,
     );
@@ -945,9 +913,10 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                         // fixed. Same packed RGB feeds both, so they cannot disagree.
                         terminal: ColoredBox(
                           color: Color(0xFF000000 | terminalTheme.background),
-                          child: TerminalView(
-                            _engine,
-                            key: _terminalViewKey,
+                          child: MirrorTerminalViewport(
+                            key: ObjectKey(_engine),
+                            keyboardHeight: keyboardHeight,
+                            engine: _engine,
                             controller: _controller,
                             theme: terminalTheme,
                             // Without this the view falls back to TerminalStyle.defaults(),
@@ -957,10 +926,6 @@ class _PairingMirrorPageState extends State<PairingMirrorPage>
                             // advance. Narrow glyphs then float in oversized cells. The
                             // desktop terminal has always passed this; the mirror did not.
                             textStyle: appTerminalTextStyle(context),
-                            autofocus: true,
-                            // Zero padding so the grid fills the full phone width; the
-                            // resolver's sub-cell remainder is the only inset left.
-                            padding: EdgeInsets.zero,
                             onPtyResize: cubit.sendResize,
                           ),
                         ),
