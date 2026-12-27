@@ -236,8 +236,8 @@ void main() {
     await tester.pump();
     final detail = find.byKey(const ValueKey('mobileSubagentDetail.a1'));
     expect(detail, findsOneWidget);
-    // The latest step also previews inline, so it appears twice.
-    expect(find.text('Grep startChatAgent'), findsNWidgets(2));
+    // Expanding replaces the preview so the latest step appears only once.
+    expect(find.text('Grep startChatAgent'), findsOneWidget);
     expect(find.text('Read lib/a.dart'), findsOneWidget);
     expect(find.text('Last: Read'), findsOneWidget);
     expect(find.text('3 tool calls · 700 tokens'), findsOneWidget);

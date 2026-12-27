@@ -361,7 +361,7 @@ class _MobileChatWorkflowState extends State<MobileChatWorkflow> {
                   ),
               ],
             ),
-            if (preview.isNotEmpty)
+            if (preview.isNotEmpty && !(open && tappable))
               Padding(
                 padding: const EdgeInsets.only(left: 14, top: 2),
                 child: _line(preview, look.type.metaIn(look.muted)),

@@ -1190,7 +1190,9 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
               (snapshot.family != 'pi' || agent.type.isNotEmpty),
         )
         .lastOrNull;
-    if (workingAgent != null) return l.mobileSubagentWorking;
+    // The roster already names the active subagent immediately above this
+    // footer. Leave the footer for the elapsed time of the whole turn.
+    if (workingAgent != null) return null;
     final workingTool = workflow.agents
         .where((agent) => agent.phase.working)
         .lastOrNull;

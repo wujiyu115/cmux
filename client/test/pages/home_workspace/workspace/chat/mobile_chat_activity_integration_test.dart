@@ -219,6 +219,8 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const ValueKey('mobileWorkflow.s2')), findsOneWidget);
+      expect(find.text('Subagent running'), findsOneWidget);
+      expect(find.text('Working…'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('mobileSubagentSingle.task1')),
         findsOneWidget,
