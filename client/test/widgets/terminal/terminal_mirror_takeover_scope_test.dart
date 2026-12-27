@@ -29,8 +29,9 @@ Widget _wrap(Widget child) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('yields the pane while a phone mirrors it, then restores',
-      (tester) async {
+  testWidgets('yields the pane while a phone mirrors it, then restores', (
+    tester,
+  ) async {
     final session = FakeTerminalSession();
     addTearDown(session.dispose);
     final key = GlobalKey<TerminalViewState>();
@@ -62,6 +63,14 @@ void main() {
     expect(find.text('A phone is using this terminal'), findsOneWidget);
     expect(find.textContaining('84×67'), findsOneWidget);
     expect(readOnlyLog.last, isTrue);
+
+    // Phone explicitly releases the input right: banner stays (it still
+    // mirrors) but the pane is writable again.
+    session.releaseMirrorInput();
+    await tester.pump();
+
+    expect(find.text('A phone is using this terminal'), findsOneWidget);
+    expect(readOnlyLog.last, isFalse);
 
     // Phone disconnects → banner gone, pane writable again.
     session.detachMirror();

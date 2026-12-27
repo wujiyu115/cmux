@@ -42,6 +42,7 @@ class _TerminalMirrorTakeoverScopeState
     extends State<TerminalMirrorTakeoverScope> {
   TerminalMirrorTakeover? _takeover;
   bool _held = false;
+  int _acquireAttempts = 0;
 
   @override
   void initState() {
@@ -77,18 +78,49 @@ class _TerminalMirrorTakeoverScopeState
 
   void _acquireHold() {
     if (_held) return;
+    if (_acquireAttempts >= 5) return;
     // The view may not be mounted on the very first frame; hold once it is.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _takeover == null || _held) return;
-      widget.terminalViewKey.currentState?.beginPtyHold();
+      final state = widget.terminalViewKey.currentState;
+      if (state == null) {
+        // Not laid out yet: try again next frame instead of assuming a hold.
+        _acquireAttempts++;
+        _acquireHold();
+        return;
+      }
+      _acquireAttempts = 0;
+      state.beginPtyHold();
       _held = true;
     });
   }
 
+  /// Whether this pane can still be measured right now. Cached from
+  /// [TickerMode] in [didChangeDependencies]; a hidden/offstage tab must never
+  /// flush a SIGWINCH at a grid nobody is looking at.
+  bool _paneVisible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _paneVisible = TickerMode.of(context);
+  }
+
+  bool get _canFlush => mounted && _paneVisible;
+
   void _releaseHold({required bool flush}) {
     if (!_held) return;
     _held = false;
-    widget.terminalViewKey.currentState?.endPtyHold(flush: flush);
+    final state = widget.terminalViewKey.currentState;
+    if (state == null) return;
+    // Hidden release (or teardown) stays quiet: an outer hold — e.g. a sidebar
+    // animation bracket — keeps the PTY until it ends, and a real desktop size
+    // change is re-reported by the next visible layout pass.
+    if (!flush || !_canFlush) {
+      state.endPtyHold(flush: false);
+      return;
+    }
+    state.endPtyHold(flush: true);
   }
 
   @override
@@ -102,7 +134,8 @@ class _TerminalMirrorTakeoverScopeState
   @override
   Widget build(BuildContext context) {
     final takeover = _takeover;
-    final pane = widget.builder(takeover != null);
+    final readOnly = takeover != null && takeover.inputOwnedByPhone;
+    final pane = widget.builder(readOnly);
     if (takeover == null) return pane;
     return Stack(
       children: [

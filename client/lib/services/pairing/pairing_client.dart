@@ -17,6 +17,7 @@ import 'pairing_chat_delta.dart';
 import 'pairing_git_view.dart';
 import 'pairing_ports.dart';
 import 'pairing_upload_sender.dart';
+import 'pty_output_seq_filter.dart';
 import 'upload_source.dart';
 import 'ws_transport.dart';
 
@@ -266,8 +267,9 @@ class PairingActivateResult {
 }
 
 /// A live mirror stream. [output] carries snapshot-then-live raw PTY bytes in
-/// order (no client-side dedup needed — the host snapshots after attaching its
-/// tee, so live frames never overlap the snapshot).
+/// order. The host attaches its tee before snapshotting, so the first live
+/// batches can repeat bytes the snapshot already replayed; [PairingClient]
+/// dedups them by the host's byte counter before they reach this stream.
 class PairingSubscription {
   PairingSubscription(this.sub, this._controller);
   final int sub;
@@ -353,6 +355,10 @@ class PairingClient {
   final _pending = <int, Completer<Map<String, Object?>>>{};
   final _subs = <int, StreamController<Uint8List>>{};
   final _subscribing = <int, StreamController<Uint8List>>{};
+
+  /// Per-subscription byte high-water dedup, created with the subscribe reply
+  /// and dropped with the subscription.
+  final _filters = <int, PtyOutputSeqFilter>{};
 
   Completer<void>? _handshake; // completes when hello.ack processed
   Completer<PairingAuthResult>? _auth;
@@ -632,10 +638,23 @@ class PairingClient {
     switch (frame) {
       case JsonFrame(:final data):
         _onJson(data);
-      case OutputFrame(:final sub, :final bytes):
-        _subs[sub]?.add(bytes);
-      case SnapshotFrame(:final sub, :final bytes):
-        _subs[sub]?.add(bytes);
+      case OutputFrame(:final sub, :final seq, :final bytes):
+        // A frame for a gone/superseded sub has no filter and no controller.
+        final filter = _filters[sub];
+        if (filter == null) {
+          _subs[sub]?.add(bytes);
+          break;
+        }
+        final kept = filter.acceptOutput(seq, bytes);
+        if (kept != null) _subs[sub]?.add(kept);
+      case SnapshotFrame(:final sub, :final seq, :final bytes):
+        final filter = _filters[sub];
+        if (filter == null) {
+          _subs[sub]?.add(bytes);
+          break;
+        }
+        final kept = filter.acceptSnapshot(seq, bytes);
+        if (kept != null) _subs[sub]?.add(kept);
       case InputFrame():
         break; // client never receives input frames
       case UploadFrame():
@@ -664,7 +683,10 @@ class PairingClient {
     }
     if (method == 'terminal.closed') {
       final sub = _params(data)['sub'];
-      if (sub is int) _subs.remove(sub)?.close();
+      if (sub is int) {
+        _filters.remove(sub);
+        _subs.remove(sub)?.close();
+      }
       return;
     }
     if (method == 'session.changed') {
@@ -718,7 +740,17 @@ class PairingClient {
         final sub = reply['sub'];
         // The host sends the snapshot immediately after this reply, sometimes
         // in the very same socket read, before the awaiter has resumed.
-        if (stream != null && sub is int) _subs[sub] = stream;
+        if (stream != null && sub is int) {
+          // The reply's `seq` is the snapshot's high-water byte count. A reply
+          // without it predates the host's byte counter, so its frames are
+          // passed through untouched.
+          final seq = reply['seq'];
+          _filters[sub] = PtyOutputSeqFilter(
+            seqSupported: seq is int,
+            snapshotSeq: seq is int ? seq : 0,
+          );
+          _subs[sub] = stream;
+        }
         pending.complete(reply);
       }
     }
@@ -1208,6 +1240,7 @@ class PairingClient {
 
   void unsubscribe(int sub) {
     _forgetChat();
+    _filters.remove(sub);
     _subs.remove(sub)?.close();
     _sendEncryptedJson({
       'method': 'terminal.unsubscribe',
@@ -1366,6 +1399,7 @@ class PairingClient {
       unawaited(controller.close());
     }
     _subs.clear();
+    _filters.clear();
     await _teardown();
     await _log.close();
     await _stages.close();

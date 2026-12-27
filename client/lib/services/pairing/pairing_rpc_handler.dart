@@ -27,6 +27,7 @@ class _Subscription {
   final TerminalSession session;
   StreamSubscription<Uint8List>? listener;
   final _batch = BytesBuilder(copy: false);
+  int? batchSeqEnd;
   Timer? flushTimer;
 
   /// Paths last advertised by `git.changes` on this subscription, mapped to
@@ -49,25 +50,24 @@ class _Subscription {
 }
 
 /// The pane identity comes exclusively from this connection's subscription.
-typedef PairingWorkbenchCall =
-    Future<Map<String, Object?>> Function(
-      String paneId,
-      String action,
-      Map<String, Object?> arguments,
-      bool Function() active,
-    );
+typedef PairingWorkbenchCall = Future<Map<String, Object?>> Function(
+  String paneId,
+  String action,
+  Map<String, Object?> arguments,
+  bool Function() active,
+);
 
 /// A chat action on a subscribed pane, including an optional dialog ID.
-typedef PairingChatAction =
-    FutureOr<bool> Function(
-      String paneId,
-      String action,
-      String value,
-      String? requestId,
-    );
+typedef PairingChatAction = FutureOr<bool> Function(
+  String paneId,
+  String action,
+  String value,
+  String? requestId,
+);
 
-typedef PairingChatTranscriptProvider =
-    ChatTranscriptSnapshot? Function(String paneId);
+typedef PairingChatTranscriptProvider = ChatTranscriptSnapshot? Function(
+  String paneId,
+);
 
 /// Current view advertised to the phone, independent of the launch mode.
 typedef PairingPaneModeProvider = PaneMode Function(String paneId);
@@ -82,11 +82,10 @@ typedef PairingPaneDefaultsReader = Map<String, Object?> Function();
 
 /// Applies [patch] (`mode`, `chatAgentCommand`) and returns the stored values,
 /// so the caller renders what the host kept rather than what it sent.
-typedef PairingPaneDefaultsApplier =
-    Future<Map<String, Object?>> Function({
-      required PaneMode mode,
-      required String? chatAgentCommand,
-    });
+typedef PairingPaneDefaultsApplier = Future<Map<String, Object?>> Function({
+  required PaneMode mode,
+  required String? chatAgentCommand,
+});
 
 /// Per-connection JSON-RPC + terminal I/O dispatcher (runs *inside* the E2EE
 /// channel, after auth). Owns this connection's subscription book; [dispose]
@@ -844,6 +843,7 @@ class PairingRpcHandler {
 
   void _onOutput(_Subscription record, Uint8List bytes) {
     record._batch.add(bytes);
+    record.batchSeqEnd = record.session.recentBuffer?.seq;
     record.flushTimer ??= Timer(_batchWindow, () => _flush(record));
   }
 
@@ -851,7 +851,14 @@ class PairingRpcHandler {
     record.flushTimer = null;
     if (record._batch.isEmpty) return;
     final bytes = record._batch.takeBytes();
-    final seq = record.session.recentBuffer?.seq ?? bytes.length;
+    final seq = record.batchSeqEnd;
+    record.batchSeqEnd = null;
+    if (seq == null) {
+      // A ring-less session has no cumulative byte counter; omit seq so peers
+      // treat this as unsequenced legacy output rather than a bogus watermark.
+      _send(PairingCodec.encodeOutput(record.sub, bytes.length, bytes));
+      return;
+    }
     _send(PairingCodec.encodeOutput(record.sub, seq, bytes));
   }
 
@@ -865,7 +872,7 @@ class PairingRpcHandler {
     final cols = params['cols'];
     final rows = params['rows'];
     if (sub is! int || cols is! int || rows is! int) return;
-    _subs[sub]?.session.onTerminalPtyResize(cols, rows);
+    _subs[sub]?.session.onMirrorPtyResize(cols, rows);
   }
 
   void _closeSub(int sub, String reason) {

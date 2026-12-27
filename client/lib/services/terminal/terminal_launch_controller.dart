@@ -336,12 +336,21 @@ final class TerminalLaunchController {
     _transport!.resize(rows, columns);
   }
 
+  /// True while a mirroring phone owns the shared PTY grid. Desktop layout
+  /// passes keep resizing the local engine but must not push SIGWINCH or
+  /// overwrite the phone-owned pending grid.
+  bool Function()? desktopPtyResizeSuppressed;
+
+  bool get _desktopPtyResizeSuppressed =>
+      desktopPtyResizeSuppressed?.call() ?? false;
+
   @visibleForTesting
   void onViewportResize(int columns, int rows) {
     if (columns < kMinTerminalColumns || rows < kMinTerminalRows) return;
+    engine.resize(columns: columns, rows: rows);
+    if (_desktopPtyResizeSuppressed) return;
     pendingViewportCols = columns;
     pendingViewportRows = rows;
-    engine.resize(columns: columns, rows: rows);
     _syncPtyGeometryNow(columns, rows);
     _scheduleLayoutPtyGeometrySettle();
   }
@@ -576,13 +585,17 @@ final class TerminalLaunchController {
     if (cols <= 0 || rows <= 0) return;
     if (_transport == null) return;
     if (!transportReadyForIo) return;
+    if (_desktopPtyResizeSuppressed) return;
     _transport!.resize(rows, cols);
   }
 
   void _scheduleLayoutPtyGeometrySettle() {
     Timer(const Duration(milliseconds: 80), () {
       if (_transport == null || !transportReadyForIo) return;
-      _syncPtyGeometryNow(pendingViewportCols, pendingViewportRows);
+      final cols = pendingViewportCols;
+      final rows = pendingViewportRows;
+      if (cols <= 0 || rows <= 0) return;
+      _syncPtyGeometryNow(cols, rows);
     });
   }
 

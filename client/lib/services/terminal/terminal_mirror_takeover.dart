@@ -9,20 +9,33 @@ class TerminalMirrorTakeover {
     required this.viewers,
     required this.cols,
     required this.rows,
+    this.inputOwnedByPhone = true,
   });
 
   /// Refcount: more than one phone can mirror the same terminal.
   final int viewers;
 
-  /// The phone-driven grid the PTY is currently sized to (banner copy).
+  /// The grid the PTY is currently sized to (banner copy). Phone-driven while
+  /// [inputOwnedByPhone] holds, desktop-driven once the desktop reclaims it.
   final int cols;
   final int rows;
 
-  TerminalMirrorTakeover copyWith({int? viewers, int? cols, int? rows}) {
+  /// Whether a mirroring phone still owns the shared input. When false the
+  /// desktop pane becomes writable again even though phones stay attached
+  /// (explicit release of the input right).
+  final bool inputOwnedByPhone;
+
+  TerminalMirrorTakeover copyWith({
+    int? viewers,
+    int? cols,
+    int? rows,
+    bool? inputOwnedByPhone,
+  }) {
     return TerminalMirrorTakeover(
       viewers: viewers ?? this.viewers,
       cols: cols ?? this.cols,
       rows: rows ?? this.rows,
+      inputOwnedByPhone: inputOwnedByPhone ?? this.inputOwnedByPhone,
     );
   }
 }

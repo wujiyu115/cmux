@@ -11,7 +11,9 @@ import 'package:teampilot/services/pairing/pairing_workspace_index.dart';
 import 'package:teampilot/services/pairing/recent_pty_buffer.dart';
 import 'package:teampilot/services/pairing/session_catalog.dart';
 import 'package:teampilot/services/pairing/terminal_mode_resync.dart';
+
 import '../../support/pairing_upload_doubles.dart';
+
 import 'package:teampilot/services/terminal/terminal_session.dart';
 
 class _MockSession extends Mock implements TerminalSession {}
@@ -47,6 +49,7 @@ void main() {
     when(() => session.recentBuffer).thenReturn(null);
     when(() => session.writeRemoteInput(any())).thenReturn(null);
     when(() => session.onTerminalPtyResize(any(), any())).thenReturn(null);
+    when(() => session.onMirrorPtyResize(any(), any())).thenReturn(null);
     when(() => session.attachMirror()).thenReturn(null);
     when(() => session.detachMirror()).thenReturn(null);
     // The subscribe path reads it to build the mirror's mode resync.
@@ -294,107 +297,86 @@ void main() {
     },
   );
 
-  test(
-    'chat action waits for Pi and rejects a stale subscription or negative receipt',
-    () async {
-      var receipt = Completer<bool>();
-      final rpc = PairingRpcHandler(
-        catalog: catalog,
-        send: sent.add,
-        uploadOpener: noopUploadOpener,
-        paneMode: (_) => PaneMode.chat,
-        chatAction: (_, _, _, _) => receipt.future,
-      );
-      addTearDown(rpc.dispose);
-      void call(int id, String method, Map<String, Object?> params) =>
-          rpc.handle(
-            PairingCodec.decode(
-              _json({'id': id, 'method': method, 'params': params}),
-            ),
-          );
-      call(1, 'terminal.subscribe', {'catalogId': 'ws:p1'});
-      for (final n in [2, 3, 4]) {
-        receipt = Completer<bool>();
-        final before = sent.length;
-        call(n, 'chat.action', {'sub': 1, 'action': 'steer', 'value': 'next'});
-        expect(sent.length, before);
-        if (n == 4) call(5, 'terminal.unsubscribe', {'sub': 1});
-        receipt.complete(n != 2);
-        await Future<void>.delayed(Duration.zero);
-        final reply = (decodeLast() as JsonFrame).data;
-        expect(reply['id'], n);
-        expect(reply['error'], n == 3 ? isNull : isNotNull);
-      }
-      verifyNever(() => session.writeRemoteInput(any()));
-    },
-  );
+  test('chat action waits for Pi and rejects a stale subscription or negative receipt', () async {
+    var receipt = Completer<bool>();
+    final rpc = PairingRpcHandler(
+      catalog: catalog,
+      send: sent.add,
+      uploadOpener: noopUploadOpener,
+      paneMode: (_) => PaneMode.chat,
+      chatAction: (_, _, _, _) => receipt.future,
+    );
+    addTearDown(rpc.dispose);
+    void call(int id, String method, Map<String, Object?> params) => rpc.handle(
+      PairingCodec.decode(
+        _json({'id': id, 'method': method, 'params': params}),
+      ),
+    );
+    call(1, 'terminal.subscribe', {'catalogId': 'ws:p1'});
+    for (final n in [2, 3, 4]) {
+      receipt = Completer<bool>();
+      final before = sent.length;
+      call(n, 'chat.action', {'sub': 1, 'action': 'steer', 'value': 'next'});
+      expect(sent.length, before);
+      if (n == 4) call(5, 'terminal.unsubscribe', {'sub': 1});
+      receipt.complete(n != 2);
+      await Future<void>.delayed(Duration.zero);
+      final reply = (decodeLast() as JsonFrame).data;
+      expect(reply['id'], n);
+      expect(reply['error'], n == 3 ? isNull : isNotNull);
+    }
+    verifyNever(() => session.writeRemoteInput(any()));
+  });
 
-  test(
-    'workbench resolves the subscribed pane and rejects old subscriptions and arbitrary launch commands',
-    () async {
-      final gate = Completer<void>();
-      final calls = <String>[];
-      final rpc = PairingRpcHandler(
-        catalog: catalog,
-        send: sent.add,
-        uploadOpener: noopUploadOpener,
-        workbench: (id, action, args, active) async {
-          calls.add('$id/$action');
-          expect(active(), isTrue);
-          await gate.future;
-          expect(active(), isFalse);
-          return {
-            'items': ['stale'],
-          };
-        },
-        activator: (request) async {
-          calls.add('launch/${request.launch}');
-          expect(request.paneId, isNull);
-          return const PairingActivationResult(catalogId: 'ws:p1');
-        },
-      );
-      addTearDown(rpc.dispose);
-      void call(String method, Map<String, Object?> params) => rpc.handle(
-        PairingCodec.decode(
-          _json({'id': 1, 'method': method, 'params': params}),
-        ),
-      );
-      call('workbench.call', {'sub': 1, 'action': 'board'});
-      call('session.launch', {
-        'workspaceId': 'wsA',
-        'launch': 'invalid command',
-      });
-      for (final id in [
-        'cli:terminal',
-        'cli:pi --print',
-        'cli:cli:pi',
-        'cli:',
-      ]) {
-        call('session.launch', {'workspaceId': 'wsA', 'launch': id});
-      }
-      expect(calls, isEmpty);
-      call('session.launch', {'workspaceId': 'wsA', 'launch': 'cli:pi'});
-      call('session.launch', {
-        'workspaceId': 'wsA',
-        'launch': 'codex',
-        'paneId': 'foreign',
-      });
-      await Future<void>.delayed(Duration.zero);
-      expect((decodeLast() as JsonFrame).data['result'], isNotNull);
-      call('terminal.subscribe', {'catalogId': 'ws:p1'});
-      call('workbench.call', {
-        'sub': 1,
-        'action': 'files',
-        'paneId': 'foreign',
-      });
-      call('terminal.unsubscribe', {'sub': 1});
-      gate.complete();
-      await Future<void>.delayed(Duration.zero);
-      expect((decodeLast() as JsonFrame).data['error'], isNotNull);
-      expect(calls, ['launch/cli:pi', 'launch/codex', 'p1/files']);
-      verifyNever(() => session.writeRemoteInput(any()));
-    },
-  );
+  test('workbench resolves the subscribed pane and rejects old subscriptions and arbitrary launch commands', () async {
+    final gate = Completer<void>();
+    final calls = <String>[];
+    final rpc = PairingRpcHandler(
+      catalog: catalog,
+      send: sent.add,
+      uploadOpener: noopUploadOpener,
+      workbench: (id, action, args, active) async {
+        calls.add('$id/$action');
+        expect(active(), isTrue);
+        await gate.future;
+        expect(active(), isFalse);
+        return {
+          'items': ['stale'],
+        };
+      },
+      activator: (request) async {
+        calls.add('launch/${request.launch}');
+        expect(request.paneId, isNull);
+        return const PairingActivationResult(catalogId: 'ws:p1');
+      },
+    );
+    addTearDown(rpc.dispose);
+    void call(String method, Map<String, Object?> params) => rpc.handle(
+      PairingCodec.decode(_json({'id': 1, 'method': method, 'params': params})),
+    );
+    call('workbench.call', {'sub': 1, 'action': 'board'});
+    call('session.launch', {'workspaceId': 'wsA', 'launch': 'invalid command'});
+    for (final id in ['cli:terminal', 'cli:pi --print', 'cli:cli:pi', 'cli:']) {
+      call('session.launch', {'workspaceId': 'wsA', 'launch': id});
+    }
+    expect(calls, isEmpty);
+    call('session.launch', {'workspaceId': 'wsA', 'launch': 'cli:pi'});
+    call('session.launch', {
+      'workspaceId': 'wsA',
+      'launch': 'codex',
+      'paneId': 'foreign',
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect((decodeLast() as JsonFrame).data['result'], isNotNull);
+    call('terminal.subscribe', {'catalogId': 'ws:p1'});
+    call('workbench.call', {'sub': 1, 'action': 'files', 'paneId': 'foreign'});
+    call('terminal.unsubscribe', {'sub': 1});
+    gate.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect((decodeLast() as JsonFrame).data['error'], isNotNull);
+    expect(calls, ['launch/cli:pi', 'launch/codex', 'p1/files']);
+    verifyNever(() => session.writeRemoteInput(any()));
+  });
 
   test(
     'workbench guard follows one subscription even on the same pane',
@@ -664,7 +646,7 @@ void main() {
         }),
       ),
     );
-    verify(() => session.onTerminalPtyResize(120, 40)).called(1);
+    verify(() => session.onMirrorPtyResize(120, 40)).called(1);
   });
 
   test('unsubscribe sends terminal.closed and cancels the listener', () {
@@ -1263,8 +1245,12 @@ void main() {
         catalog: catalog,
         send: sent.add,
         uploadOpener: noopUploadOpener,
-        workspaceCreator:
-            ({required folderPath, title, groupId, targetId}) async => 'w',
+        workspaceCreator: ({
+          required folderPath,
+          title,
+          groupId,
+          targetId,
+        }) async => 'w',
       );
       handler.handle(
         PairingCodec.decode(

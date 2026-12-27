@@ -18,6 +18,7 @@ import 'pty_launch_environment.dart';
 import 'shell_command_tracker.dart';
 import 'terminal_input_controller.dart';
 import 'terminal_launch_controller.dart';
+import 'terminal_mirror_arbitrator.dart';
 import 'terminal_mirror_takeover.dart';
 import '../pairing/recent_pty_buffer.dart';
 import 'terminal_osc_notification_bridge.dart';
@@ -65,7 +66,12 @@ class TerminalSession {
     bool persistScrollback = true,
     int? scrollbackPersistMaxBytes,
     Duration scrollbackReplayTimeout = const Duration(milliseconds: 400),
+    Duration mirrorDesktopRestoreDelay = kMirrorDesktopRestoreDelay,
+    Timer Function(Duration duration, void Function() callback)?
+    mirrorRestoreTimerFactory,
   }) : _scrollbackLines = scrollbackLines,
+       _mirrorDesktopRestoreDelay = mirrorDesktopRestoreDelay,
+       _mirrorRestoreTimerFactory = mirrorRestoreTimerFactory,
        _runtimeTarget = runtimeTarget,
        _scrollbackStore = scrollbackStore,
        _scrollbackKey = scrollbackKey,
@@ -83,6 +89,9 @@ class TerminalSession {
                  terminalTheme,
                  scrollbackLines: scrollbackLines,
                ),
+         // Local Windows shells run behind ConPTY; SSH/WSL are handled by
+         // their own PTY semantics (SSH uses a Unix remote).
+         conpty: Platform.isWindows && !usesRemoteTransport,
        ),
        activityTracker =
            launchController?.activityTracker ?? TerminalActivityTracker(),
@@ -114,9 +123,14 @@ class TerminalSession {
         );
     _wireLaunchCallbacks();
     _wireEngineOutput();
+    // Desktop layout pushes must yield while a phone owns the shared grid.
+    _launch.desktopPtyResizeSuppressed = () => _mirrorArbiter.phoneOwnsGrid;
   }
 
   final int _scrollbackLines;
+  final Duration _mirrorDesktopRestoreDelay;
+  final Timer Function(Duration duration, void Function() callback)?
+  _mirrorRestoreTimerFactory;
   TerminalTheme? _terminalTheme;
 
   final TerminalScrollbackStore? _scrollbackStore;
@@ -190,34 +204,79 @@ class TerminalSession {
   final ValueNotifier<TerminalMirrorTakeover?> _mirrorTakeover =
       ValueNotifier<TerminalMirrorTakeover?>(null);
 
+  late final TerminalMirrorArbitrator _mirrorArbiter = TerminalMirrorArbitrator(
+    pushPtyResize: _launch.onTerminalPtyResize,
+    restoreDelay: _mirrorDesktopRestoreDelay,
+    timerFactory: _mirrorRestoreTimerFactory,
+  );
+
   /// Non-null while at least one phone mirrors this terminal; the desktop pane
   /// listens to yield the grid (banner + read-only) until every phone leaves.
   ValueListenable<TerminalMirrorTakeover?> get mirrorTakeover =>
       _mirrorTakeover;
 
-  /// A phone began mirroring: bumps the viewer refcount. First viewer seeds the
-  /// takeover with the last known grid; [onTerminalPtyResize] keeps it current.
-  void attachMirror() {
+  /// Whether a mirroring phone currently owns the shared PTY grid, so the
+  /// desktop must neither push SIGWINCH nor overwrite the pending grid.
+  bool get mirrorOwnsGrid => _mirrorArbiter.phoneOwnsGrid;
+
+  /// Whether a desktop-size restore is waiting out the grace window after the
+  /// last phone left.
+  bool get hasPendingMirrorDesktopRestore =>
+      _mirrorArbiter.hasPendingDesktopRestore;
+
+  void _publishMirrorTakeover() {
+    final next = _mirrorArbiter.takeover;
     final current = _mirrorTakeover.value;
-    if (current == null) {
-      _mirrorTakeover.value = TerminalMirrorTakeover(
-        viewers: 1,
-        cols: viewWidth,
-        rows: viewHeight,
-      );
-    } else {
-      _mirrorTakeover.value = current.copyWith(viewers: current.viewers + 1);
+    if (next == null && current == null) return;
+    if (next != null &&
+        current != null &&
+        next.viewers == current.viewers &&
+        next.cols == current.cols &&
+        next.rows == current.rows &&
+        next.inputOwnedByPhone == current.inputOwnedByPhone) {
+      return;
     }
+    _mirrorTakeover.value = next;
+  }
+
+  /// A phone began mirroring: bumps the viewer refcount and cancels any
+  /// pending desktop-size restore (a quick A→B→A tab switch).
+  void attachMirror() {
+    _mirrorArbiter.attach(desktopCols: viewWidth, desktopRows: viewHeight);
+    _publishMirrorTakeover();
   }
 
   /// A phone stopped mirroring (unsubscribe, host PTY end, or dropped link).
-  /// Clears the takeover once the last viewer leaves so the desktop restores.
+  /// Clears the takeover as soon as the last viewer leaves; the desktop grid is
+  /// pushed back after a grace window (cancelled by a re-subscribe).
   void detachMirror() {
-    final current = _mirrorTakeover.value;
-    if (current == null) return;
-    _mirrorTakeover.value = current.viewers <= 1
-        ? null
-        : current.copyWith(viewers: current.viewers - 1);
+    _mirrorArbiter.detach();
+    _publishMirrorTakeover();
+  }
+
+  /// The desktop pane reported its own grid. Pushes immediately when the
+  /// desktop owns the PTY; only remembered as the restore baseline while a
+  /// phone holds it.
+  void onTerminalPtyResize(int columns, int rows) {
+    final push = _mirrorArbiter.desktopResize(columns, rows);
+    if (push) _launch.onTerminalPtyResize(columns, rows);
+    _publishMirrorTakeover();
+  }
+
+  /// A mirroring phone reported its own grid. Ignored with no viewers, after an
+  /// explicit input release, or with an unusable grid.
+  void onMirrorPtyResize(int columns, int rows) {
+    if (!_mirrorArbiter.mirrorResize(columns, rows)) return;
+    _launch.onTerminalPtyResize(columns, rows);
+    _publishMirrorTakeover();
+  }
+
+  /// Explicitly releases the phone's input right (and the phone-driven grid)
+  /// back to the desktop while phones may still be attached.
+  void releaseMirrorInput() {
+    final grid = _mirrorArbiter.releaseInput();
+    if (grid != null) _launch.onTerminalPtyResize(grid.cols, grid.rows);
+    _publishMirrorTakeover();
   }
 
   String _launchCwd = '';
@@ -291,17 +350,6 @@ class TerminalSession {
     engine.reconfigure(
       terminalConfigFromTheme(theme, scrollbackLines: _scrollbackLines),
     );
-  }
-
-  void onTerminalPtyResize(int columns, int rows) {
-    _launch.onTerminalPtyResize(columns, rows);
-    final takeover = _mirrorTakeover.value;
-    if (takeover != null &&
-        (takeover.cols != columns || takeover.rows != rows)) {
-      // Banner shows the phone-driven grid; viewWidth/Height is now the phone's
-      // size, so keep the takeover in sync straight from the resize event.
-      _mirrorTakeover.value = takeover.copyWith(cols: columns, rows: rows);
-    }
   }
 
   /// Raw screen-byte fan-out for pairing mirrors (zero cost when unsubscribed).
@@ -606,6 +654,9 @@ class TerminalSession {
 
   void dispose() {
     if (isDisposed) return;
+    // Drop the arbiter first: a grace-window timer must never resize a dead
+    // session or fire a stale callback after teardown.
+    _mirrorArbiter.dispose();
     _launch.dispose();
     _invalidateLinkProviders();
     _engineOutputSubscription?.cancel();
