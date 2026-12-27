@@ -6,6 +6,7 @@ import 'chat_transcript_row.dart';
 import 'tool_interruption.dart';
 import 'codex_interaction.dart';
 import 'codex_turn_items.dart';
+import 'codex_workflow.dart';
 import 'rpc_chat.dart';
 
 /// Codex app-server v2 over stdio. A new pane always starts a new thread.
@@ -25,6 +26,7 @@ class CodexRpcChat extends RpcChat {
   ValueListenable<ChatTranscriptSnapshot> get transcript => _state;
   final String? resumeId;
   var _items = CodexTurnItems();
+  final _workflow = CodexWorkflow();
   bool _ready = false;
   String? get _resume => _thread ?? resumeId;
   final _requests = <int, String>{};
@@ -70,6 +72,11 @@ class CodexRpcChat extends RpcChat {
         if (_busy || value.trim().isEmpty) return false;
         _busy = true;
         _error = null;
+        // Keep exactly one copy in the live controls until the next prompt.
+        if (_workflow.turn case final previous?) {
+          _items.archiveWorkflow(previous, _workflow.endTurn());
+        }
+        _workflow.clear();
         if (images.isEmpty && value.trim() == '/compact') {
           _request('thread/compact/start', {'threadId': _thread});
           break;
@@ -169,6 +176,7 @@ class CodexRpcChat extends RpcChat {
         }
       }
       _items.finish(current);
+      _workflow.endTurn();
     }
     _turn = null;
     _busy = _stopPending = false;
@@ -226,6 +234,7 @@ class CodexRpcChat extends RpcChat {
                 completed: method == 'item/completed',
               );
               _trackItem(turn, item);
+              _workflow.onItem(turn, item);
             case 'error':
               _error = (params['error'] as Map?)?['message'] as String?;
             case 'item/agentMessage/delta':
@@ -283,11 +292,22 @@ class CodexRpcChat extends RpcChat {
         }
         if (_resume != null) {
           _items = CodexTurnItems();
+          _workflow.clear();
+          String? replayedTurn;
+          var replayedActive = false;
           for (final turn
               in (thread?['turns'] as List? ?? const []).whereType<Map>()) {
             final key = turn['id'];
             if (key is! String) continue;
+            // The previous replayed turn is history now: settle it onto its own
+            // last row before the next turn replaces the live view.
+            if (replayedTurn != null) {
+              _items.archiveWorkflow(replayedTurn, _workflow.endTurn());
+            }
             final active = turn['status'] == 'inProgress';
+            replayedTurn = key;
+            replayedActive = active;
+            _workflow.beginTurn(key);
             for (final item
                 in (turn['items'] as List? ?? const []).whereType<Map>()) {
               _items.update(
@@ -296,12 +316,14 @@ class CodexRpcChat extends RpcChat {
                 completed: !active || item['status'] != 'inProgress',
               );
               _trackItem(key, item);
+              _workflow.onItem(key, item);
             }
             if (active) {
               _busy = true;
               _turn = key;
             }
           }
+          if (replayedTurn != null && !replayedActive) _workflow.endTurn();
         }
         _thread = id;
         _ready = true;
@@ -428,6 +450,7 @@ class CodexRpcChat extends RpcChat {
         models: _models.toList(),
         dialog: _interactions.values.firstOrNull?.current,
         error: _error,
+        workflow: _workflow.snapshot,
       ),
     );
   }

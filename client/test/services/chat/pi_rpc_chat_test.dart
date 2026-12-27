@@ -1010,4 +1010,389 @@ void main() {
     expect(rows.last.interrupted, isFalse);
     expect(rows.last.failed, isTrue);
   });
+
+  test(
+    'a later channel preserves an explicit interruption after a plain success',
+    () {
+      reply('get_state', {'sessionId': 's', 'messageCount': 0});
+      emit({'type': 'agent_start'});
+      toolCall('x', name: 'read');
+      emit({
+        'type': 'tool_execution_end',
+        'toolCallId': 'x',
+        'isError': false,
+        'result': {
+          'content': [
+            {'type': 'text', 'text': 'ok'},
+          ],
+        },
+        'timestamp': 1763000002000,
+      });
+      expect(toolRow().running, isFalse);
+      expect(toolRow().interrupted, isFalse);
+      expect(toolRow().durationMs, 1000);
+
+      emit({
+        'type': 'message_end',
+        'message': {
+          'role': 'toolResult',
+          'toolCallId': 'x',
+          'isError': false,
+          'details': {'status': 'aborted'},
+          'content': [],
+        },
+      });
+      expect(toolRow().interrupted, isTrue);
+      expect(toolRow().failed, isFalse);
+      expect(toolRow().running, isFalse);
+      // The first channel's text and timing still stand.
+      expect(toolRow().text, 'ok');
+      expect(toolRow().durationMs, 1000);
+    },
+  );
+
+  test('a failed tool stays failed over a later interruption claim', () {
+    reply('get_state', {'sessionId': 's', 'messageCount': 0});
+    emit({'type': 'agent_start'});
+    toolCall('y');
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'y',
+      'isError': true,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'exit 1'},
+        ],
+      },
+    });
+    expect(toolRow().failed, isTrue);
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'toolResult',
+        'toolCallId': 'y',
+        'isError': false,
+        'details': {'status': 'aborted'},
+        'content': [],
+      },
+    });
+    expect(toolRow().failed, isTrue);
+    expect(toolRow().interrupted, isFalse);
+
+    toolCall('z');
+    emit({
+      'type': 'tool_execution_end',
+      'toolCallId': 'z',
+      'isError': false,
+      'result': {
+        'content': [
+          {'type': 'text', 'text': 'done'},
+        ],
+      },
+    });
+    // The message's own `aborted` flag is the later channel's evidence too.
+    emit({
+      'type': 'message_end',
+      'message': {
+        'role': 'toolResult',
+        'toolCallId': 'z',
+        'isError': false,
+        'aborted': true,
+        'content': [],
+      },
+    });
+    final rows = chat.transcript.value.rows
+        .where((r) => r.kind == ChatTranscriptRowKind.tool)
+        .toList();
+    expect(rows.last.failed, isFalse);
+    expect(rows.last.interrupted, isTrue);
+  });
+
+  group('native subagent history', () {
+    void handshake() =>
+        reply('get_state', {'sessionId': 's', 'messageCount': 0});
+
+    Map<String, Object?> delegationStart(
+      String callId, {
+      Map<String, Object?>? args,
+    }) => {
+      'type': 'tool_execution_start',
+      'toolCallId': callId,
+      'toolName': 'subagent',
+      if (args != null) 'args': args,
+      'timestamp': 1763000001000,
+    };
+
+    Map<String, Object?> delegationEnd(
+      String callId, {
+      String agent = 'code-reviewer',
+      String description = 'review the diff',
+    }) => {
+      'type': 'tool_execution_end',
+      'toolCallId': callId,
+      'toolName': 'subagent',
+      'timestamp': 1763000003000,
+      'result': {
+        'content': [],
+        'details': {
+          'results': [
+            {
+              'id': 'a1',
+              'agent': agent,
+              'description': description,
+              'status': 'completed',
+              'usage': {'totalTokens': 120},
+            },
+            {
+              'id': 'a2',
+              'agent': 'tester',
+              'description': 'run the suite',
+              'status': 'failed',
+              'error': 'suite crashed',
+            },
+          ],
+        },
+      },
+    };
+
+    /// One delegated call plus an ordinary tool in the same turn.
+    void delegatedTurn(String callId) {
+      emit({'type': 'agent_start'});
+      toolCall(callId, name: 'subagent');
+      emit(delegationStart(callId));
+      emit(delegationEnd(callId));
+      toolCall('plain_$callId');
+      emit({
+        'type': 'tool_execution_end',
+        'toolCallId': 'plain_$callId',
+        'isError': false,
+        'result': {
+          'content': [
+            {'type': 'text', 'text': 'plain output'},
+          ],
+        },
+        'timestamp': 1763000004000,
+      });
+      emit({'type': 'agent_end'});
+      emit({'type': 'agent_settled'});
+    }
+
+    List<ChatTranscriptRow> archived() => chat.transcript.value.rows
+        .where((r) => r.workflowAfter != null)
+        .toList();
+
+    void userTurn(String text) => emit({
+      'type': 'message_end',
+      'message': {'role': 'user', 'content': text},
+    });
+
+    test(
+      'a new prompt freezes the previous roster on the row that ended it',
+      () {
+        handshake();
+        delegatedTurn('call_s');
+
+        // The latest turn stays in the live controls, never in a row.
+        final live = chat.transcript.value.controls!.workflow!;
+        expect(live.agents.where((a) => a.type.isNotEmpty), hasLength(2));
+        expect(archived(), isEmpty);
+        final lastTurnRow = chat.transcript.value.rows.last.id;
+
+        expect(chat.act('send', 'next question'), isTrue);
+
+        // No duplication: the controls start empty and the frozen roster holds
+        // only the agent-typed entries, never the ordinary tool.
+        expect(chat.transcript.value.controls!.workflow, isNull);
+        expect(archived(), hasLength(1));
+        expect(archived().single.id, lastTurnRow);
+        expect(archived().single.kind, ChatTranscriptRowKind.tool);
+        final frozen = archived().single.workflowAfter!;
+        expect(frozen.agents.map((a) => a.id), ['call_s#a1', 'call_s#a2']);
+        expect(frozen.agents.map((a) => a.type), ['code-reviewer', 'tester']);
+        expect(frozen.agents.first.phase, ChatWorkflowPhase.completed);
+        expect(frozen.agents.last.phase, ChatWorkflowPhase.failed);
+        expect(frozen.agents.first.usage?.totalTokens, 120);
+        expect(frozen.running, 0);
+        expect(frozen.agents.any((a) => a.id.contains('plain_')), isFalse);
+
+        // The later user row joins after the anchor and inherits nothing.
+        userTurn('next question');
+        final rows = chat.transcript.value.rows;
+        final prompt = rows.indexWhere(
+          (r) =>
+              r.kind == ChatTranscriptRowKind.user && r.text == 'next question',
+        );
+        expect(rows[prompt].workflowAfter, isNull);
+        expect(
+          rows.indexWhere((r) => r.workflowAfter != null),
+          lessThan(prompt),
+        );
+      },
+    );
+
+    test(
+      'a queued follow-up turn archives before its user row without a prompt',
+      () {
+        handshake();
+        userTurn('first');
+        emit({'type': 'agent_start'});
+        toolCall('call_q', name: 'subagent');
+        emit(delegationStart('call_q'));
+        emit(delegationEnd('call_q'));
+        // Pi continues automatically with queued work: no prompt is sent and
+        // no settlement closes the run before the next user message.
+        emit({'type': 'agent_end'});
+        expect(chat.transcript.value.busy, isTrue);
+        final lastTurnRow = chat.transcript.value.rows.last.id;
+
+        userTurn('queued follow-up');
+
+        final rows = chat.transcript.value.rows;
+        final prompt = rows.indexWhere(
+          (r) =>
+              r.kind == ChatTranscriptRowKind.user &&
+              r.text == 'queued follow-up',
+        );
+        expect(rows[prompt].workflowAfter, isNull);
+        final anchor = rows.indexWhere((r) => r.workflowAfter != null);
+        expect(anchor, lessThan(prompt));
+        expect(rows[anchor].id, lastTurnRow);
+        expect(rows[anchor].workflowAfter!.agents, hasLength(2));
+        // The roster moved to the row; the controls no longer repeat it.
+        expect(chat.transcript.value.controls!.workflow, isNull);
+      },
+    );
+
+    test('ordinary tools are never archived as subagents', () {
+      handshake();
+      emit({'type': 'agent_start'});
+      toolCall('bash_only');
+      emit({
+        'type': 'tool_execution_start',
+        'toolCallId': 'bash_only',
+        'toolName': 'bash',
+        'timestamp': 1763000001000,
+      });
+      emit({
+        'type': 'tool_execution_end',
+        'toolCallId': 'bash_only',
+        'isError': false,
+        'result': {
+          'content': [
+            {'type': 'text', 'text': 'ok'},
+          ],
+        },
+      });
+      emit({'type': 'agent_end'});
+      emit({'type': 'agent_settled'});
+      // The latest roster is still visible in the controls.
+      expect(chat.transcript.value.controls!.workflow, isNotNull);
+
+      expect(chat.act('send', 'next'), isTrue);
+      userTurn('next');
+      expect(chat.transcript.value.controls!.workflow, isNull);
+      expect(archived(), isEmpty);
+    });
+
+    test('each turn keeps its own frozen roster and never mixes them', () {
+      handshake();
+      delegatedTurn('first');
+      expect(chat.act('send', 'second'), isTrue);
+      userTurn('second');
+
+      emit({'type': 'agent_start'});
+      toolCall('second_call', name: 'subagent');
+      emit(delegationStart('second_call'));
+      emit(
+        delegationEnd('second_call', agent: 'tester', description: 'run it'),
+      );
+      emit({'type': 'agent_end'});
+      emit({'type': 'agent_settled'});
+      expect(chat.act('send', 'third'), isTrue);
+      userTurn('third');
+
+      final groups = [for (final row in archived()) row.workflowAfter!.agents];
+      expect(groups, hasLength(2));
+      expect(groups.first.map((a) => a.id), ['first#a1', 'first#a2']);
+      expect(groups.last.map((a) => a.id), [
+        'second_call#a1',
+        'second_call#a2',
+      ]);
+      expect(groups.last.first.type, 'tester');
+      expect(chat.transcript.value.controls!.workflow, isNull);
+    });
+
+    test('a disconnect freezes completed subagents and keeps them', () async {
+      handshake();
+      userTurn('first');
+      emit({'type': 'agent_start'});
+      toolCall('call_d', name: 'subagent');
+      emit(delegationStart('call_d'));
+      emit(delegationEnd('call_d'));
+      // A second delegated call never reports an end.
+      toolCall('call_open', name: 'subagent');
+      emit(
+        delegationStart(
+          'call_open',
+          args: {'agent': 'tester', 'description': 'still working'},
+        ),
+      );
+
+      await events.close();
+
+      final frozen = archived().single.workflowAfter!;
+      expect(frozen.agents.map((a) => a.id), [
+        'call_d#a1',
+        'call_d#a2',
+        'call_open',
+      ]);
+      expect(frozen.agents.first.phase, ChatWorkflowPhase.completed);
+      expect(frozen.agents.last.phase, ChatWorkflowPhase.stopped);
+      expect(chat.transcript.value.controls!.workflow, isNull);
+    });
+
+    test(
+      'history rows of a resumed session never inherit a live roster',
+      () async {
+        chat.dispose();
+        await events.close();
+        await openChat(resumeId: 'exact');
+        reply('get_state', {'sessionId': 'exact', 'messageCount': 2});
+        reply('get_messages', {
+          'messages': [
+            {'role': 'user', 'content': 'old'},
+            {
+              'role': 'assistant',
+              'content': [
+                {
+                  'type': 'toolCall',
+                  'id': 'c1',
+                  'name': 'read',
+                  'arguments': {'path': 'a'},
+                },
+              ],
+            },
+          ],
+        });
+        final history = chat.transcript.value.rows.map((r) => r.id).toList();
+        expect(history, hasLength(2));
+
+        delegatedTurn('call_live');
+        final lastTurnRow = chat.transcript.value.rows.last.id;
+        expect(chat.act('send', 'next'), isTrue);
+
+        expect(archived(), hasLength(1));
+        expect(archived().single.id, lastTurnRow);
+        expect(history, isNot(contains(archived().single.id)));
+        for (final id in history) {
+          expect(
+            chat.transcript.value.rows.where(
+              (r) => r.id == id && r.workflowAfter != null,
+            ),
+            isEmpty,
+          );
+        }
+      },
+    );
+  });
 }

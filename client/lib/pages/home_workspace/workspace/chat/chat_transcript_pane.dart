@@ -1085,6 +1085,24 @@ class _ChatTranscriptPaneState extends State<ChatTranscriptPane> {
           );
         }
         final entry = entries[index];
+        if (entry is MobileArchivedWorkflow) {
+          final anchor = entry.anchor;
+          return Padding(
+            key: ValueKey('mobileArchivedWorkflow.$anchor'),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: MobileChatWorkflow(
+              workflow: entry.workflow,
+              // An archived sheet is immutable. It must never start following
+              // a similarly named agent in a later turn.
+              disclosures: _disclosures,
+              scope: entry.workflow.agents.first.startedAtMs == null
+                  ? jsonEncode([scope, anchor])
+                  : scope,
+              foreground: foreground,
+              includesTools: snapshot.family == 'pi',
+            ),
+          );
+        }
         if (entry is MobileToolRunData) {
           final key = entry.identity;
           final expanded = _disclosures[key] ?? entry.rows.any((r) => r.failed);

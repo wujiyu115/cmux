@@ -40,6 +40,66 @@ Widget _host(
 
 void main() {
   testWidgets(
+    'earlier subagents stay with their turn and opening them ignores later updates',
+    (tester) async {
+      const earlier = ChatWorkflowState(
+        agents: [
+          ChatWorkflowAgent(
+            id: 'same',
+            type: 'review',
+            title: 'Previous worker',
+            phase: ChatWorkflowPhase.completed,
+            summary: 'Previous. Original answer.',
+          ),
+        ],
+      );
+      ChatTranscriptSnapshot snapshot(String current) => ChatTranscriptSnapshot(
+        sessionId: 'chat',
+        family: 'codex',
+        rows: [
+          _call.copyWith(workflowAfter: earlier),
+          const ChatTranscriptRow(
+            id: 'question',
+            kind: ChatTranscriptRowKind.user,
+            text: 'Try again',
+          ),
+        ],
+        controls: ChatControls(
+          ready: true,
+          workflow: ChatWorkflowState(
+            agents: [
+              ChatWorkflowAgent(
+                id: 'same',
+                type: 'review',
+                title: 'New worker',
+                phase: ChatWorkflowPhase.completed,
+                summary: current,
+              ),
+            ],
+          ),
+        ),
+      );
+      final data = ValueNotifier(snapshot('New. Later result.'));
+      addTearDown(data.dispose);
+      await tester.pumpWidget(_host(data, MobileChatDisclosures()));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Previous worker')).dy,
+        lessThan(
+          tester.getTopLeft(find.text('Try again', findRichText: true)).dy,
+        ),
+      );
+      await tester.tap(find.text('Previous worker'));
+      await tester.pumpAndSettle();
+      data.value = snapshot('Changed. Another result.');
+      await tester.pumpAndSettle();
+      expect(find.text('Previous. Original answer.'), findsOneWidget);
+      expect(find.text('Changed. Another result.'), findsNothing);
+      expect(find.text('New worker'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'narrow mixed activity wraps both counts and names the current tool once',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(320, 680));

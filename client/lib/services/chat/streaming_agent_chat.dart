@@ -73,6 +73,14 @@ abstract class StreamingAgentChat extends RpcChat {
   /// workflow). Null keeps the phone payload unchanged for everyone else.
   @protected
   ChatWorkflowState? get workflowState => null;
+
+  /// Called once before a new prompt joins the transcript, while the rows still
+  /// end on the previous turn. A family that keeps per-turn state that outlives
+  /// the turn (Claude's subagent workflow) freezes it into those rows here; the
+  /// default keeps nothing, so other families are unaffected.
+  @protected
+  void preserveTurnHistory() {}
+
   @override
   bool act(String action, String value, {String? requestId}) {
     if (!connected || !ready) return false;
@@ -81,6 +89,9 @@ abstract class StreamingAgentChat extends RpcChat {
         if (busy || value.trim().isEmpty) return false;
         busy = true;
         error = null;
+        // Freeze the previous turn while its rows are still the tail of the
+        // transcript, so its history stays attached to the turn that made it.
+        preserveTurnHistory();
         append('user-${++sequence}', ChatTranscriptRowKind.user, value);
         send(value);
       case 'stop':

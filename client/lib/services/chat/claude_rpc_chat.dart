@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'chat_transcript_row.dart';
+import 'chat_workflow_archive.dart';
 import 'chat_workflow_tracker.dart';
 import 'rpc_chat.dart';
 import 'streaming_agent_chat.dart';
@@ -37,6 +38,28 @@ class ClaudeRpcChat extends StreamingAgentChat {
   ChatWorkflowState? get workflowState =>
       _workflow.isEmpty ? null : _workflow.snapshot();
 
+  /// Drop the turn's workflow, freezing its finished tasks into the transcript
+  /// first. A running task is live state and never archived; a turn that only
+  /// has those left archives nothing.
+  void _releaseWorkflow() {
+    if (_workflow.isEmpty) return;
+    final state = _workflow.snapshot();
+    if (state.agents.any((agent) => agent.phase.finished)) {
+      final list = rows.values.toList();
+      archiveChatWorkflow(list, state);
+      for (final row in list) {
+        if (rows[row.id] != row) rows[row.id] = row;
+      }
+    }
+    _workflow.clear();
+  }
+
+  /// A new prompt starts a new turn: the previous turn's subagent history moves
+  /// from the live controls to the row that turn ended on, so the desktop keeps
+  /// the current turn in the strip and a paired phone keeps the older ones.
+  @override
+  void preserveTurnHistory() => _releaseWorkflow();
+
   void _control(String subtype, [Map<String, Object?> extra = const {}]) {
     final id = 'tp-${++sequence}';
     final request = {'subtype': subtype, ...extra};
@@ -52,18 +75,20 @@ class ClaudeRpcChat extends StreamingAgentChat {
     _requests.clear();
     _partials.clear();
     _toolStarted.clear();
-    // A dead process can never finish its tasks; never carry them across a
-    // reconnect.
-    _workflow.clear();
     _block++;
+    // A dead process can never finish its tasks; never carry them across a
+    // reconnect. Unfinished ones are dropped, finished ones are frozen onto
+    // the transcript row the turn ended on.
     super.onDisconnect();
+    _releaseWorkflow();
   }
 
   @override
   void send(String text) {
     // Each turn gets its own workflow view: the previous turn's tasks are
-    // review material, not live state.
-    _workflow.clear();
+    // review material, not live state. [preserveTurnHistory] already archived
+    // them before this prompt joined the transcript; this is a no-op then.
+    _releaseWorkflow();
     write({
       'type': 'user',
       'message': {
@@ -204,6 +229,7 @@ class ClaudeRpcChat extends StreamingAgentChat {
             _workflow.onDelegationToolResult(
               id,
               isError: b['is_error'] == true,
+              interrupted: toolWasInterrupted(b),
               text: text,
             );
           }

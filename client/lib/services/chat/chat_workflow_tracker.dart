@@ -172,9 +172,15 @@ class ChatWorkflowTracker {
   /// The main thread's `tool_result` for a delegation call. A
   /// `task_notification` that already landed wins: it carries the CLI's own
   /// summary and status.
+  ///
+  /// An explicit interruption (the CLI marked the result cancelled, aborted,
+  /// interrupted, …) stops the task instead of reporting it completed, the
+  /// same way the transcript marks such a row. An error still wins over both,
+  /// so a failed-and-cancelled result stays failed.
   bool onDelegationToolResult(
     String toolUseId, {
     required bool isError,
+    bool interrupted = false,
     String? text,
   }) {
     if (toolUseId.isEmpty) return false;
@@ -182,7 +188,11 @@ class ChatWorkflowTracker {
     final task = key == null ? null : _tasks[key];
     if (task == null || task.phase.finished) return false;
     task.finish(
-      isError ? ChatWorkflowPhase.failed : ChatWorkflowPhase.completed,
+      isError
+          ? ChatWorkflowPhase.failed
+          : interrupted
+          ? ChatWorkflowPhase.stopped
+          : ChatWorkflowPhase.completed,
       text: text,
     );
     _touch();

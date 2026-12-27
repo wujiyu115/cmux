@@ -43,6 +43,7 @@ class ChatTranscriptRow {
     bool interrupted = false,
     this.failed = false,
     this.durationMs,
+    this.workflowAfter,
     this.at,
   }) : interrupted = interrupted && !failed,
        running = running && !failed && !interrupted;
@@ -75,6 +76,7 @@ class ChatTranscriptRow {
       failed: json['failed'] == true,
       interrupted: json['interrupted'] == true,
       durationMs: normalizeDurationMs(json['durationMs']),
+      workflowAfter: ChatWorkflowState.fromJson(json['workflowAfter']),
       at: at is int
           ? DateTime.fromMillisecondsSinceEpoch(at, isUtc: true)
           : null,
@@ -108,6 +110,10 @@ class ChatTranscriptRow {
   /// kept at [minDurationMs] or above.
   final int? durationMs;
 
+  /// Completed subagents of an earlier turn, anchored to this transcript row.
+  /// The current turn stays in [ChatControls.workflow] until it is superseded.
+  final ChatWorkflowState? workflowAfter;
+
   final DateTime? at;
 
   bool get isEmpty =>
@@ -123,6 +129,7 @@ class ChatTranscriptRow {
     if (failed) 'failed': true,
     if (interrupted) 'interrupted': true,
     if (normalizeDurationMs(durationMs) case final value?) 'durationMs': value,
+    if (workflowAfter case final workflow?) 'workflowAfter': workflow.toJson(),
     if (at != null) 'at': at!.millisecondsSinceEpoch,
   };
 
@@ -136,6 +143,8 @@ class ChatTranscriptRow {
     bool? failed,
     bool? interrupted,
     int? durationMs,
+    ChatWorkflowState? workflowAfter,
+    bool clearWorkflowAfter = false,
     DateTime? at,
   }) => ChatTranscriptRow(
     id: id,
@@ -147,6 +156,9 @@ class ChatTranscriptRow {
     failed: this.failed || (failed ?? false),
     interrupted: this.interrupted || (interrupted ?? false),
     durationMs: normalizeDurationMs(durationMs) ?? this.durationMs,
+    workflowAfter: clearWorkflowAfter
+        ? null
+        : workflowAfter ?? this.workflowAfter,
     at: at ?? this.at,
   );
 
@@ -163,6 +175,7 @@ class ChatTranscriptRow {
           other.failed == failed &&
           other.interrupted == interrupted &&
           other.durationMs == durationMs &&
+          other.workflowAfter == workflowAfter &&
           other.at == at;
 
   @override
@@ -176,6 +189,7 @@ class ChatTranscriptRow {
     failed,
     interrupted,
     durationMs,
+    workflowAfter,
     at,
   );
 

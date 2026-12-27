@@ -11,6 +11,7 @@ import 'chat_transcript_parser.dart';
 import 'pi_tool_progress.dart';
 import 'pi_outbox_controller.dart';
 import 'chat_transcript_row.dart';
+import 'chat_workflow_archive.dart';
 import 'tool_interruption.dart';
 import 'rpc_chat.dart';
 
@@ -172,6 +173,27 @@ class PiRpcChat extends RpcChat {
       if (_sideTicket == ticket) _sideTicket = const Uuid().v4();
       if (connected) refresh();
     }
+  }
+
+  /// Freeze the turn's finished subagent roster onto the last transcript row,
+  /// so a paired phone keeps it once the live controls move on to the next
+  /// prompt. Only agent-typed entries are archived: a plain tool call stays a
+  /// transcript row and never becomes a frozen subagent. A roster that still
+  /// has a working task is live state and stays in the controls instead, so
+  /// the same task is never both live and archived — unless [dropActive] says
+  /// the caller is about to replace the whole roster anyway.
+  void _archiveTurnWorkflow({bool dropActive = false}) {
+    final workflow = _toolProgress.workflow;
+    if (workflow == null) return;
+    if (workflow.active && !dropActive) return;
+    final agents = [
+      for (final agent in workflow.agents)
+        if (agent.type.isNotEmpty) agent,
+    ];
+    if (agents.isNotEmpty) {
+      archiveChatWorkflow(_rows, ChatWorkflowState(agents: agents));
+    }
+    if (!workflow.active) _toolProgress.clear();
   }
 
   void _rememberReply() {
@@ -433,6 +455,9 @@ class PiRpcChat extends RpcChat {
         _lastStop = _turnOutcome = null;
         _error = null;
         _activity = null;
+        // The previous turn is over: freeze its finished subagent roster onto
+        // the row it ended on while the rows still end there.
+        _archiveTurnWorkflow(dropActive: true);
         _toolProgress.clear();
         _request('prompt', _payload(value), receipt);
       case 'steer' || 'followUp':
@@ -596,6 +621,9 @@ class PiRpcChat extends RpcChat {
             _rows
               ..clear()
               ..addAll(rows);
+            // The history belongs to the session being loaded: a roster from
+            // any earlier stream must never attach to one of its rows.
+            _toolProgress.clear();
             _messagesPending = false;
             handshakeComplete();
             _busy = _staysBusy();
@@ -678,6 +706,13 @@ class PiRpcChat extends RpcChat {
           _rememberToolStarts(message);
         }
         _toolProgress.onRecord(event);
+        if (message['role'] == 'user') {
+          // A new turn starts here, including queued steering/follow-up and an
+          // automatically continued run that never sends another prompt.
+          // Archive before the new user row joins, so the previous turn's
+          // subagents keep their own anchor.
+          _archiveTurnWorkflow();
+        }
         if (message['role'] == 'toolResult') {
           _result(
             message['toolCallId'],
@@ -866,6 +901,13 @@ class PiRpcChat extends RpcChat {
       // failed tool must never be left looking completed or interrupted.
       if (isError && !row.failed) {
         _rows[i] = row.copyWith(failed: true, interrupted: false);
+      } else if (!isError &&
+          !row.failed &&
+          !row.interrupted &&
+          (aborted || toolWasInterrupted(details))) {
+        // A later channel's explicit abort is evidence too: a plain success
+        // from the first channel must not make an interrupted call look clean.
+        _rows[i] = row.copyWith(interrupted: true);
       }
       return;
     }
@@ -1005,8 +1047,11 @@ class PiRpcChat extends RpcChat {
     _messagesPending = _compacting = _autoRetry = false;
     _pendingSteers = _pendingFollowUps = 0;
     _activity = null;
-    _toolProgress.clear();
     _toolProgress.finish();
+    // A dead process can never finish its tasks: finished subagents stay as
+    // frozen history, the rest is dropped with the live controls.
+    _archiveTurnWorkflow();
+    _toolProgress.clear();
     _interruptRunningTools();
     _starting = null;
     for (final (receipt, timer) in _receipts.values) {

@@ -320,6 +320,110 @@ void main() {
     expect(workflow(), isNull);
   });
 
+  test('an explicitly interrupted delegation result stops its task', () {
+    chat.act('send', 'explore');
+    emit(taskUse(id: 'toolu_task'));
+    emit({
+      'type': 'user',
+      'session_id': 's1',
+      'parent_tool_use_id': null,
+      'message': {
+        'role': 'user',
+        'content': [
+          {
+            'type': 'tool_result',
+            'tool_use_id': 'toolu_task',
+            'is_error': false,
+            'status': 'cancelled',
+            'content': 'The user does not want to proceed.',
+          },
+        ],
+      },
+    });
+    final agent = workflow()!.agents.single;
+    expect(agent.phase, ChatWorkflowPhase.stopped);
+    expect(workflow()!.completed, 0);
+    expect(workflow()!.stopped, 1);
+  });
+
+  test('a new prompt freezes the previous turn workflow onto its row', () {
+    chat.act('send', 'explore');
+    emit(taskUse(id: 'toolu_done', description: 'Explore the parser'));
+    emit({
+      'type': 'system',
+      'subtype': 'task_notification',
+      'session_id': 's1',
+      'task_id': 'tk-1',
+      'tool_use_id': 'toolu_done',
+      'status': 'completed',
+      'summary': 'Moved the parser.',
+    });
+    emit(taskUse(id: 'toolu_left', description: 'Never reported'));
+    emit({
+      'type': 'result',
+      'subtype': 'success',
+      'is_error': false,
+      'session_id': 's1',
+    });
+    // The current turn's roster lives in controls only, never in a row.
+    expect(workflow()!.completed, 1);
+    expect(workflow()!.stopped, 1);
+    expect(state().rows.where((r) => r.workflowAfter != null), isEmpty);
+
+    expect(chat.act('send', 'next question'), isTrue);
+
+    // The live controls start the new turn empty; the previous turn keeps its
+    // roster on one earlier row, so nothing is shown twice.
+    expect(workflow(), isNull);
+    final archived = state().rows
+        .where((r) => r.workflowAfter != null)
+        .toList();
+    expect(archived, hasLength(1));
+    final frozen = archived.single.workflowAfter!;
+    expect(frozen.agents.map((a) => a.id).toList(), [
+      'toolu_done',
+      'toolu_left',
+    ]);
+    expect(frozen.agents.first.phase, ChatWorkflowPhase.completed);
+    expect(frozen.agents.first.summary, 'Moved the parser.');
+    expect(frozen.agents.last.phase, ChatWorkflowPhase.stopped);
+    expect(frozen.running, 0);
+    final prompt = state().rows.lastWhere(
+      (r) => r.kind == ChatTranscriptRowKind.user,
+    );
+    expect(prompt.text, 'next question');
+    expect(
+      state().rows.indexWhere((r) => r.id == archived.single.id),
+      lessThan(state().rows.indexWhere((r) => r.id == prompt.id)),
+    );
+  });
+
+  test('a disconnect keeps completed tasks as frozen history', () async {
+    chat.act('send', 'explore');
+    emit(taskUse(id: 'toolu_done'));
+    emit({
+      'type': 'system',
+      'subtype': 'task_notification',
+      'session_id': 's1',
+      'task_id': 'tk-1',
+      'tool_use_id': 'toolu_done',
+      'status': 'completed',
+      'summary': 'done',
+    });
+    await events.close();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(chat.failed, isTrue);
+    expect(workflow(), isNull);
+    final archived = state().rows
+        .where((r) => r.workflowAfter != null)
+        .toList();
+    expect(archived, hasLength(1));
+    expect(
+      archived.single.workflowAfter!.agents.single.phase,
+      ChatWorkflowPhase.completed,
+    );
+  });
+
   test('an unchanged task frame does not publish again', () async {
     chat.act('send', 'explore');
     emit(taskUse());

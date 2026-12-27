@@ -189,6 +189,43 @@ void main() {
     expect(tracker.snapshot().agents.single.phase, ChatWorkflowPhase.completed);
   });
 
+  test('an explicitly interrupted delegation result stops the task', () {
+    tracker.onDelegationToolUse(
+      toolUseId: 'toolu_task',
+      toolName: 'Task',
+      input: {'description': 'x'},
+    );
+    expect(
+      tracker.onDelegationToolResult(
+        'toolu_task',
+        isError: false,
+        interrupted: true,
+        text: 'interrupted by user',
+      ),
+      isTrue,
+    );
+    final agent = tracker.snapshot().agents.single;
+    expect(agent.phase, ChatWorkflowPhase.stopped);
+    expect(agent.settledAtMs, isNotNull);
+    expect(tracker.snapshot().stopped, 1);
+    expect(tracker.snapshot().completed, 0);
+  });
+
+  test('a failed delegation result stays failed even if interrupted', () {
+    tracker.onDelegationToolUse(
+      toolUseId: 'toolu_task',
+      toolName: 'Task',
+      input: {'description': 'x'},
+    );
+    tracker.onDelegationToolResult(
+      'toolu_task',
+      isError: true,
+      interrupted: true,
+      text: 'boom',
+    );
+    expect(tracker.snapshot().agents.single.phase, ChatWorkflowPhase.failed);
+  });
+
   test('a failed task keeps only a bounded summary', () {
     tracker.onDelegationToolUse(
       toolUseId: 'toolu_task',
