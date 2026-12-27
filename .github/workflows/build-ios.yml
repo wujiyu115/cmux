@@ -80,7 +80,16 @@ jobs:
       - name: Build iOS and wrap an unsigned IPA
         run: |
           set -euo pipefail
-          flutter build ios --release --no-codesign
+          # Apply unsigned settings to nested Xcode targets as well as Runner.
+          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/unsigned.xcconfig"
+          printf '%s\n' 'CODE_SIGNING_ALLOWED = NO' 'CODE_SIGNING_REQUIRED = NO' 'CODE_SIGN_IDENTITY =' > "$XCODE_XCCONFIG_FILE"
+          # Flutter can replace an unrelated compiler failure with a generic
+          # signing hint. Preserve the original Xcode diagnostics on failure.
+          log="$RUNNER_TEMP/ios-build.log"
+          if ! flutter build ios --release --no-codesign --verbose > "$log" 2>&1; then
+            grep -Ei 'error:|fatal:|failed to|failed with|^.*BUILD FAILED|requires a development team|provisioning profile|^.*Exception:' "$log" | tail -100 || true
+            exit 1
+          fi
           version=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/version:[[:space:]]*//')
           dist_dir="dist/${version}"
           mkdir -p "${dist_dir}/Payload"
