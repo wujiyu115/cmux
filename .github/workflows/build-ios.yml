@@ -3,6 +3,13 @@ name: Build iOS (unsigned IPA)
 on:
   workflow_dispatch:
     inputs:
+      host:
+        description: "macOS build host. Choose Intel when the ARM64 queue is full."
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-26-intel
       ref:
         description: "Git ref to build (branch / tag / sha). Leave empty for current."
         required: false
@@ -19,7 +26,7 @@ jobs:
   # `flutter build ipa --export-options-plist=…` when a certificate exists.
   build-ios:
     name: Build iOS (unsigned IPA)
-    runs-on: macos-latest
+    runs-on: ${{ inputs.host == 'macos-26-intel' && 'macos-26-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
