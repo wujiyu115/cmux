@@ -35,9 +35,7 @@ String languagePreferenceStoredLocale(String uiValue) {
 String normalizeUiFontId(String? id) {
   final raw = id ?? '';
   if (isInstalledFontId(raw)) return raw;
-  return FontCatalog.isKnown(FontRole.ui, raw)
-      ? raw
-      : FontCatalog.defaultUiId;
+  return FontCatalog.isKnown(FontRole.ui, raw) ? raw : FontCatalog.defaultUiId;
 }
 
 String normalizeMonoFontId(String? id) {
@@ -57,6 +55,7 @@ class LayoutPreferences {
     this.fileTreeVisible = true,
     this.gitVisible = true,
     this.searchVisible = true,
+    this.portsVisible = true,
     this.rightToolsVisible = true,
     this.sidebarVisible = true,
     this.rightToolsWidth = defaultRightToolsWidth,
@@ -99,6 +98,7 @@ class LayoutPreferences {
       fileTreeVisible: json['fileTreeVisible'] as bool? ?? true,
       gitVisible: json['gitVisible'] as bool? ?? true,
       searchVisible: json['searchVisible'] as bool? ?? true,
+      portsVisible: json['portsVisible'] as bool? ?? true,
       rightToolsVisible: json['rightToolsVisible'] as bool? ?? true,
       sidebarVisible: json['sidebarVisible'] as bool? ?? true,
       rightToolsWidth: _doubleValue(
@@ -137,7 +137,8 @@ class LayoutPreferences {
           fallback: kDefaultUiZoomCustomMultiplier,
         ),
       ),
-      useCustomTerminalColors: json['useCustomTerminalColors'] as bool? ?? false,
+      useCustomTerminalColors:
+          json['useCustomTerminalColors'] as bool? ?? false,
       terminalColorOverrides: _terminalColorOverridesFromJson(
         json['terminalColorOverrides'],
       ),
@@ -199,6 +200,7 @@ class LayoutPreferences {
   final bool fileTreeVisible;
   final bool gitVisible;
   final bool searchVisible;
+  final bool portsVisible;
   final bool rightToolsVisible;
   final bool sidebarVisible;
   final double rightToolsWidth;
@@ -212,6 +214,7 @@ class LayoutPreferences {
   /// `color_theme.dart`; [themeMode] picks the slot, or follows the platform.
   final String lightThemeId;
   final String darkThemeId;
+
   /// UI body text size in logical px; every UI role derives from it via
   /// [AppTypographyScale.fromPx]. See [clampUiFontSize] for the range.
   final double uiFontSize;
@@ -273,6 +276,7 @@ class LayoutPreferences {
     bool? fileTreeVisible,
     bool? gitVisible,
     bool? searchVisible,
+    bool? portsVisible,
     bool? rightToolsVisible,
     bool? sidebarVisible,
     double? rightToolsWidth,
@@ -310,6 +314,7 @@ class LayoutPreferences {
       fileTreeVisible: fileTreeVisible ?? this.fileTreeVisible,
       gitVisible: gitVisible ?? this.gitVisible,
       searchVisible: searchVisible ?? this.searchVisible,
+      portsVisible: portsVisible ?? this.portsVisible,
       rightToolsVisible: rightToolsVisible ?? this.rightToolsVisible,
       sidebarVisible: sidebarVisible ?? this.sidebarVisible,
       rightToolsWidth: (rightToolsWidth ?? this.rightToolsWidth).clamp(
@@ -380,7 +385,9 @@ class LayoutPreferences {
   }
 
   LayoutPreferences withAtLeastOneToolVisible() {
-    if (fileTreeVisible || gitVisible || searchVisible) return this;
+    if (fileTreeVisible || gitVisible || searchVisible || portsVisible) {
+      return this;
+    }
     return LayoutPreferences(
       preset: preset,
       workspaceEntryMode: workspaceEntryMode,
@@ -389,6 +396,7 @@ class LayoutPreferences {
       fileTreeVisible: true,
       gitVisible: gitVisible,
       searchVisible: searchVisible,
+      portsVisible: portsVisible,
       rightToolsVisible: rightToolsVisible,
       sidebarVisible: sidebarVisible,
       rightToolsWidth: rightToolsWidth,
@@ -446,6 +454,7 @@ class LayoutPreferences {
       'fileTreeVisible': fileTreeVisible,
       'gitVisible': gitVisible,
       'searchVisible': searchVisible,
+      'portsVisible': portsVisible,
       'rightToolsVisible': rightToolsVisible,
       'sidebarVisible': sidebarVisible,
       'rightToolsWidth': rightToolsWidth,
@@ -605,7 +614,9 @@ double _legacyTextMultiplier(Map<String, Object?> json) {
 double _uiFontSizeFromJson(Map<String, Object?> json) {
   final raw = json['uiFontSize'];
   if (raw is num) return clampUiFontSize(raw.toDouble());
-  return clampUiFontSize((kUiFontSizeBase * _legacyTextMultiplier(json)).roundToDouble());
+  return clampUiFontSize(
+    (kUiFontSizeBase * _legacyTextMultiplier(json)).roundToDouble(),
+  );
 }
 
 /// `monoFontSize` migration: new field wins; otherwise fold the legacy

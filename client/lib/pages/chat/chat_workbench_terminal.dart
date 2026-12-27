@@ -8,6 +8,7 @@ import '../../cubits/chat_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/app_session.dart';
 import '../../repositories/session_repository.dart';
+import '../../services/chat/terminal_review_targets.dart';
 import '../../services/commands/command_bus.dart';
 import '../../services/commands/content_find_command_registrar.dart';
 import '../../services/terminal/terminal_clipboard_image_paste.dart';
@@ -65,6 +66,54 @@ class _ChatWorkbenchRunningTerminalState
   final GlobalKey<TerminalViewState> _terminalViewKey =
       GlobalKey<TerminalViewState>();
 
+  TerminalReviewTargetRegistration? _reviewTarget;
+
+  bool get _canAcceptReviewDraft =>
+      mounted && !widget.session.isDisposed && widget.session.isRunning;
+
+  /// Registers this terminal pane as a diff-review draft destination so a
+  /// merged draft can be staged into its input line (never auto-submitted).
+  /// Re-runs on workspace/session changes and when the session starts running.
+  void _syncReviewTarget() {
+    final label = context.l10n.newPaneModeTerminal;
+    if (!_canAcceptReviewDraft) {
+      _reviewTarget?.dispose();
+      return;
+    }
+    final existing = _reviewTarget;
+    if (existing == null) {
+      _reviewTarget = TerminalReviewTargetRegistration(
+        workspaceId: widget.workspaceId,
+        paneId: terminalReviewPaneId(owner: this),
+        label: label,
+        sink: () => widget.session.input,
+        isAvailable: () => _canAcceptReviewDraft,
+      )..register();
+      return;
+    }
+    existing.update(workspaceId: widget.workspaceId, label: label);
+    if (!existing.isRegistered) existing.register();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncReviewTarget();
+  }
+
+  @override
+  void didUpdateWidget(ChatWorkbenchRunningTerminal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspaceId != widget.workspaceId ||
+        oldWidget.session != widget.session) {
+      // A different pane/session: drop the old target outright and let the
+      // re-registration below publish the new identity.
+      _reviewTarget?.dispose();
+      _reviewTarget = null;
+    }
+    _syncReviewTarget();
+  }
+
   /// Content find (Mod+F) claim, held while this terminal's subtree has focus
   /// so the shortcut always targets the focused terminal. Released on blur —
   /// identity-guarded, so a stale release never clobbers another surface's
@@ -86,6 +135,8 @@ class _ChatWorkbenchRunningTerminalState
 
   @override
   void dispose() {
+    _reviewTarget?.dispose();
+    _reviewTarget = null;
     _contentFindDisposer?.call();
     _menuOpen.dispose();
     super.dispose();
@@ -139,6 +190,7 @@ class _ChatWorkbenchRunningTerminalState
 
   @override
   Widget build(BuildContext context) {
+    _syncReviewTarget();
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -158,54 +210,54 @@ class _ChatWorkbenchRunningTerminalState
           widget.onFindVisibleChanged(false);
         },
         child: Stack(
-        children: [
+          children: [
             TerminalMirrorTakeoverScope(
               session: widget.session,
               terminalViewKey: _terminalViewKey,
               builder: (readOnly) => ExternalFileDropRegion(
-              target: _dropIngestor(),
-              onOutcome: (outcome) => _showDropOutcome(context, outcome),
-              child: WorkspaceFileDropRegion(
                 target: _dropIngestor(),
                 onOutcome: (outcome) => _showDropOutcome(context, outcome),
-                child: TeampilotAlacrittyTerminal(
-                  engine: widget.session.engine,
-                  controller: widget.terminalController,
-                  theme: widget.terminalTheme,
-                  terminalViewKey: _terminalViewKey,
-                  readOnly: readOnly,
-                  onPaste: () => TerminalClipboardImagePaste().paste(
+                child: WorkspaceFileDropRegion(
+                  target: _dropIngestor(),
+                  onOutcome: (outcome) => _showDropOutcome(context, outcome),
+                  child: TeampilotAlacrittyTerminal(
                     engine: widget.session.engine,
                     controller: widget.terminalController,
-                    sink: widget.session.input,
-                    target: widget.session.runtimeTarget,
-                    behavior: widget.session.pathDropBehavior,
+                    theme: widget.terminalTheme,
+                    terminalViewKey: _terminalViewKey,
+                    readOnly: readOnly,
+                    onPaste: () => TerminalClipboardImagePaste().paste(
+                      engine: widget.session.engine,
+                      controller: widget.terminalController,
+                      sink: widget.session.input,
+                      target: widget.session.runtimeTarget,
+                      behavior: widget.session.pathDropBehavior,
+                    ),
+                    // Chat workbench keeps the wider inset (dock shell uses 8).
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 36,
+                      vertical: 16,
+                    ),
+                    autofocus:
+                        widget.autofocus && !widget.findVisible && !readOnly,
+                    linkProviders: widget.session.linkProviders,
+                    onPtyResize: widget.session.onTerminalPtyResize,
+                    onTapDown: (_, offset) {
+                      final keyboard = ReconciledKeyboard.instance.state;
+                      if (!keyboard.isControlPressed &&
+                          !keyboard.isMetaPressed) {
+                        widget.terminalController.clearSelection();
+                      }
+                    },
+                    onLinkActivate: (uri) {
+                      unawaited(widget.onOpenLink(uri));
+                    },
+                    onSecondaryTapDown: (details, offset) {
+                      unawaited(_showContextMenu(context, details, offset));
+                    },
                   ),
-                  // Chat workbench keeps the wider inset (dock shell uses 8).
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 36,
-                    vertical: 16,
-                  ),
-                  autofocus:
-                      widget.autofocus && !widget.findVisible && !readOnly,
-                  linkProviders: widget.session.linkProviders,
-                  onPtyResize: widget.session.onTerminalPtyResize,
-                  onTapDown: (_, offset) {
-                    final keyboard = ReconciledKeyboard.instance.state;
-                    if (!keyboard.isControlPressed &&
-                        !keyboard.isMetaPressed) {
-                      widget.terminalController.clearSelection();
-                    }
-                  },
-                  onLinkActivate: (uri) {
-                    unawaited(widget.onOpenLink(uri));
-                  },
-                  onSecondaryTapDown: (details, offset) {
-                    unawaited(_showContextMenu(context, details, offset));
-                  },
                 ),
               ),
-            ),
             ),
             if (widget.findVisible)
               Positioned(

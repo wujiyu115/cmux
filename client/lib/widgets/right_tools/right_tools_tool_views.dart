@@ -18,6 +18,7 @@ import 'right_tools_tool_preferences.dart';
 import 'search_panel.dart';
 import 'tabbed_panel.dart';
 import 'tool_view.dart';
+import 'workspace_ports_panel.dart';
 
 /// Pokes the shared FS watcher when a session leaves the working set.
 class RightToolsWorkingTurnListener extends StatelessWidget {
@@ -210,12 +211,25 @@ class _RightToolsToolViewsState extends State<RightToolsToolViews> {
       );
     }
 
+    if (widget.preferences.portsVisible) {
+      views.add(
+        ToolView(
+          icon: Icons.lan_outlined,
+          label: l10n.portsTitle,
+          child: WorkspacePortsPanel(
+            key: const ValueKey('workspace-ports'),
+            workContext: widget.workContext,
+          ),
+        ),
+      );
+    }
+
     return views;
   }
 }
 
 /// Index of the search view in [_buildViews]' output — keep in sync with the
-/// view order above (file tree, source control, search). The Ctrl+Shift+F
+/// view order above (file tree, source control, search, ports). The Ctrl+Shift+F
 /// command switches the tabbed panel to this index.
 int rightToolsSearchViewIndex(RightToolsToolPreferences preferences) {
   var index = 0;

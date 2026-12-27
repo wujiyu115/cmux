@@ -16,6 +16,8 @@ import '../cli/cli_executable_validator.dart';
 import 'terminal_activity_tracker.dart';
 import 'shell_command_tracker.dart';
 import 'terminal_osc_notification_bridge.dart';
+import 'terminal_scrollback_recorder.dart';
+import 'terminal_scrollback_store.dart';
 import 'terminal_startup_failure_detector.dart';
 import 'terminal_theme_mapper.dart';
 import 'terminal_transport.dart';
@@ -41,9 +43,12 @@ final class TerminalLaunchController {
     TransportStarter? transportStarter,
     int scrollbackLines = 10000,
     TerminalTheme? Function()? terminalTheme,
+    TerminalScrollbackRecorder? scrollbackRecorder,
+    this.scrollbackReplayTimeout = const Duration(milliseconds: 400),
   }) : _transportStarter = transportStarter ?? defaultTransportStarter,
        _scrollbackLines = scrollbackLines,
-       _terminalTheme = terminalTheme;
+       _terminalTheme = terminalTheme,
+       _scrollbackRecorder = scrollbackRecorder;
 
   final TerminalEngine engine;
   final TerminalActivityTracker activityTracker;
@@ -75,6 +80,28 @@ final class TerminalLaunchController {
   StreamSubscription<Uint8List>? _outputSubscription;
   int? _pendingPtyResizeCols;
   int? _pendingPtyResizeRows;
+
+  /// Persisted scrollback for this pane (null when persistence is off).
+  TerminalScrollbackRecorder? _scrollbackRecorder;
+
+  /// How long live output waits for the saved scrollback read before the
+  /// replay is abandoned and the queued bytes are delivered as-is.
+  final Duration scrollbackReplayTimeout;
+
+  /// Replay gate: non-null while saved scrollback is being read. Live PTY
+  /// bytes queue (bounded) so they can never interleave with replayed history.
+  Future<void>? _replayGate;
+  DateTime? _replayGateStartedAt;
+  int _replayGeneration = 0;
+  bool _replayAttempted = false;
+  bool _replayApplied = false;
+  bool _replayAbandoned = false;
+  bool _sawLiveOutput = false;
+  final List<Uint8List> _queuedLiveBytes = <Uint8List>[];
+  int _queuedLiveBytesTotal = 0;
+
+  /// Upper bound on live PTY bytes held while the replay gate is pending.
+  static const int _maxQueuedLiveBytes = 256 * 1024;
 
   int pendingViewportCols = 80;
   int pendingViewportRows = 24;
@@ -117,6 +144,44 @@ final class TerminalLaunchController {
 
   /// Recent screen bytes for snapshot-on-subscribe; null until [mirrorOutput].
   RecentPtyBuffer? get recentBuffer => _recentBuffer;
+
+  /// Persisted scrollback recorder bound to this pane, if any.
+  TerminalScrollbackRecorder? get scrollbackRecorder => _scrollbackRecorder;
+
+  /// Bind (or replace) the scrollback recorder feeding this pane.
+  ///
+  /// A replacement recorder only replays saved history into a pristine engine:
+  /// once live output has been delivered, replaying again would duplicate rows.
+  void bindScrollbackRecorder(TerminalScrollbackRecorder? recorder) {
+    if (identical(recorder, _scrollbackRecorder)) return;
+    final previous = _scrollbackRecorder;
+    if (previous != null) unawaited(previous.flush());
+    // A pending restore is abandoned below; release anything it was holding so
+    // no live bytes are lost when the recorder is swapped mid-launch.
+    if (_replayGate != null) _drainQueuedLiveBytes();
+    _scrollbackRecorder = recorder;
+    _replayGeneration++;
+    _replayGate = null;
+    _replayGateStartedAt = null;
+    _replayAbandoned = false;
+    _replayApplied = false;
+    _replayAttempted = _sawLiveOutput || previous != null;
+  }
+
+  /// Persist the buffered scrollback now. Never throws.
+  Future<void> flushScrollback() async {
+    final recorder = _scrollbackRecorder;
+    if (recorder == null) return;
+    await recorder.flush();
+  }
+
+  /// Drop the persisted scrollback for this pane; later output starts fresh.
+  Future<void> clearScrollback() async {
+    final recorder = _scrollbackRecorder;
+    if (recorder == null) return;
+    _replayAttempted = true;
+    await recorder.clear();
+  }
 
   /// Submitted-line capture feeding [_commandTracker] on shells with no OSC 133.
   EveryUserLineCapture? _commandInputLines;
@@ -274,6 +339,29 @@ final class TerminalLaunchController {
 
   void feedPtyBytes(Uint8List data) {
     if (data.isEmpty) return;
+    if (_replayGate != null) {
+      final startedAt = _replayGateStartedAt;
+      final expired = startedAt == null
+          ? true
+          : DateTime.now().difference(startedAt) >= scrollbackReplayTimeout;
+      final overflow =
+          _queuedLiveBytesTotal + data.length > _maxQueuedLiveBytes;
+      if (!expired && !overflow) {
+        _queueLiveBytes(data);
+        return;
+      }
+      // Replay lost the race with live output: deliver queued bytes first so
+      // ordering holds, then let the late load result be discarded.
+      _abandonReplay();
+    }
+    _deliverPtyBytes(data);
+  }
+
+  /// Real PTY byte delivery: record for persistence, feed sidecars, engine.
+  void _deliverPtyBytes(Uint8List data) {
+    if (data.isEmpty) return;
+    _sawLiveOutput = true;
+    _scrollbackRecorder?.recordBytes(data);
     if (isConnected) {
       activityTracker.notePtyBytes(data);
     }
@@ -284,6 +372,80 @@ final class TerminalLaunchController {
       mirror.add(data);
     }
     engine.feed(data);
+  }
+
+  void _queueLiveBytes(Uint8List data) {
+    _queuedLiveBytes.add(data);
+    _queuedLiveBytesTotal += data.length;
+  }
+
+  void _drainQueuedLiveBytes() {
+    if (_queuedLiveBytes.isEmpty) return;
+    final pending = List<Uint8List>.from(_queuedLiveBytes);
+    _queuedLiveBytes.clear();
+    _queuedLiveBytesTotal = 0;
+    for (final data in pending) {
+      _deliverPtyBytes(data);
+    }
+  }
+
+  void _dropQueuedLiveBytes() {
+    _queuedLiveBytes.clear();
+    _queuedLiveBytesTotal = 0;
+  }
+
+  /// Starts the one-time scrollback restore for this launch, after the engine
+  /// has been sized so replayed rows are not resized away.
+  void _armScrollbackReplay() {
+    if (_replayAttempted) return;
+    final recorder = _scrollbackRecorder;
+    if (recorder == null) return;
+    _replayAttempted = true;
+    if (_replayAbandoned || _sawLiveOutput) return;
+    final generation = ++_replayGeneration;
+    _replayGateStartedAt = DateTime.now();
+    _replayGate = _restoreScrollback(recorder, generation);
+  }
+
+  Future<void> _restoreScrollback(
+    TerminalScrollbackRecorder recorder,
+    int generation,
+  ) async {
+    Uint8List? saved;
+    try {
+      saved = await recorder.loadSaved();
+    } on Object catch (error) {
+      appLogger.w('[terminal] scrollback restore failed: $error');
+    }
+    final stillCurrent =
+        !_disposed &&
+        !_replayAbandoned &&
+        generation == _replayGeneration &&
+        identical(_scrollbackRecorder, recorder);
+    if (generation == _replayGeneration) {
+      _replayGate = null;
+      _replayGateStartedAt = null;
+    }
+    if (!stillCurrent) {
+      // Live output already went out (or the pane closed): recycle anything
+      // still queued without replaying so rows never appear twice.
+      if (!_disposed) _drainQueuedLiveBytes();
+      return;
+    }
+    if (saved != null && saved.isNotEmpty) {
+      engine.feed(terminalScrollbackReplayPayload(saved));
+      _replayApplied = true;
+    }
+    _drainQueuedLiveBytes();
+  }
+
+  /// Gives up on the pending replay and releases queued live bytes in order.
+  void _abandonReplay() {
+    _replayAbandoned = true;
+    _replayGeneration++;
+    _replayGate = null;
+    _replayGateStartedAt = null;
+    _drainQueuedLiveBytes();
   }
 
   /// One utf8 decode shared by every OSC sidecar (Cursor titles, notifications);
@@ -359,6 +521,13 @@ final class TerminalLaunchController {
     _spawnRequested = false;
     clearCursorTitleAttention();
     clearOscNotifications();
+    // A pending restore loses to the disconnect; keep whatever the engine
+    // already holds and never replay it again on the next connect.
+    _replayGeneration++;
+    _replayGate = null;
+    _replayGateStartedAt = null;
+    _dropQueuedLiveBytes();
+    if (!_replayApplied && !_sawLiveOutput) _replayAttempted = false;
     _teardownPtyState();
     onProcessFailed = null;
     onProcessExited = null;
@@ -369,6 +538,9 @@ final class TerminalLaunchController {
   void dispose() {
     markDisposed();
     disconnect();
+    final recorder = _scrollbackRecorder;
+    _scrollbackRecorder = null;
+    if (recorder != null) unawaited(recorder.dispose());
     _mirrorOut?.close();
     _mirrorOut = null;
     _recentBuffer = null;
@@ -458,6 +630,8 @@ final class TerminalLaunchController {
           terminalConfigFromTheme(theme, scrollbackLines: _scrollbackLines),
         );
       }
+      // Engine is sized: restore persisted history before any live output.
+      _armScrollbackReplay();
 
       if (validateLaunch) {
         final validationError =
@@ -619,5 +793,7 @@ final class TerminalLaunchController {
     _startupExecutable = null;
     onProcessStarted = null;
     activityTracker.reset();
+    final recorder = _scrollbackRecorder;
+    if (recorder != null) unawaited(recorder.flush());
   }
 }

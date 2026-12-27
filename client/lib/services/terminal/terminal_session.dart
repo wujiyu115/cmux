@@ -21,6 +21,8 @@ import 'terminal_launch_controller.dart';
 import 'terminal_mirror_takeover.dart';
 import '../pairing/recent_pty_buffer.dart';
 import 'terminal_osc_notification_bridge.dart';
+import 'terminal_scrollback_recorder.dart';
+import 'terminal_scrollback_store.dart';
 import 'terminal_screen_probe_controller.dart';
 import 'terminal_session_link_providers.dart';
 import 'terminal_transport_starter.dart';
@@ -58,8 +60,18 @@ class TerminalSession {
     TerminalInputController? inputController,
     TerminalScreenProbeController? probeController,
     TerminalSessionLinkProviders? linkProviders,
+    TerminalScrollbackStore? scrollbackStore,
+    String? scrollbackKey,
+    bool persistScrollback = true,
+    int? scrollbackPersistMaxBytes,
+    Duration scrollbackReplayTimeout = const Duration(milliseconds: 400),
   }) : _scrollbackLines = scrollbackLines,
        _runtimeTarget = runtimeTarget,
+       _scrollbackStore = scrollbackStore,
+       _scrollbackKey = scrollbackKey,
+       _persistScrollback = persistScrollback,
+       _scrollbackPersistMaxBytes =
+           scrollbackPersistMaxBytes ?? kDefaultScrollbackPersistBytes,
        engine = TerminalEngine(
          config: terminalTheme == null
              ? TerminalConfig.defaults().copyWith(
@@ -90,6 +102,7 @@ class TerminalSession {
           transportStarter: transportStarter,
           scrollbackLines: scrollbackLines,
           terminalTheme: () => _terminalTheme,
+          scrollbackReplayTimeout: scrollbackReplayTimeout,
         );
     probe = probeController ?? TerminalScreenProbeController(engine: engine);
     input =
@@ -105,6 +118,12 @@ class TerminalSession {
 
   final int _scrollbackLines;
   TerminalTheme? _terminalTheme;
+
+  final TerminalScrollbackStore? _scrollbackStore;
+  final String? _scrollbackKey;
+  final bool _persistScrollback;
+  final int _scrollbackPersistMaxBytes;
+  String? _boundScrollbackKey;
 
   final String executable;
   final bool validateLaunch;
@@ -291,6 +310,59 @@ class TerminalSession {
   /// Recent screen bytes for snapshot-on-subscribe; null until [mirrorOutput].
   RecentPtyBuffer? get recentBuffer => _launch.recentBuffer;
 
+  /// Persisted scrollback recorder bound to this pane, if any.
+  TerminalScrollbackRecorder? get scrollbackRecorder =>
+      _launch.scrollbackRecorder;
+
+  /// Persist the buffered scrollback now (also flushed automatically on
+  /// threshold and dispose).
+  Future<void> flushScrollback() => _launch.flushScrollback();
+
+  /// Drop the saved scrollback for this pane; later output starts fresh.
+  Future<void> clearScrollback() => _launch.clearScrollback();
+
+  /// Coarse machine label folded into the scrollback key so a WSL / SSH pane
+  /// never replays a local shell's history for the same directory.
+  static String _launchKind({required bool usesSsh, required bool usesWsl}) {
+    if (usesSsh) return 'ssh';
+    if (usesWsl) return 'wsl';
+    return Platform.isWindows ? 'windows' : 'posix';
+  }
+
+  /// Binds (or reuses) the scrollback recorder for this launch. Reuses the
+  /// same key across reconnects so the recorder — and its replayed history —
+  /// stays put.
+  void _bindScrollbackForLaunch({
+    required String executable,
+    required String workingDirectory,
+    required String runtimeKind,
+  }) {
+    if (!_persistScrollback) return;
+    final store = _scrollbackStore ?? defaultTerminalScrollbackStore();
+    if (store == null) return;
+    final key = terminalScrollbackKey(
+      explicitKey: _scrollbackKey,
+      executable: executable,
+      workingDirectory: workingDirectory,
+      runtimeKind: runtimeKind,
+    );
+    if (key == _boundScrollbackKey && _launch.scrollbackRecorder != null) {
+      return;
+    }
+    _boundScrollbackKey = key;
+    _launch.bindScrollbackRecorder(
+      TerminalScrollbackRecorder(
+        key: key,
+        store: store,
+        maxBytes: _scrollbackPersistMaxBytes,
+        maxLines: _scrollbackLines.clamp(
+          kMinScrollbackPersistLines,
+          kDefaultScrollbackPersistLines,
+        ),
+      ),
+    );
+  }
+
   /// Whether this pane's program currently wants a hardware cursor drawn.
   ///
   /// Surfaced for the pairing host: a mirror replays raw PTY bytes into a fresh
@@ -392,6 +464,14 @@ class TerminalSession {
     _launch.onProcessStarted = onProcessStarted;
     _launch.onProcessFailed = onProcessFailed;
     _launch.onProcessExited = onProcessExited;
+    _bindScrollbackForLaunch(
+      executable: invocation.executable,
+      workingDirectory: ptyWorkingDirectory,
+      runtimeKind: _launchKind(
+        usesSsh: _runtimeTarget?.namespace.isSsh ?? false,
+        usesWsl: invocation.usesWsl,
+      ),
+    );
     _launch.beginStartup(invocation.executable);
     _launch.spawnTransport(
       executable: invocation.executable,
@@ -470,6 +550,14 @@ class TerminalSession {
     }
 
     _inputPipeline.installWorkspaceShell();
+    _bindScrollbackForLaunch(
+      executable: plan.executable,
+      workingDirectory: plan.workingDirectory,
+      runtimeKind: _launchKind(
+        usesSsh: plan.usesRemoteTransport,
+        usesWsl: plan.useWslPaths,
+      ),
+    );
     _launch.beginStartup(plan.executable);
     _launch.spawnTransport(
       executable: plan.executable,

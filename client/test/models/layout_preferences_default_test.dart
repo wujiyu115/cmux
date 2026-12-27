@@ -250,51 +250,65 @@ void main() {
   test('structurally broken theme ids fall back to the slot default', () {
     // A terminal id must be a stable slug; junk resets to the amber default.
     expect(
-      LayoutPreferences.fromJson(const {'darkThemeId': 'Not A Slug!'}).darkThemeId,
+      LayoutPreferences.fromJson(const {
+        'darkThemeId': 'Not A Slug!',
+      }).darkThemeId,
       'ui:amber:dark',
     );
     // A `ui:` id missing its brightness suffix is malformed → fallback.
     expect(
-      LayoutPreferences.fromJson(const {'lightThemeId': 'ui:amber'}).lightThemeId,
+      LayoutPreferences.fromJson(const {
+        'lightThemeId': 'ui:amber',
+      }).lightThemeId,
       'ui:amber:light',
     );
     // An unknown but well-formed slug survives in the DARK slot (unresolvable
     // ids read as dark, and an imported theme may load later); the light slot
     // coerces it away since a dark-reading id can't fill a light slot.
     expect(
-      LayoutPreferences.fromJson(const {'darkThemeId': 'totally-bogus'}).darkThemeId,
+      LayoutPreferences.fromJson(const {
+        'darkThemeId': 'totally-bogus',
+      }).darkThemeId,
       'totally-bogus',
     );
     expect(
-      LayoutPreferences.fromJson(const {'lightThemeId': 'totally-bogus'}).lightThemeId,
+      LayoutPreferences.fromJson(const {
+        'lightThemeId': 'totally-bogus',
+      }).lightThemeId,
       'ui:amber:light',
     );
   });
 
-  test('resolveColorTheme picks the slot by mode and derives the terminal mode', () {
-    const prefs = LayoutPreferences(
-      lightThemeId: 'ui:amber:light',
-      darkThemeId: 'dracula',
-    );
+  test(
+    'resolveColorTheme picks the slot by mode and derives the terminal mode',
+    () {
+      const prefs = LayoutPreferences(
+        lightThemeId: 'ui:amber:light',
+        darkThemeId: 'dracula',
+      );
 
-    final light = prefs.resolveColorTheme(platformDark: false);
-    expect(light.themeId, 'ui:amber:light');
-    expect(light.brightness, Brightness.light);
-    expect(light.terminalMode, 'adaptive'); // interface theme → adaptive
+      final light = prefs.resolveColorTheme(platformDark: false);
+      expect(light.themeId, 'ui:amber:light');
+      expect(light.brightness, Brightness.light);
+      expect(light.terminalMode, 'adaptive'); // interface theme → adaptive
 
-    // themeMode 'system' follows the platform.
-    final dark = prefs.copyWith(themeMode: 'system').resolveColorTheme(
-      platformDark: true,
-    );
-    expect(dark.themeId, 'dracula');
-    expect(dark.terminalMode, 'dracula'); // terminal theme → itself
+      // themeMode 'system' follows the platform.
+      final dark = prefs
+          .copyWith(themeMode: 'system')
+          .resolveColorTheme(platformDark: true);
+      expect(dark.themeId, 'dracula');
+      expect(dark.terminalMode, 'dracula'); // terminal theme → itself
 
-    // themeMode pins a slot regardless of platform.
-    expect(
-      prefs.copyWith(themeMode: 'light').resolveColorTheme(platformDark: true).themeId,
-      'ui:amber:light',
-    );
-  });
+      // themeMode pins a slot regardless of platform.
+      expect(
+        prefs
+            .copyWith(themeMode: 'light')
+            .resolveColorTheme(platformDark: true)
+            .themeId,
+        'ui:amber:light',
+      );
+    },
+  );
 
   test('markdownOpenMode defaults to preview and round-trips', () {
     expect(
@@ -331,13 +345,11 @@ void main() {
     expect(LayoutPreferences.fromJson(const {}).editorPreviewTabs, isTrue);
     final off = const LayoutPreferences().copyWith(editorPreviewTabs: false);
     expect(off.editorPreviewTabs, isFalse);
+    expect(LayoutPreferences.fromJson(off.toJson()).editorPreviewTabs, isFalse);
     expect(
-      LayoutPreferences.fromJson(off.toJson()).editorPreviewTabs,
-      isFalse,
-    );
-    expect(
-      LayoutPreferences.fromJson(const {'editorPreviewTabs': false})
-          .editorPreviewTabs,
+      LayoutPreferences.fromJson(const {
+        'editorPreviewTabs': false,
+      }).editorPreviewTabs,
       isFalse,
     );
   });
@@ -347,10 +359,7 @@ void main() {
     expect(LayoutPreferences.fromJson(const {}).searchVisible, isTrue);
     final off = const LayoutPreferences().copyWith(searchVisible: false);
     expect(off.searchVisible, isFalse);
-    expect(
-      LayoutPreferences.fromJson(off.toJson()).searchVisible,
-      isFalse,
-    );
+    expect(LayoutPreferences.fromJson(off.toJson()).searchVisible, isFalse);
     expect(
       LayoutPreferences.fromJson(const {'searchVisible': false}).searchVisible,
       isFalse,
@@ -362,13 +371,22 @@ void main() {
     expect(LayoutPreferences.fromJson(const {}).editorWordWrap, isFalse);
     final on = const LayoutPreferences().copyWith(editorWordWrap: true);
     expect(on.editorWordWrap, isTrue);
-    expect(
-      LayoutPreferences.fromJson(on.toJson()).editorWordWrap,
-      isTrue,
-    );
+    expect(LayoutPreferences.fromJson(on.toJson()).editorWordWrap, isTrue);
     expect(
       LayoutPreferences.fromJson(const {'editorWordWrap': true}).editorWordWrap,
       isTrue,
+    );
+  });
+
+  test('portsVisible defaults on and round-trips', () {
+    expect(const LayoutPreferences().portsVisible, isTrue);
+    expect(LayoutPreferences.fromJson(const {}).portsVisible, isTrue);
+    final off = const LayoutPreferences().copyWith(portsVisible: false);
+    expect(off.portsVisible, isFalse);
+    expect(LayoutPreferences.fromJson(off.toJson()).portsVisible, isFalse);
+    expect(
+      LayoutPreferences.fromJson(const {'portsVisible': false}).portsVisible,
+      isFalse,
     );
   });
 
@@ -377,14 +395,20 @@ void main() {
     final prefs = const LayoutPreferences().copyWith(
       fileTreeVisible: false,
       gitVisible: false,
+      portsVisible: false,
     );
     expect(prefs.fileTreeVisible, isFalse);
     expect(prefs.gitVisible, isFalse);
     expect(prefs.searchVisible, isTrue);
+    expect(prefs.portsVisible, isFalse);
 
     // Everything off → the fallback force-shows the file tree.
-    final forced = const LayoutPreferences()
-        .copyWith(fileTreeVisible: false, gitVisible: false, searchVisible: false);
+    final forced = const LayoutPreferences().copyWith(
+      fileTreeVisible: false,
+      gitVisible: false,
+      searchVisible: false,
+      portsVisible: false,
+    );
     expect(forced.fileTreeVisible, isTrue);
   });
 }

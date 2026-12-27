@@ -5899,4 +5899,77 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mobileGraphAssignmentNeedPaused =>
       'Pause scheduling and wait for running tasks before assigning panes.';
+
+  @override
+  String get portsTitle => 'Ports';
+
+  @override
+  String get portsRefresh => 'Refresh';
+
+  @override
+  String get portsNoPorts => 'No listening ports found.';
+
+  @override
+  String get portsScanning => 'Scanning ports…';
+
+  @override
+  String get portsLoadFailed => 'Could not scan ports.';
+
+  @override
+  String get portsLocal => 'Local';
+
+  @override
+  String get portsRemote => 'Remote';
+
+  @override
+  String get portsForward => 'Forward';
+
+  @override
+  String get portsStopForward => 'Stop forwarding';
+
+  @override
+  String get portsForwardTitle => 'Forward port';
+
+  @override
+  String get portsLocalPort => 'Local port';
+
+  @override
+  String get portsRemoteHost => 'Remote host';
+
+  @override
+  String get portsRemotePort => 'Remote port';
+
+  @override
+  String get portsForwardAdd => 'Start forwarding';
+
+  @override
+  String get portsForwardStarted => 'Forwarding started.';
+
+  @override
+  String get portsForwardFailed => 'Could not start forwarding.';
+
+  @override
+  String get portsInvalidPort => 'Enter a port between 1 and 65535.';
+
+  @override
+  String get portsProcess => 'Process';
+
+  @override
+  String get portsAddress => 'Address';
+
+  @override
+  String get portsActiveForwards => 'Active forwards';
+
+  @override
+  String get portsProtocolTcp => 'TCP';
+
+  @override
+  String get portsProtocolUdp => 'UDP';
+
+  @override
+  String get portsCancel => 'Cancel';
+
+  @override
+  String get portsVisibilityHint =>
+      'Show listening ports and SSH port forwarding.';
 }

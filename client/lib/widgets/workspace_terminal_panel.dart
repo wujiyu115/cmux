@@ -26,6 +26,7 @@ import '../services/chat/chat_history_scope.dart';
 import '../services/chat/workspace_chat_transcript.dart';
 import '../services/chat/chat_composer_services.dart';
 import '../services/chat/chat_selection.dart';
+import '../services/chat/terminal_review_targets.dart';
 import '../services/chat/pi_branch.dart';
 import '../services/chat/pi_side_question.dart';
 import '../services/workbench/workbench_shell_launcher.dart';
@@ -219,6 +220,56 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     }
   }
 
+  final Map<String, TerminalReviewTargetRegistration> _reviewTargets = {};
+  final Map<String, WorkspaceTerminalEntry> _reviewTargetEntries = {};
+
+  /// Reconciles the diff-review draft targets with the running terminal panes
+  /// of this workspace so a review draft can be staged into a terminal input
+  /// line. Chat-view panes register through their transcript pane instead.
+  void _syncReviewTargets(AppLocalizations l10n) {
+    final live = <String>{};
+    for (final entry in _group.entries) {
+      if (entry.view != PaneMode.terminal) continue;
+      if (entry.session.isDisposed) continue;
+      if (!entry.connected || !entry.session.isRunning) continue;
+      live.add(entry.id);
+      final title = _group.sessionTitle(entry).trim();
+      final label = title.isEmpty ? l10n.newPaneModeTerminal : title;
+      var existing = _reviewTargets[entry.id];
+      if (existing != null &&
+          !identical(_reviewTargetEntries[entry.id], entry)) {
+        // Same pane id, different entry object: drop the stale registration.
+        existing.dispose();
+        _reviewTargets.remove(entry.id);
+        _reviewTargetEntries.remove(entry.id);
+        existing = null;
+      }
+      if (existing == null) {
+        _reviewTargetEntries[entry.id] = entry;
+        _reviewTargets[entry.id] = TerminalReviewTargetRegistration(
+          workspaceId: widget.workspaceId,
+          paneId: terminalReviewPaneId(owner: this, entryId: entry.id),
+          label: label,
+          sink: () => entry.session.input,
+          isAvailable: () =>
+              mounted &&
+              _group.entryById(entry.id) == entry &&
+              entry.view == PaneMode.terminal &&
+              entry.connected &&
+              entry.session.isRunning &&
+              !entry.session.isDisposed,
+        )..register();
+      } else {
+        existing.update(workspaceId: widget.workspaceId, label: label);
+      }
+    }
+    final gone = _reviewTargets.keys.where((id) => !live.contains(id)).toList();
+    for (final id in gone) {
+      _reviewTargets.remove(id)?.dispose();
+      _reviewTargetEntries.remove(id);
+    }
+  }
+
   /// Points the group's active surface at the strip-selected surface, so that
   /// split / preset / focus commands act on the visible tab. Deferred to a
   /// post-frame so we never mutate the notifier during build. The setter is a
@@ -254,6 +305,11 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
       _coordinator?.unregister(target);
     }
     _registeredHoldTargets.clear();
+    for (final registration in _reviewTargets.values) {
+      registration.dispose();
+    }
+    _reviewTargets.clear();
+    _reviewTargetEntries.clear();
     _coordinator?.dispose();
     _menuOpen.dispose();
     super.dispose();
@@ -1250,6 +1306,7 @@ class _WorkspaceTerminalPanelState extends State<WorkspaceTerminalPanel>
     final active = _activeEntry;
     final theme = _terminalTheme(context);
     _syncTerminalThemes(theme);
+    _syncReviewTargets(l10n);
     final terminalBackground = Color(0xFF000000 | theme.background);
     final terminalForeground = Color(0xFF000000 | theme.foreground);
     final bodyKind = resolveWorkspaceTerminalBodyKind(

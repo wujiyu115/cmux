@@ -5660,4 +5660,76 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mobileGraphAssignmentNeedPaused => '请先暂停调度并等待正在执行的任务结束后再分配窗格。';
+
+  @override
+  String get portsTitle => '端口';
+
+  @override
+  String get portsRefresh => '刷新';
+
+  @override
+  String get portsNoPorts => '没有发现监听端口。';
+
+  @override
+  String get portsScanning => '正在扫描端口…';
+
+  @override
+  String get portsLoadFailed => '端口扫描失败。';
+
+  @override
+  String get portsLocal => '本地';
+
+  @override
+  String get portsRemote => '远端';
+
+  @override
+  String get portsForward => '转发';
+
+  @override
+  String get portsStopForward => '停止转发';
+
+  @override
+  String get portsForwardTitle => '转发端口';
+
+  @override
+  String get portsLocalPort => '本地端口';
+
+  @override
+  String get portsRemoteHost => '远端主机';
+
+  @override
+  String get portsRemotePort => '远端端口';
+
+  @override
+  String get portsForwardAdd => '开始转发';
+
+  @override
+  String get portsForwardStarted => '转发已启动。';
+
+  @override
+  String get portsForwardFailed => '启动转发失败。';
+
+  @override
+  String get portsInvalidPort => '请输入 1 到 65535 之间的端口。';
+
+  @override
+  String get portsProcess => '进程';
+
+  @override
+  String get portsAddress => '地址';
+
+  @override
+  String get portsActiveForwards => '活动转发';
+
+  @override
+  String get portsProtocolTcp => 'TCP';
+
+  @override
+  String get portsProtocolUdp => 'UDP';
+
+  @override
+  String get portsCancel => '取消';
+
+  @override
+  String get portsVisibilityHint => '显示监听端口与 SSH 端口转发。';
 }

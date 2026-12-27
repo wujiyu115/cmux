@@ -14,10 +14,7 @@ class LayoutState extends Equatable {
   final LayoutPreferences preferences;
   final bool isLoading;
 
-  LayoutState copyWith({
-    LayoutPreferences? preferences,
-    bool? isLoading,
-  }) {
+  LayoutState copyWith({LayoutPreferences? preferences, bool? isLoading}) {
     return LayoutState(
       preferences: preferences ?? this.preferences,
       isLoading: isLoading ?? this.isLoading,
@@ -63,6 +60,7 @@ class LayoutCubit extends Cubit<LayoutState> {
     required bool fileTreeVisible,
     bool? gitVisible,
     bool? searchVisible,
+    bool? portsVisible,
   }) {
     return _save(
       state.preferences.copyWith(
@@ -70,6 +68,7 @@ class LayoutCubit extends Cubit<LayoutState> {
         fileTreeVisible: fileTreeVisible,
         gitVisible: gitVisible,
         searchVisible: searchVisible,
+        portsVisible: portsVisible,
       ),
     );
   }
@@ -113,7 +112,10 @@ class LayoutCubit extends Cubit<LayoutState> {
 
   /// Sets the theme for whichever slot the current [LayoutPreferences.themeMode]
   /// renders from (used by compact pickers that offer one theme row).
-  Future<void> setActiveColorTheme(String themeId, {required bool platformDark}) {
+  Future<void> setActiveColorTheme(
+    String themeId, {
+    required bool platformDark,
+  }) {
     final slot = switch (state.preferences.themeMode) {
       'light' => false,
       'dark' => true,
@@ -129,7 +131,6 @@ class LayoutCubit extends Cubit<LayoutState> {
 
   Future<void> setUiFontSize(double px) =>
       _save(state.preferences.copyWith(uiFontSize: px));
-
 
   /// Whole-UI zoom level (relative preset); independent of font sizes.
   Future<void> setUiZoomScale(String scaleId) => _save(
@@ -171,7 +172,6 @@ class LayoutCubit extends Cubit<LayoutState> {
 
   /// No-op: bottom dock removed; shell lives as center workbench tabs.
   Future<void> toggleWorkspaceTerminal() => Future.value();
-
 
   Future<void> setUseCustomTerminalColors(bool value) =>
       _save(state.preferences.copyWith(useCustomTerminalColors: value));
@@ -231,9 +231,8 @@ class LayoutCubit extends Cubit<LayoutState> {
   Future<void> setEditorShowBlameBar(bool enabled) =>
       _save(state.preferences.copyWith(editorShowBlameBar: enabled));
 
-  Future<void> setEditorReloadOnTabActivate(bool enabled) => _save(
-    state.preferences.copyWith(editorReloadOnTabActivate: enabled),
-  );
+  Future<void> setEditorReloadOnTabActivate(bool enabled) =>
+      _save(state.preferences.copyWith(editorReloadOnTabActivate: enabled));
 
   Future<void> setEditorAutoSave(EditorAutoSaveMode mode) =>
       _save(state.preferences.copyWith(editorAutoSave: mode));

@@ -10668,6 +10668,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pause scheduling and wait for running tasks before assigning panes.'**
   String get mobileGraphAssignmentNeedPaused;
+
+  /// No description provided for @portsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ports'**
+  String get portsTitle;
+
+  /// No description provided for @portsRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get portsRefresh;
+
+  /// No description provided for @portsNoPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'No listening ports found.'**
+  String get portsNoPorts;
+
+  /// No description provided for @portsScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning ports…'**
+  String get portsScanning;
+
+  /// No description provided for @portsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not scan ports.'**
+  String get portsLoadFailed;
+
+  /// No description provided for @portsLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get portsLocal;
+
+  /// No description provided for @portsRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote'**
+  String get portsRemote;
+
+  /// No description provided for @portsForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get portsForward;
+
+  /// No description provided for @portsStopForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop forwarding'**
+  String get portsStopForward;
+
+  /// No description provided for @portsForwardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward port'**
+  String get portsForwardTitle;
+
+  /// No description provided for @portsLocalPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Local port'**
+  String get portsLocalPort;
+
+  /// No description provided for @portsRemoteHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote host'**
+  String get portsRemoteHost;
+
+  /// No description provided for @portsRemotePort.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote port'**
+  String get portsRemotePort;
+
+  /// No description provided for @portsForwardAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Start forwarding'**
+  String get portsForwardAdd;
+
+  /// No description provided for @portsForwardStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding started.'**
+  String get portsForwardStarted;
+
+  /// No description provided for @portsForwardFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start forwarding.'**
+  String get portsForwardFailed;
+
+  /// No description provided for @portsInvalidPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a port between 1 and 65535.'**
+  String get portsInvalidPort;
+
+  /// No description provided for @portsProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Process'**
+  String get portsProcess;
+
+  /// No description provided for @portsAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get portsAddress;
+
+  /// No description provided for @portsActiveForwards.
+  ///
+  /// In en, this message translates to:
+  /// **'Active forwards'**
+  String get portsActiveForwards;
+
+  /// No description provided for @portsProtocolTcp.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP'**
+  String get portsProtocolTcp;
+
+  /// No description provided for @portsProtocolUdp.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP'**
+  String get portsProtocolUdp;
+
+  /// No description provided for @portsCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get portsCancel;
+
+  /// No description provided for @portsVisibilityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show listening ports and SSH port forwarding.'**
+  String get portsVisibilityHint;
 }
 
 class _AppLocalizationsDelegate
