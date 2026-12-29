@@ -10809,6 +10809,2340 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show listening ports and SSH port forwarding.'**
   String get portsVisibilityHint;
+
+  /// No description provided for @scmContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Review all files'**
+  String get scmContinuous;
+
+  /// No description provided for @scmSingleFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Review selected file'**
+  String get scmSingleFile;
+
+  /// No description provided for @scmStatusChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Git state changed. Review the refreshed changes and try again.'**
+  String get scmStatusChanged;
+
+  /// No description provided for @scmDesktopTabLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
+  String get scmDesktopTabLocal;
+
+  /// No description provided for @scmDesktopTabCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get scmDesktopTabCompare;
+
+  /// No description provided for @scmDesktopTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get scmDesktopTabHistory;
+
+  /// No description provided for @scmDesktopUpstreamLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream'**
+  String get scmDesktopUpstreamLabel;
+
+  /// No description provided for @scmDesktopNoUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'No upstream'**
+  String get scmDesktopNoUpstream;
+
+  /// No description provided for @scmDesktopDetachedHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Detached HEAD'**
+  String get scmDesktopDetachedHead;
+
+  /// No description provided for @scmDesktopMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get scmDesktopMoreActions;
+
+  /// No description provided for @scmDesktopPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish branch'**
+  String get scmDesktopPublish;
+
+  /// No description provided for @scmDesktopPullFastForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull (fast-forward)'**
+  String get scmDesktopPullFastForward;
+
+  /// No description provided for @scmDesktopDiverged.
+  ///
+  /// In en, this message translates to:
+  /// **'Diverged — needs attention'**
+  String get scmDesktopDiverged;
+
+  /// No description provided for @scmDesktopDivergedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Local and remote branches diverged. Resolve manually — no automatic merge or force push.'**
+  String get scmDesktopDivergedHint;
+
+  /// No description provided for @scmDesktopSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get scmDesktopSynced;
+
+  /// No description provided for @scmDesktopResolveConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve conflicts'**
+  String get scmDesktopResolveConflicts;
+
+  /// No description provided for @scmDesktopConflictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve conflicts before committing.'**
+  String get scmDesktopConflictHint;
+
+  /// No description provided for @scmDesktopCommitStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit staged'**
+  String get scmDesktopCommitStaged;
+
+  /// No description provided for @scmListSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by file or path'**
+  String get scmListSearchHint;
+
+  /// No description provided for @scmListSearchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filter'**
+  String get scmListSearchClear;
+
+  /// No description provided for @scmListGroupConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts'**
+  String get scmListGroupConflicts;
+
+  /// No description provided for @scmListGroupStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged'**
+  String get scmListGroupStaged;
+
+  /// No description provided for @scmListGroupUnstaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstaged'**
+  String get scmListGroupUnstaged;
+
+  /// No description provided for @scmListGroupUntracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Untracked'**
+  String get scmListGroupUntracked;
+
+  /// No description provided for @scmListNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching changes'**
+  String get scmListNoMatches;
+
+  /// No description provided for @scmListSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get scmListSelectedCount;
+
+  /// No description provided for @scmListStageSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage selected changes'**
+  String get scmListStageSelected;
+
+  /// No description provided for @scmListUnstageSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage selected changes'**
+  String get scmListUnstageSelected;
+
+  /// No description provided for @scmListDiscardSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard selected changes'**
+  String get scmListDiscardSelected;
+
+  /// No description provided for @scmListClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get scmListClearSelection;
+
+  /// No description provided for @scmListDiscardSelectedConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard selected changes?'**
+  String get scmListDiscardSelectedConfirmTitle;
+
+  /// No description provided for @scmListDiscardSelectedConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All changes in the selected files will be discarded. This cannot be undone.'**
+  String get scmListDiscardSelectedConfirmBody;
+
+  /// No description provided for @scmListConflictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve this conflict in the editor before staging or discarding'**
+  String get scmListConflictHint;
+
+  /// No description provided for @scmPAndMore.
+  ///
+  /// In en, this message translates to:
+  /// **'…and more files'**
+  String get scmPAndMore;
+
+  /// No description provided for @scmPClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get scmPClearSelection;
+
+  /// No description provided for @scmPCommitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit staged changes?'**
+  String get scmPCommitConfirm;
+
+  /// No description provided for @scmPCommitDiffScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes introduced by this commit'**
+  String get scmPCommitDiffScope;
+
+  /// No description provided for @scmPCommitFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed files'**
+  String get scmPCommitFiles;
+
+  /// No description provided for @scmPCommitFilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This commit has no changed files.'**
+  String get scmPCommitFilesEmpty;
+
+  /// No description provided for @scmPCommitMessageRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a commit message.'**
+  String get scmPCommitMessageRequired;
+
+  /// No description provided for @scmPCommitTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit message must be at most 4000 characters.'**
+  String get scmPCommitTooLong;
+
+  /// No description provided for @scmPConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Unresolved merge conflicts must be handled on the desktop.'**
+  String get scmPConflict;
+
+  /// No description provided for @scmPConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'This repository has unresolved conflicts. Resolve them on the desktop.'**
+  String get scmPConflicts;
+
+  /// No description provided for @scmPDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get scmPDone;
+
+  /// No description provided for @scmPHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get scmPHistory;
+
+  /// No description provided for @scmPHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No commits yet.'**
+  String get scmPHistoryEmpty;
+
+  /// No description provided for @scmPHistoryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get scmPHistoryMore;
+
+  /// No description provided for @scmPLegacyDiffScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole file vs HEAD (older desktop)'**
+  String get scmPLegacyDiffScope;
+
+  /// No description provided for @scmPLegacyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop version only supports staging files and whole-file diffs against HEAD.'**
+  String get scmPLegacyNotice;
+
+  /// No description provided for @scmPNoUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'No upstream'**
+  String get scmPNoUpstream;
+
+  /// No description provided for @scmPNothingStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage changes before committing.'**
+  String get scmPNothingStaged;
+
+  /// No description provided for @scmPPullConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a fast-forward pull runs on the desktop.'**
+  String get scmPPullConfirmBody;
+
+  /// No description provided for @scmPPullConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull (fast-forward only)?'**
+  String get scmPPullConfirmTitle;
+
+  /// No description provided for @scmPPushConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pushes the current branch without force.'**
+  String get scmPPushConfirmBody;
+
+  /// No description provided for @scmPPushNeedsUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'Push needs an upstream branch; set one on the desktop.'**
+  String get scmPPushNeedsUpstream;
+
+  /// No description provided for @scmPRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The desktop rejected this action.'**
+  String get scmPRejected;
+
+  /// No description provided for @scmPSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get scmPSelected;
+
+  /// No description provided for @scmPStageSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage selected'**
+  String get scmPStageSelected;
+
+  /// No description provided for @scmPStageSelectedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage selected files?'**
+  String get scmPStageSelectedConfirm;
+
+  /// No description provided for @scmPStagedDiffScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged changes (index vs HEAD)'**
+  String get scmPStagedDiffScope;
+
+  /// No description provided for @scmPStale.
+  ///
+  /// In en, this message translates to:
+  /// **'State expired. Refreshed — review and try again.'**
+  String get scmPStale;
+
+  /// No description provided for @scmPStaleRead.
+  ///
+  /// In en, this message translates to:
+  /// **'State expired. Refresh to continue.'**
+  String get scmPStaleRead;
+
+  /// No description provided for @scmPTruncatedDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Diff is truncated.'**
+  String get scmPTruncatedDiff;
+
+  /// No description provided for @scmPTruncatedList.
+  ///
+  /// In en, this message translates to:
+  /// **'File list is truncated.'**
+  String get scmPTruncatedList;
+
+  /// No description provided for @scmPUnstageSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage selected'**
+  String get scmPUnstageSelected;
+
+  /// No description provided for @scmPUnstageSelectedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage selected files?'**
+  String get scmPUnstageSelectedConfirm;
+
+  /// No description provided for @scmPUnstagedDiffScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Working tree changes (vs staged index)'**
+  String get scmPUnstagedDiffScope;
+
+  /// No description provided for @scmPUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Older desktop does not support this action.'**
+  String get scmPUnsupported;
+
+  /// No description provided for @scmPUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream'**
+  String get scmPUpstream;
+
+  /// No description provided for @scmReviewCombinedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review changes'**
+  String get scmReviewCombinedTitle;
+
+  /// No description provided for @scmReviewStageFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage file'**
+  String get scmReviewStageFile;
+
+  /// No description provided for @scmReviewUnstageFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage file'**
+  String get scmReviewUnstageFile;
+
+  /// No description provided for @scmReviewSelectFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a file to see its diff'**
+  String get scmReviewSelectFile;
+
+  /// No description provided for @scmReviewDiffLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this diff'**
+  String get scmReviewDiffLoadFailed;
+
+  /// No description provided for @scmReviewRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get scmReviewRetry;
+
+  /// No description provided for @scmReviewHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit history'**
+  String get scmReviewHistoryTitle;
+
+  /// No description provided for @scmReviewCompareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare branches'**
+  String get scmReviewCompareTitle;
+
+  /// No description provided for @scmReviewHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No commits yet'**
+  String get scmReviewHistoryEmpty;
+
+  /// No description provided for @scmReviewHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load commit history'**
+  String get scmReviewHistoryFailed;
+
+  /// No description provided for @scmReviewCompareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not compare branches'**
+  String get scmReviewCompareFailed;
+
+  /// No description provided for @scmReviewLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get scmReviewLoadMore;
+
+  /// No description provided for @scmReviewLoadingMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get scmReviewLoadingMore;
+
+  /// No description provided for @scmReviewSelectCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a commit to see its changes'**
+  String get scmReviewSelectCommit;
+
+  /// No description provided for @scmReviewCompareBaseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Base branch'**
+  String get scmReviewCompareBaseLabel;
+
+  /// No description provided for @scmReviewCompareEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No differences from the base branch'**
+  String get scmReviewCompareEmpty;
+
+  /// No description provided for @scmReviewNoBaseBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'No base branch to compare'**
+  String get scmReviewNoBaseBranch;
+
+  /// No description provided for @scmAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI commit message'**
+  String get scmAiTitle;
+
+  /// No description provided for @scmAiGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get scmAiGenerate;
+
+  /// No description provided for @scmAiGenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating a commit message with Pi…'**
+  String get scmAiGenerating;
+
+  /// No description provided for @scmAiCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get scmAiCancel;
+
+  /// No description provided for @scmAiClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmAiClose;
+
+  /// No description provided for @scmAiApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to draft'**
+  String get scmAiApply;
+
+  /// No description provided for @scmAiRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate'**
+  String get scmAiRegenerate;
+
+  /// No description provided for @scmAiRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get scmAiRetry;
+
+  /// No description provided for @scmAiRefreshPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh preview'**
+  String get scmAiRefreshPreview;
+
+  /// No description provided for @scmAiPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading staged changes…'**
+  String get scmAiPreparing;
+
+  /// No description provided for @scmAiPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Text sent to the model'**
+  String get scmAiPreviewTitle;
+
+  /// No description provided for @scmAiSystemPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'System prompt'**
+  String get scmAiSystemPromptLabel;
+
+  /// No description provided for @scmAiPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt (sent on stdin)'**
+  String get scmAiPromptLabel;
+
+  /// No description provided for @scmAiIncludedFilesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Included files'**
+  String get scmAiIncludedFilesLabel;
+
+  /// No description provided for @scmAiSkippedSensitiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped sensitive files'**
+  String get scmAiSkippedSensitiveLabel;
+
+  /// No description provided for @scmAiRiskNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been sent yet. Generating passes the text above to your installed Pi CLI and its configured model provider, so this diff leaves this machine. Pi runs without sessions, tools, extensions or project context files.'**
+  String get scmAiRiskNotice;
+
+  /// No description provided for @scmAiTruncatedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The diff was truncated to fit the size limit.'**
+  String get scmAiTruncatedNotice;
+
+  /// No description provided for @scmAiRedactedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret-looking lines were redacted before sending.'**
+  String get scmAiRedactedNotice;
+
+  /// No description provided for @scmAiResultLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated message (editable)'**
+  String get scmAiResultLabel;
+
+  /// No description provided for @scmAiNoAutoCommitNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying only fills the commit draft. Nothing is committed automatically.'**
+  String get scmAiNoAutoCommitNotice;
+
+  /// No description provided for @scmAiApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied to the commit draft.'**
+  String get scmAiApplied;
+
+  /// No description provided for @scmAiStaleStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged changes changed. Refresh the preview and generate again.'**
+  String get scmAiStaleStaged;
+
+  /// No description provided for @scmAiRepoChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The repository changed. This dialog is no longer valid.'**
+  String get scmAiRepoChanged;
+
+  /// No description provided for @scmAiNoStagedChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'No staged changes to describe.'**
+  String get scmAiNoStagedChanges;
+
+  /// No description provided for @scmAiPiUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Pi CLI was not found. Install Pi or add it to PATH.'**
+  String get scmAiPiUnavailable;
+
+  /// No description provided for @scmAiTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The model request timed out. Nothing was changed.'**
+  String get scmAiTimedOut;
+
+  /// No description provided for @scmAiCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation cancelled.'**
+  String get scmAiCancelled;
+
+  /// No description provided for @scmAiEmptyResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The model returned an empty message.'**
+  String get scmAiEmptyResponse;
+
+  /// No description provided for @scmAiFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not generate a commit message.'**
+  String get scmAiFailed;
+
+  /// No description provided for @scmAiLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the staged changes.'**
+  String get scmAiLoadFailed;
+
+  /// No description provided for @scmAiDraftChangedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit draft changed'**
+  String get scmAiDraftChangedTitle;
+
+  /// No description provided for @scmAiDraftChangedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The commit draft was edited after this dialog opened. Replace it with the generated message?'**
+  String get scmAiDraftChangedBody;
+
+  /// No description provided for @scmAiDraftReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace draft'**
+  String get scmAiDraftReplace;
+
+  /// No description provided for @scmAiDraftKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep draft'**
+  String get scmAiDraftKeep;
+
+  /// No description provided for @scmManageRemotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage remote branches'**
+  String get scmManageRemotes;
+
+  /// No description provided for @scmSuggestMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft commit message with Pi'**
+  String get scmSuggestMessage;
+
+  /// No description provided for @scmSelectStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage selected hunks or lines'**
+  String get scmSelectStage;
+
+  /// No description provided for @scmSelectUnstage.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage selected hunks or lines'**
+  String get scmSelectUnstage;
+
+  /// No description provided for @scmPatchTitleStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Select lines to stage'**
+  String get scmPatchTitleStage;
+
+  /// No description provided for @scmPatchTitleUnstage.
+  ///
+  /// In en, this message translates to:
+  /// **'Select lines to unstage'**
+  String get scmPatchTitleUnstage;
+
+  /// No description provided for @scmPatchSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get scmPatchSelectAll;
+
+  /// No description provided for @scmPatchClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get scmPatchClearSelection;
+
+  /// No description provided for @scmPatchSelectHunk.
+  ///
+  /// In en, this message translates to:
+  /// **'Select this block'**
+  String get scmPatchSelectHunk;
+
+  /// No description provided for @scmPatchRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get scmPatchRefresh;
+
+  /// No description provided for @scmPatchCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get scmPatchCancel;
+
+  /// No description provided for @scmPatchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmPatchClose;
+
+  /// No description provided for @scmPatchApplyStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage selected'**
+  String get scmPatchApplyStage;
+
+  /// No description provided for @scmPatchApplyUnstage.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage selected'**
+  String get scmPatchApplyUnstage;
+
+  /// No description provided for @scmPatchLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading changes…'**
+  String get scmPatchLoading;
+
+  /// No description provided for @scmPatchLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this file\'s changes'**
+  String get scmPatchLoadFailed;
+
+  /// No description provided for @scmPatchUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be staged line by line'**
+  String get scmPatchUnsupported;
+
+  /// No description provided for @scmPatchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No selectable changes in this file'**
+  String get scmPatchEmpty;
+
+  /// No description provided for @scmPatchStale.
+  ///
+  /// In en, this message translates to:
+  /// **'This file changed since it was loaded. Refresh and try again.'**
+  String get scmPatchStale;
+
+  /// No description provided for @scmPatchApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply the selected lines'**
+  String get scmPatchApplyFailed;
+
+  /// No description provided for @scmRemoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote branches'**
+  String get scmRemoteTitle;
+
+  /// No description provided for @scmRemoteSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search remotes or branches'**
+  String get scmRemoteSearchHint;
+
+  /// No description provided for @scmRemoteRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get scmRemoteRefresh;
+
+  /// No description provided for @scmRemoteClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmRemoteClose;
+
+  /// No description provided for @scmRemoteRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get scmRemoteRetry;
+
+  /// No description provided for @scmRemoteLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load branches for this repository.'**
+  String get scmRemoteLoadFailed;
+
+  /// No description provided for @scmRemoteActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation could not be completed.'**
+  String get scmRemoteActionFailed;
+
+  /// No description provided for @scmRemoteStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The repository changed. Reloaded — review and try again.'**
+  String get scmRemoteStale;
+
+  /// No description provided for @scmRemoteCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get scmRemoteCancel;
+
+  /// No description provided for @scmRemoteSectionRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote branches'**
+  String get scmRemoteSectionRemote;
+
+  /// No description provided for @scmRemoteSectionLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local branches'**
+  String get scmRemoteSectionLocal;
+
+  /// No description provided for @scmRemoteSectionPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish current branch'**
+  String get scmRemoteSectionPublish;
+
+  /// No description provided for @scmRemoteFetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch'**
+  String get scmRemoteFetch;
+
+  /// No description provided for @scmRemoteFetchConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates the remote-tracking branches of this remote only. Local branches, staged changes and history are untouched.'**
+  String get scmRemoteFetchConfirmBody;
+
+  /// No description provided for @scmRemoteCheckout.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkout'**
+  String get scmRemoteCheckout;
+
+  /// No description provided for @scmRemoteCheckoutConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and switch to a tracking branch?'**
+  String get scmRemoteCheckoutConfirmTitle;
+
+  /// No description provided for @scmRemoteCheckoutConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Creates a new local branch tracking this remote branch and switches to it. An existing local branch is never overwritten.'**
+  String get scmRemoteCheckoutConfirmBody;
+
+  /// No description provided for @scmRemoteLocalBranchName.
+  ///
+  /// In en, this message translates to:
+  /// **'Local branch name'**
+  String get scmRemoteLocalBranchName;
+
+  /// No description provided for @scmRemoteSetUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'Set upstream'**
+  String get scmRemoteSetUpstream;
+
+  /// No description provided for @scmRemoteSetUpstreamTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set upstream'**
+  String get scmRemoteSetUpstreamTitle;
+
+  /// No description provided for @scmRemoteSetUpstreamConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Points this local branch at the chosen remote branch as its upstream. Nothing is pushed or merged.'**
+  String get scmRemoteSetUpstreamConfirmBody;
+
+  /// No description provided for @scmRemoteUnsetUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'Unset upstream'**
+  String get scmRemoteUnsetUpstream;
+
+  /// No description provided for @scmRemoteUnsetUpstreamConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes the upstream configuration from this local branch. Nothing else changes.'**
+  String get scmRemoteUnsetUpstreamConfirmBody;
+
+  /// No description provided for @scmRemotePublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get scmRemotePublish;
+
+  /// No description provided for @scmRemotePublishTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish current branch'**
+  String get scmRemotePublishTitle;
+
+  /// No description provided for @scmRemotePublishConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pushes the current branch to this remote and sets its upstream. Never forced: if the remote branch cannot be fast-forwarded, the push is rejected and nothing changes.'**
+  String get scmRemotePublishConfirmBody;
+
+  /// No description provided for @scmRemoteCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get scmRemoteCurrent;
+
+  /// No description provided for @scmRemoteCurrentBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Current branch'**
+  String get scmRemoteCurrentBranch;
+
+  /// No description provided for @scmRemoteNoUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'No upstream'**
+  String get scmRemoteNoUpstream;
+
+  /// No description provided for @scmRemoteDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'Detached HEAD — checkout a branch to publish.'**
+  String get scmRemoteDetached;
+
+  /// No description provided for @scmRemoteNoRemotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No remotes configured.'**
+  String get scmRemoteNoRemotes;
+
+  /// No description provided for @scmRemoteNoBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No branches match the search.'**
+  String get scmRemoteNoBranches;
+
+  /// No description provided for @scmRemoteNoLocalBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No local branches match the search.'**
+  String get scmRemoteNoLocalBranches;
+
+  /// No description provided for @scmRemoteErrInvalidRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'This repository path is unavailable.'**
+  String get scmRemoteErrInvalidRoot;
+
+  /// No description provided for @scmRemoteErrNotRepository.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is not a Git repository.'**
+  String get scmRemoteErrNotRepository;
+
+  /// No description provided for @scmRemoteErrInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'This branch or remote name is not valid.'**
+  String get scmRemoteErrInvalidName;
+
+  /// No description provided for @scmRemoteErrNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a branch name.'**
+  String get scmRemoteErrNameRequired;
+
+  /// No description provided for @scmRemoteErrNoSuchRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'That remote no longer exists.'**
+  String get scmRemoteErrNoSuchRemote;
+
+  /// No description provided for @scmRemoteErrNoSuchRemoteBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'That remote branch no longer exists.'**
+  String get scmRemoteErrNoSuchRemoteBranch;
+
+  /// No description provided for @scmRemoteErrLocalBranchExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A local branch with this name already exists. Choose another name.'**
+  String get scmRemoteErrLocalBranchExists;
+
+  /// No description provided for @scmRemoteErrNoSuchLocalBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'That local branch no longer exists.'**
+  String get scmRemoteErrNoSuchLocalBranch;
+
+  /// No description provided for @scmRemoteErrNoUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'This branch has no upstream to remove.'**
+  String get scmRemoteErrNoUpstream;
+
+  /// No description provided for @scmRemoteErrDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'A detached HEAD cannot be published.'**
+  String get scmRemoteErrDetached;
+
+  /// No description provided for @scmOpenConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve conflicts'**
+  String get scmOpenConflicts;
+
+  /// No description provided for @scmOpenStash.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage stashes'**
+  String get scmOpenStash;
+
+  /// No description provided for @scmOpenRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Cherry-pick or revert'**
+  String get scmOpenRevision;
+
+  /// No description provided for @scmOpenInspect.
+  ///
+  /// In en, this message translates to:
+  /// **'Review changes with Pi'**
+  String get scmOpenInspect;
+
+  /// No description provided for @scmOpenPullRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub pull requests'**
+  String get scmOpenPullRequests;
+
+  /// No description provided for @scmInspectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI code review'**
+  String get scmInspectTitle;
+
+  /// No description provided for @scmInspectScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Review scope'**
+  String get scmInspectScopeLabel;
+
+  /// No description provided for @scmInspectScopeStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged changes'**
+  String get scmInspectScopeStaged;
+
+  /// No description provided for @scmInspectScopeUnstaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstaged changes'**
+  String get scmInspectScopeUnstaged;
+
+  /// No description provided for @scmInspectPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading local changes…'**
+  String get scmInspectPreparing;
+
+  /// No description provided for @scmInspectRiskNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been sent yet. Reviewing passes the text above to your local Pi CLI and its configured model provider, and the reply stays in this dialog.'**
+  String get scmInspectRiskNotice;
+
+  /// No description provided for @scmInspectGenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewing with Pi…'**
+  String get scmInspectGenerating;
+
+  /// No description provided for @scmInspectPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Text to be sent'**
+  String get scmInspectPendingTitle;
+
+  /// No description provided for @scmInspectSystemPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'System prompt'**
+  String get scmInspectSystemPromptLabel;
+
+  /// No description provided for @scmInspectPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt (sent on stdin)'**
+  String get scmInspectPromptLabel;
+
+  /// No description provided for @scmInspectIncludedFilesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Included files'**
+  String get scmInspectIncludedFilesLabel;
+
+  /// No description provided for @scmInspectSkippedSensitiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped sensitive files'**
+  String get scmInspectSkippedSensitiveLabel;
+
+  /// No description provided for @scmInspectTruncatedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The diff was truncated to fit the size limit.'**
+  String get scmInspectTruncatedNotice;
+
+  /// No description provided for @scmInspectRedactedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret-looking lines were redacted before sending.'**
+  String get scmInspectRedactedNotice;
+
+  /// No description provided for @scmInspectStaleDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'The local changes changed. Refresh the preview before sending.'**
+  String get scmInspectStaleDiff;
+
+  /// No description provided for @scmInspectConsentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree to send the text above to the local Pi CLI'**
+  String get scmInspectConsentLabel;
+
+  /// No description provided for @scmInspectStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start review'**
+  String get scmInspectStart;
+
+  /// No description provided for @scmInspectCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get scmInspectCancel;
+
+  /// No description provided for @scmInspectClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmInspectClose;
+
+  /// No description provided for @scmInspectRefreshPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh preview'**
+  String get scmInspectRefreshPreview;
+
+  /// No description provided for @scmInspectRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get scmInspectRetry;
+
+  /// No description provided for @scmInspectRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Review again'**
+  String get scmInspectRegenerate;
+
+  /// No description provided for @scmInspectCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy review'**
+  String get scmInspectCopy;
+
+  /// No description provided for @scmInspectCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Review copied.'**
+  String get scmInspectCopied;
+
+  /// No description provided for @scmInspectResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review result'**
+  String get scmInspectResultTitle;
+
+  /// No description provided for @scmInspectReadOnlyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only review: the reply is only shown and copied here. Nothing is applied, executed, committed, or posted anywhere.'**
+  String get scmInspectReadOnlyNotice;
+
+  /// No description provided for @scmInspectNoFindings.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable review content was returned.'**
+  String get scmInspectNoFindings;
+
+  /// No description provided for @scmInspectNoChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'No local changes to review in this scope.'**
+  String get scmInspectNoChanges;
+
+  /// No description provided for @scmInspectAllFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Every change was filtered out as sensitive.'**
+  String get scmInspectAllFiltered;
+
+  /// No description provided for @scmInspectUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the local changes.'**
+  String get scmInspectUnreadable;
+
+  /// No description provided for @scmInspectPiUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Pi CLI was not found. Install Pi or add it to PATH.'**
+  String get scmInspectPiUnavailable;
+
+  /// No description provided for @scmInspectTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The review request timed out. Nothing was changed.'**
+  String get scmInspectTimedOut;
+
+  /// No description provided for @scmInspectCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Review cancelled.'**
+  String get scmInspectCancelled;
+
+  /// No description provided for @scmInspectEmptyResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The model returned an empty review.'**
+  String get scmInspectEmptyResponse;
+
+  /// No description provided for @scmInspectRepoChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The repository changed. This dialog is no longer valid.'**
+  String get scmInspectRepoChanged;
+
+  /// No description provided for @scmInspectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the review.'**
+  String get scmInspectFailed;
+
+  /// No description provided for @scmPhonePatchLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Select lines'**
+  String get scmPhonePatchLines;
+
+  /// No description provided for @scmPhoneStageLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage selected lines'**
+  String get scmPhoneStageLines;
+
+  /// No description provided for @scmPhoneUnstageLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage selected lines'**
+  String get scmPhoneUnstageLines;
+
+  /// No description provided for @scmPhonePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get scmPhonePreview;
+
+  /// No description provided for @scmPhonePreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Patch preview'**
+  String get scmPhonePreviewTitle;
+
+  /// No description provided for @scmPhonePreviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This selection cannot be applied line by line. Select whole blocks instead.'**
+  String get scmPhonePreviewFailed;
+
+  /// No description provided for @scmPhoneSelectedLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected lines'**
+  String get scmPhoneSelectedLines;
+
+  /// No description provided for @scmPhoneConfirmStageLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage the selected lines of this file?'**
+  String get scmPhoneConfirmStageLines;
+
+  /// No description provided for @scmPhoneConfirmUnstageLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage the selected lines of this file?'**
+  String get scmPhoneConfirmUnstageLines;
+
+  /// No description provided for @scmPhonePatchStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection expired. The diff was reloaded — select the lines again.'**
+  String get scmPhonePatchStale;
+
+  /// No description provided for @scmPhonePatchApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected lines applied.'**
+  String get scmPhonePatchApplied;
+
+  /// No description provided for @scmPhonePatchUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be staged line by line.'**
+  String get scmPhonePatchUnsupported;
+
+  /// No description provided for @scmPhonePatchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No selectable changes in this file.'**
+  String get scmPhonePatchEmpty;
+
+  /// No description provided for @scmPhoneNoLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one line.'**
+  String get scmPhoneNoLines;
+
+  /// No description provided for @scmPhoneTooManyLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many lines selected.'**
+  String get scmPhoneTooManyLines;
+
+  /// No description provided for @scmPrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub pull requests'**
+  String get scmPrTitle;
+
+  /// No description provided for @scmPrRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get scmPrRefresh;
+
+  /// No description provided for @scmPrClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmPrClose;
+
+  /// No description provided for @scmPrRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get scmPrRetry;
+
+  /// No description provided for @scmPrCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get scmPrCancel;
+
+  /// No description provided for @scmPrLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load pull requests'**
+  String get scmPrLoadFailed;
+
+  /// No description provided for @scmPrEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No open pull requests'**
+  String get scmPrEmpty;
+
+  /// No description provided for @scmPrRepoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository'**
+  String get scmPrRepoLabel;
+
+  /// No description provided for @scmPrBaseBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Base branch'**
+  String get scmPrBaseBranch;
+
+  /// No description provided for @scmPrHeadBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Head branch'**
+  String get scmPrHeadBranch;
+
+  /// No description provided for @scmPrHeadCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Head commit'**
+  String get scmPrHeadCommit;
+
+  /// No description provided for @scmPrTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get scmPrTitleLabel;
+
+  /// No description provided for @scmPrBodyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get scmPrBodyLabel;
+
+  /// No description provided for @scmPrDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get scmPrDraft;
+
+  /// No description provided for @scmPrCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create pull request'**
+  String get scmPrCreate;
+
+  /// No description provided for @scmPrCreateConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create pull request?'**
+  String get scmPrCreateConfirmTitle;
+
+  /// No description provided for @scmPrCreateConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A pull request will be created on GitHub for this repository.'**
+  String get scmPrCreateConfirmBody;
+
+  /// No description provided for @scmPrCreateSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get scmPrCreateSubmit;
+
+  /// No description provided for @scmPrSelectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a pull request to view its details'**
+  String get scmPrSelectHint;
+
+  /// No description provided for @scmPrLoadingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading pull request…'**
+  String get scmPrLoadingDetail;
+
+  /// No description provided for @scmPrDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Diff'**
+  String get scmPrDiff;
+
+  /// No description provided for @scmPrDiffEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No diff available'**
+  String get scmPrDiffEmpty;
+
+  /// No description provided for @scmPrAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get scmPrAuthor;
+
+  /// No description provided for @scmPrStateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get scmPrStateOpen;
+
+  /// No description provided for @scmPrChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed files'**
+  String get scmPrChanges;
+
+  /// No description provided for @scmPrReviewComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get scmPrReviewComment;
+
+  /// No description provided for @scmPrReviewApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get scmPrReviewApprove;
+
+  /// No description provided for @scmPrReviewRequestChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Request changes'**
+  String get scmPrReviewRequestChanges;
+
+  /// No description provided for @scmPrReviewBodyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Review comment'**
+  String get scmPrReviewBodyLabel;
+
+  /// No description provided for @scmPrReviewConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit review for'**
+  String get scmPrReviewConfirmTitle;
+
+  /// No description provided for @scmPrReviewConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The review will be posted to GitHub.'**
+  String get scmPrReviewConfirmBody;
+
+  /// No description provided for @scmPrMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get scmPrMerge;
+
+  /// No description provided for @scmPrMergeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge pull request'**
+  String get scmPrMergeConfirmTitle;
+
+  /// No description provided for @scmPrMergeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The pull request will be merged on GitHub at the shown head commit.'**
+  String get scmPrMergeConfirmBody;
+
+  /// No description provided for @scmPrMergeMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge method'**
+  String get scmPrMergeMethod;
+
+  /// No description provided for @scmPrMergeMethodMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge commit'**
+  String get scmPrMergeMethodMerge;
+
+  /// No description provided for @scmPrMergeMethodSquash.
+  ///
+  /// In en, this message translates to:
+  /// **'Squash'**
+  String get scmPrMergeMethodSquash;
+
+  /// No description provided for @scmPrMergeMethodRebase.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebase'**
+  String get scmPrMergeMethodRebase;
+
+  /// No description provided for @scmPrStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The repository or pull request changed. Reloaded.'**
+  String get scmPrStale;
+
+  /// No description provided for @scmPrActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The GitHub request failed'**
+  String get scmPrActionFailed;
+
+  /// No description provided for @scmPrErrInvalidRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository is open'**
+  String get scmPrErrInvalidRoot;
+
+  /// No description provided for @scmPrErrNotRepository.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is not a git repository'**
+  String get scmPrErrNotRepository;
+
+  /// No description provided for @scmPrErrGhUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub CLI (gh) is not installed'**
+  String get scmPrErrGhUnavailable;
+
+  /// No description provided for @scmPrErrNoGithubRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'This repository has no GitHub remote'**
+  String get scmPrErrNoGithubRepo;
+
+  /// No description provided for @scmPrErrInvalidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid pull request number'**
+  String get scmPrErrInvalidNumber;
+
+  /// No description provided for @scmPrErrInvalidBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid branch selection'**
+  String get scmPrErrInvalidBranch;
+
+  /// No description provided for @scmPrErrNotPushed.
+  ///
+  /// In en, this message translates to:
+  /// **'That branch has not been pushed yet'**
+  String get scmPrErrNotPushed;
+
+  /// No description provided for @scmPrErrNoBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a branch'**
+  String get scmPrErrNoBranch;
+
+  /// No description provided for @scmPrErrSameBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Base and head branches must differ'**
+  String get scmPrErrSameBranch;
+
+  /// No description provided for @scmPrErrTitleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a title'**
+  String get scmPrErrTitleRequired;
+
+  /// No description provided for @scmPrErrReviewBodyRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a review comment'**
+  String get scmPrErrReviewBodyRequired;
+
+  /// No description provided for @scmPrErrPrNotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'The pull request is no longer open'**
+  String get scmPrErrPrNotOpen;
+
+  /// No description provided for @scmPrErrInvalidHeadOid.
+  ///
+  /// In en, this message translates to:
+  /// **'The head commit is unknown'**
+  String get scmPrErrInvalidHeadOid;
+
+  /// No description provided for @scmRevisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cherry-pick or revert'**
+  String get scmRevisionTitle;
+
+  /// No description provided for @scmRevisionPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Cherry-pick'**
+  String get scmRevisionPick;
+
+  /// No description provided for @scmRevisionRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Revert'**
+  String get scmRevisionRevert;
+
+  /// No description provided for @scmRevisionSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by branch, SHA, author or subject'**
+  String get scmRevisionSearch;
+
+  /// No description provided for @scmRevisionRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest 30 commits per local branch. Select a commit to preview the operation.'**
+  String get scmRevisionRecent;
+
+  /// No description provided for @scmRevisionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching commits.'**
+  String get scmRevisionEmpty;
+
+  /// No description provided for @scmRevisionTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination'**
+  String get scmRevisionTarget;
+
+  /// No description provided for @scmRevisionSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected commit'**
+  String get scmRevisionSelected;
+
+  /// No description provided for @scmRevisionMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge commits are unsupported.'**
+  String get scmRevisionMerge;
+
+  /// No description provided for @scmRevisionDirty.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit or stash all changes, including untracked files, then refresh.'**
+  String get scmRevisionDirty;
+
+  /// No description provided for @scmRevisionBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Git operation or a multi-commit sequence is active. Finish it in the terminal, then refresh.'**
+  String get scmRevisionBlocked;
+
+  /// No description provided for @scmRevisionInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The commit is unavailable or its full SHA is invalid.'**
+  String get scmRevisionInvalid;
+
+  /// No description provided for @scmRevisionStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository or changes have moved. Refresh and review the operation again.'**
+  String get scmRevisionStale;
+
+  /// No description provided for @scmRevisionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Git could not complete the operation. Check repository status before trying again.'**
+  String get scmRevisionFailed;
+
+  /// No description provided for @scmRevisionSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation completed.'**
+  String get scmRevisionSuccess;
+
+  /// No description provided for @scmRevisionPending.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get scmRevisionPending;
+
+  /// No description provided for @scmRevisionConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve conflicts and stage the resolved files, then refresh to continue.'**
+  String get scmRevisionConflicts;
+
+  /// No description provided for @scmRevisionStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuing requires staged changes and no unstaged or untracked files. Check the index and refresh. Handle an empty result in the terminal.'**
+  String get scmRevisionStage;
+
+  /// No description provided for @scmRevisionResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get scmRevisionResume;
+
+  /// No description provided for @scmRevisionAbort.
+  ///
+  /// In en, this message translates to:
+  /// **'Abort'**
+  String get scmRevisionAbort;
+
+  /// No description provided for @scmRevisionPickEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply the selected changes on top of the destination HEAD as a new commit. Conflicts may pause the operation.'**
+  String get scmRevisionPickEffect;
+
+  /// No description provided for @scmRevisionRevertEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new commit that reverses the selected changes. The original commit stays in history. Conflicts may pause the operation.'**
+  String get scmRevisionRevertEffect;
+
+  /// No description provided for @scmRevisionResumeEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish this operation and commit all staged changes, including any unrelated edits, with the prepared Git message.'**
+  String get scmRevisionResumeEffect;
+
+  /// No description provided for @scmRevisionAbortEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the state before this operation. Git may discard staged changes, conflict resolutions and edits made during the operation. Save any work you need first.'**
+  String get scmRevisionAbortEffect;
+
+  /// No description provided for @scmRevisionImpact.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes to review'**
+  String get scmRevisionImpact;
+
+  /// No description provided for @scmRevisionNoDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'No file differences to show.'**
+  String get scmRevisionNoDiff;
+
+  /// No description provided for @scmRevisionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and run'**
+  String get scmRevisionConfirm;
+
+  /// No description provided for @scmRevisionBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get scmRevisionBack;
+
+  /// No description provided for @scmRevisionClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmRevisionClose;
+
+  /// No description provided for @scmRevisionRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get scmRevisionRefresh;
+
+  /// No description provided for @scmStashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Git Stash'**
+  String get scmStashTitle;
+
+  /// No description provided for @scmStashRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh stashes and changes'**
+  String get scmStashRefresh;
+
+  /// No description provided for @scmStashClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmStashClose;
+
+  /// No description provided for @scmStashBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to stashes'**
+  String get scmStashBack;
+
+  /// No description provided for @scmStashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No stashes in this repository'**
+  String get scmStashEmpty;
+
+  /// No description provided for @scmStashDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'View diff'**
+  String get scmStashDiff;
+
+  /// No description provided for @scmStashEmptyDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'No file differences to show'**
+  String get scmStashEmptyDiff;
+
+  /// No description provided for @scmStashMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash message (optional)'**
+  String get scmStashMessage;
+
+  /// No description provided for @scmStashUntracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Include untracked files'**
+  String get scmStashUntracked;
+
+  /// No description provided for @scmStashTrackedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave untracked files in place'**
+  String get scmStashTrackedOnly;
+
+  /// No description provided for @scmStashSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save stash'**
+  String get scmStashSave;
+
+  /// No description provided for @scmStashApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get scmStashApply;
+
+  /// No description provided for @scmStashPop.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop'**
+  String get scmStashPop;
+
+  /// No description provided for @scmStashDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete stash'**
+  String get scmStashDrop;
+
+  /// No description provided for @scmStashCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get scmStashCancel;
+
+  /// No description provided for @scmStashSaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Git will save staged and unstaged changes and remove the saved changes from this working tree. Included untracked files will also be removed. Ignored files stay in place.'**
+  String get scmStashSaveWarning;
+
+  /// No description provided for @scmStashApplyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge these changes into the current working tree and keep the stash. Conflicts may require manual resolution.'**
+  String get scmStashApplyWarning;
+
+  /// No description provided for @scmStashPopWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge these changes into the current working tree, then delete the stash on success. If conflicts occur, Git keeps the stash and may leave partial changes.'**
+  String get scmStashPopWarning;
+
+  /// No description provided for @scmStashDropWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete this stash without applying it? Its saved changes may be lost. This cannot be undone here.'**
+  String get scmStashDropWarning;
+
+  /// No description provided for @scmStashStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged'**
+  String get scmStashStaged;
+
+  /// No description provided for @scmStashUnstaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstaged tracked files'**
+  String get scmStashUnstaged;
+
+  /// No description provided for @scmStashNewFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Untracked'**
+  String get scmStashNewFiles;
+
+  /// No description provided for @scmStashDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'Detached HEAD'**
+  String get scmStashDetached;
+
+  /// No description provided for @scmStashFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Git could not complete the operation. Check the repository and refresh before continuing.'**
+  String get scmStashFailed;
+
+  /// No description provided for @scmStashStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The repository, changes or stash list changed. Review the current state before continuing.'**
+  String get scmStashStale;
+
+  /// No description provided for @scmStashConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve working tree conflicts and refresh before continuing.'**
+  String get scmStashConflicts;
+
+  /// No description provided for @scmStashNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No changes to stash with these options.'**
+  String get scmStashNothing;
+
+  /// No description provided for @scmStashInvalidMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a shorter, single-line message without control characters.'**
+  String get scmStashInvalidMessage;
+
+  /// No description provided for @scmStashApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply did not finish. The stash was kept. Check for conflicts and partial changes before continuing.'**
+  String get scmStashApplyFailed;
+
+  /// No description provided for @scmStashKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied changes, but deletion was not confirmed. Check the stash list before applying again.'**
+  String get scmStashKept;
+
+  /// No description provided for @scmStashSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash saved'**
+  String get scmStashSaved;
+
+  /// No description provided for @scmStashApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes applied and stash kept'**
+  String get scmStashApplied;
+
+  /// No description provided for @scmStashPopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes applied and stash deleted'**
+  String get scmStashPopped;
+
+  /// No description provided for @scmStashDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash deleted'**
+  String get scmStashDropped;
+
+  /// No description provided for @scmConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve merge conflicts'**
+  String get scmConflictTitle;
+
+  /// No description provided for @scmConflictReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload conflicts'**
+  String get scmConflictReload;
+
+  /// No description provided for @scmConflictClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get scmConflictClose;
+
+  /// No description provided for @scmConflictNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No unmerged files remain.'**
+  String get scmConflictNone;
+
+  /// No description provided for @scmConflictUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the terminal for this conflict. The editor supports local three-way text conflicts at the same path. Check for renames, deletions, links or custom merge rules.'**
+  String get scmConflictUnsupported;
+
+  /// No description provided for @scmConflictInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Only UTF-8 text up to 512 KiB is supported. Check for binary content or use the terminal.'**
+  String get scmConflictInvalid;
+
+  /// No description provided for @scmConflictStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not safely save. Check the repository, file and index, then reload. Copy any edits you want to keep first.'**
+  String get scmConflictStale;
+
+  /// No description provided for @scmConflictUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'The result was written but staging could not be verified. Check the file and Git status in the terminal before continuing.'**
+  String get scmConflictUnverified;
+
+  /// No description provided for @scmConflictSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution saved and staged. No commit was created.'**
+  String get scmConflictSaved;
+
+  /// No description provided for @scmConflictResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit result'**
+  String get scmConflictResult;
+
+  /// No description provided for @scmConflictWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Original working file'**
+  String get scmConflictWorking;
+
+  /// No description provided for @scmConflictBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Base'**
+  String get scmConflictBase;
+
+  /// No description provided for @scmConflictOurs.
+  ///
+  /// In en, this message translates to:
+  /// **'Current (ours)'**
+  String get scmConflictOurs;
+
+  /// No description provided for @scmConflictTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming (theirs)'**
+  String get scmConflictTheirs;
+
+  /// No description provided for @scmConflictBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict'**
+  String get scmConflictBlock;
+
+  /// No description provided for @scmConflictPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous conflict'**
+  String get scmConflictPrevious;
+
+  /// No description provided for @scmConflictNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next conflict'**
+  String get scmConflictNext;
+
+  /// No description provided for @scmConflictTakeOurs.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current'**
+  String get scmConflictTakeOurs;
+
+  /// No description provided for @scmConflictTakeTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Take incoming'**
+  String get scmConflictTakeTheirs;
+
+  /// No description provided for @scmConflictTakeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get scmConflictTakeBoth;
+
+  /// No description provided for @scmConflictManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the resolved text here'**
+  String get scmConflictManual;
+
+  /// No description provided for @scmConflictMarkers.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a side for each conflict or edit the result to remove all conflict markers.'**
+  String get scmConflictMarkers;
+
+  /// No description provided for @scmConflictReady.
+  ///
+  /// In en, this message translates to:
+  /// **'No conflict markers found. Review the result before saving.'**
+  String get scmConflictReady;
+
+  /// No description provided for @scmConflictPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview result'**
+  String get scmConflictPreview;
+
+  /// No description provided for @scmConflictConfirmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace this working file and stage it as resolved? This will not create a commit.'**
+  String get scmConflictConfirmHint;
+
+  /// No description provided for @scmConflictConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and stage'**
+  String get scmConflictConfirm;
+
+  /// No description provided for @scmConflictEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get scmConflictEmptyText;
+
+  /// No description provided for @scmConflictEmptyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This will empty the file and stage it without committing. Continue?'**
+  String get scmConflictEmptyWarning;
+
+  /// No description provided for @scmConflictCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get scmConflictCancel;
+
+  /// No description provided for @scmConflictDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard your unsaved resolution?'**
+  String get scmConflictDiscardTitle;
+
+  /// No description provided for @scmConflictDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard edits'**
+  String get scmConflictDiscard;
+
+  /// No description provided for @scmRevisionDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'Detached HEAD'**
+  String get scmRevisionDetached;
+
+  /// No description provided for @scmRevisionRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Git completed the operation, but the panel could not refresh. Check HEAD before starting another operation.'**
+  String get scmRevisionRefreshFailed;
 }
 
 class _AppLocalizationsDelegate

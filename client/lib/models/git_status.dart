@@ -48,6 +48,8 @@ class GitRepoStatus extends Equatable {
     required this.isRepository,
     this.branch,
     this.upstream,
+    this.headOid,
+    this.indexEntries = const [],
     this.ahead = 0,
     this.behind = 0,
     this.staged = const [],
@@ -64,6 +66,13 @@ class GitRepoStatus extends Equatable {
   /// Current branch name, or null when detached HEAD.
   final String? branch;
   final String? upstream;
+
+  /// Null for an unborn branch. Used to reject a stale command after checkout.
+  final String? headOid;
+
+  /// Porcelain index modes and blob IDs in [staged] order. A second `git add`
+  /// can change the content without changing the list of paths or badges.
+  final List<String> indexEntries;
   final int ahead;
   final int behind;
 
@@ -74,12 +83,17 @@ class GitRepoStatus extends Equatable {
   final List<GitFileChange> unstaged;
 
   bool get hasChanges => staged.isNotEmpty || unstaged.isNotEmpty;
+  bool get hasConflicts =>
+      unstaged.any((c) => c.kind == GitChangeKind.conflicted) ||
+      staged.any((c) => c.kind == GitChangeKind.conflicted);
 
   @override
   List<Object?> get props => [
     isRepository,
     branch,
     upstream,
+    headOid,
+    indexEntries,
     ahead,
     behind,
     ...staged,

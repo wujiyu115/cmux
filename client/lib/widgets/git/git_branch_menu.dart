@@ -31,6 +31,7 @@ class GitBranchSheet extends StatefulWidget {
     return showModalBottomSheet<GitBranchAction>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (_) => GitBranchSheet(branches: branches, current: current),
     );
   }
@@ -42,6 +43,7 @@ class GitBranchSheet extends StatefulWidget {
 class _GitBranchSheetState extends State<GitBranchSheet> {
   final _newBranchController = TextEditingController();
   var _creating = false;
+  String _query = '';
 
   @override
   void dispose() {
@@ -59,29 +61,50 @@ class _GitBranchSheetState extends State<GitBranchSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
+    final branches = widget.branches
+        .where((name) => name.toLowerCase().contains(_query))
+        .toList();
 
     return SafeArea(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 480),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Text(
-                l10n.gitSwitchBranch,
-                style: TpTextStyles.of(
-                  context,
-                ).mdSemibold,
+      child: Padding(
+        // Keep the sheet clear of the software keyboard on narrow phones.
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 480, maxWidth: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  l10n.gitSwitchBranch,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TpTextStyles.of(context).mdSemibold,
+                ),
               ),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final branch in widget.branches)
-                    ListTile(
+              if (!_creating && widget.branches.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TpInput(
+                    decoration: InputDecoration(
+                      hintText: l10n.searchQueryPlaceholder,
+                      prefixIcon: const Icon(Icons.search, size: 16),
+                    ),
+                    onChanged: (value) =>
+                        setState(() => _query = value.trim().toLowerCase()),
+                  ),
+                ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: branches.length,
+                  itemBuilder: (context, index) {
+                    final branch = branches[index];
+                    return ListTile(
                       leading: Icon(
                         branch == widget.current
                             ? Icons.check
@@ -91,48 +114,53 @@ class _GitBranchSheetState extends State<GitBranchSheet> {
                             ? cs.primary
                             : cs.onSurfaceVariant,
                       ),
-                      title: Text(branch),
+                      title: Text(
+                        branch,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onTap: branch == widget.current
                           ? null
-                          : () => Navigator.of(
-                              context,
-                            ).pop(GitBranchAction.checkout(branch)),
-                    ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            if (_creating)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 12, 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _newBranchController,
-                        autofocus: true,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          hintText: l10n.gitNewBranchHint,
-                        ),
-                        onSubmitted: (_) => _submitCreate(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: _submitCreate,
-                      child: Text(l10n.gitCreateBranch),
-                    ),
-                  ],
+                          : () =>
+                                Navigator.of(context)
+                                    .pop(GitBranchAction.checkout(branch)),
+                    );
+                  },
                 ),
-              )
-            else
-              ListTile(
-                leading: Icon(Icons.add, size: 18),
-                title: Text(l10n.gitCreateBranch),
-                onTap: () => setState(() => _creating = true),
               ),
-          ],
+              const Divider(height: 1),
+              if (_creating)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _newBranchController,
+                          autofocus: true,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: l10n.gitNewBranchHint,
+                          ),
+                          onSubmitted: (_) => _submitCreate(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _submitCreate,
+                        child: Text(l10n.gitCreateBranch),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ListTile(
+                  leading: Icon(Icons.add, size: 18),
+                  title: Text(l10n.gitCreateBranch),
+                  onTap: () => setState(() => _creating = true),
+                ),
+            ],
+          ),
         ),
       ),
     );

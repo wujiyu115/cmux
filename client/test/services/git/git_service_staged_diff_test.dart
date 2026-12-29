@@ -39,6 +39,11 @@ void main() {
       'diff',
       '--cached',
       '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      '--full-index',
     ]);
   });
 
@@ -52,5 +57,11 @@ void main() {
 
     expect(out.length, lessThan(big.length));
     expect(out, contains('diff truncated'));
+    final changed = GitService(
+      runner: LocalGitCommandRunner(
+        runner: _FakeRunner('${big.substring(1)}y').call,
+      ),
+    );
+    expect(await changed.stagedDiff('/repo', maxChars: 100), isNot(out));
   });
 }

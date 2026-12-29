@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
@@ -91,6 +94,41 @@ class LocalGitCommandRunner implements GitCommandRunner {
 
   @override
   Future<bool> get isAvailable async => (await _git) != null;
+
+  /// Interactive staging requires lossless UTF-8 and a pipe for patch data.
+  /// Stop reading large files before building the diff UI.
+  Future<String> runPatchCommand(
+    String dir,
+    List<String> args, {
+    String? input,
+    int maxBytes = 1024 * 1024,
+  }) async {
+    final git = await _git;
+    if (git == null) throw StateError('Git unavailable');
+    final process = await Process.start(git, _gitArgv(dir, args));
+    final timer = Timer(const Duration(seconds: 30), () => process.kill());
+    final bytes = BytesBuilder(copy: false);
+    try {
+      await Future.wait<void>([
+        process.stderr.drain<void>(),
+        process.stdout.forEach((chunk) {
+          if (bytes.length + chunk.length > maxBytes) {
+            process.kill();
+            throw const FormatException('Diff too large');
+          }
+          bytes.add(chunk);
+        }),
+        () async {
+          if (input != null) process.stdin.add(utf8.encode(input));
+          await process.stdin.close();
+        }(),
+      ]);
+      if (await process.exitCode != 0) throw StateError('Git patch failed');
+      return utf8.decode(bytes.takeBytes());
+    } finally {
+      timer.cancel();
+    }
+  }
 
   @override
   Future<GitCommandResult> runInDirectory(String dir, List<String> args) async {

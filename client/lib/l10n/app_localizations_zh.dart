@@ -5733,4 +5733,1181 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get portsVisibilityHint => '显示监听端口与 SSH 端口转发。';
+
+  @override
+  String get scmContinuous => '连续审阅所有文件';
+
+  @override
+  String get scmSingleFile => '仅查看选中文件';
+
+  @override
+  String get scmStatusChanged => '仓库状态已变，请核对刷新后的变更再操作。';
+
+  @override
+  String get scmDesktopTabLocal => '本地变更';
+
+  @override
+  String get scmDesktopTabCompare => '分支对比';
+
+  @override
+  String get scmDesktopTabHistory => '历史';
+
+  @override
+  String get scmDesktopUpstreamLabel => '跟踪分支';
+
+  @override
+  String get scmDesktopNoUpstream => '未设置上游';
+
+  @override
+  String get scmDesktopDetachedHead => '分离头指针';
+
+  @override
+  String get scmDesktopMoreActions => '更多操作';
+
+  @override
+  String get scmDesktopPublish => '发布分支';
+
+  @override
+  String get scmDesktopPullFastForward => '快进拉取';
+
+  @override
+  String get scmDesktopDiverged => '分叉需处理';
+
+  @override
+  String get scmDesktopDivergedHint => '本地与远程分支已分叉，请手动处理；不会自动合并或强推。';
+
+  @override
+  String get scmDesktopSynced => '已同步';
+
+  @override
+  String get scmDesktopResolveConflicts => '解决冲突';
+
+  @override
+  String get scmDesktopConflictHint => '存在冲突，请先解决后再提交。';
+
+  @override
+  String get scmDesktopCommitStaged => '提交已暂存';
+
+  @override
+  String get scmListSearchHint => '按文件或路径筛选';
+
+  @override
+  String get scmListSearchClear => '清除筛选';
+
+  @override
+  String get scmListGroupConflicts => '冲突';
+
+  @override
+  String get scmListGroupStaged => '已暂存';
+
+  @override
+  String get scmListGroupUnstaged => '未暂存';
+
+  @override
+  String get scmListGroupUntracked => '未跟踪';
+
+  @override
+  String get scmListNoMatches => '没有匹配的变更';
+
+  @override
+  String get scmListSelectedCount => '已选';
+
+  @override
+  String get scmListStageSelected => '暂存所选变更';
+
+  @override
+  String get scmListUnstageSelected => '取消暂存所选变更';
+
+  @override
+  String get scmListDiscardSelected => '丢弃所选变更';
+
+  @override
+  String get scmListClearSelection => '取消选择';
+
+  @override
+  String get scmListDiscardSelectedConfirmTitle => '丢弃所选变更？';
+
+  @override
+  String get scmListDiscardSelectedConfirmBody => '所选文件的全部更改将被丢弃，此操作无法撤销。';
+
+  @override
+  String get scmListConflictHint => '请先在编辑器中解决冲突，冲突文件不能直接暂存或丢弃';
+
+  @override
+  String get scmPAndMore => '…以及更多文件';
+
+  @override
+  String get scmPClearSelection => '清除';
+
+  @override
+  String get scmPCommitConfirm => '提交已暂存的更改？';
+
+  @override
+  String get scmPCommitDiffScope => '该提交引入的变更';
+
+  @override
+  String get scmPCommitFiles => '变更文件';
+
+  @override
+  String get scmPCommitFilesEmpty => '该提交没有变更文件。';
+
+  @override
+  String get scmPCommitMessageRequired => '请输入提交说明。';
+
+  @override
+  String get scmPCommitTooLong => '提交说明不能超过 4000 个字符。';
+
+  @override
+  String get scmPConflict => '合并冲突需在桌面端处理。';
+
+  @override
+  String get scmPConflicts => '仓库存在未解决的冲突，请在桌面端处理。';
+
+  @override
+  String get scmPDone => '操作完成';
+
+  @override
+  String get scmPHistory => '提交历史';
+
+  @override
+  String get scmPHistoryEmpty => '暂无提交记录。';
+
+  @override
+  String get scmPHistoryMore => '加载更多';
+
+  @override
+  String get scmPLegacyDiffScope => '整文件相对 HEAD（桌面端版本较旧）';
+
+  @override
+  String get scmPLegacyNotice => '桌面端版本较旧，仅支持暂存文件与整文件相对 HEAD 的差异。';
+
+  @override
+  String get scmPNoUpstream => '无上游分支';
+
+  @override
+  String get scmPNothingStaged => '提交前请先暂存更改。';
+
+  @override
+  String get scmPPullConfirmBody => '桌面端只会执行快进拉取。';
+
+  @override
+  String get scmPPullConfirmTitle => '拉取（仅快进）？';
+
+  @override
+  String get scmPPushConfirmBody => '将当前分支推送（不使用强推）。';
+
+  @override
+  String get scmPPushNeedsUpstream => '推送需要已有的上游分支，请在桌面端设置。';
+
+  @override
+  String get scmPRejected => '桌面端拒绝了该操作。';
+
+  @override
+  String get scmPSelected => '已选';
+
+  @override
+  String get scmPStageSelected => '暂存所选';
+
+  @override
+  String get scmPStageSelectedConfirm => '暂存所选文件？';
+
+  @override
+  String get scmPStagedDiffScope => '已暂存变更（暂存区对比 HEAD）';
+
+  @override
+  String get scmPStale => '状态已过期，已刷新，请重新确认后再操作。';
+
+  @override
+  String get scmPStaleRead => '状态已过期，请刷新后继续。';
+
+  @override
+  String get scmPTruncatedDiff => '差异内容已截断。';
+
+  @override
+  String get scmPTruncatedList => '文件列表已截断。';
+
+  @override
+  String get scmPUnstageSelected => '取消暂存所选';
+
+  @override
+  String get scmPUnstageSelectedConfirm => '取消暂存所选文件？';
+
+  @override
+  String get scmPUnstagedDiffScope => '工作区变更（对比暂存区）';
+
+  @override
+  String get scmPUnsupported => '桌面端版本不支持该操作。';
+
+  @override
+  String get scmPUpstream => '上游分支';
+
+  @override
+  String get scmReviewCombinedTitle => '审阅变更';
+
+  @override
+  String get scmReviewStageFile => '暂存文件';
+
+  @override
+  String get scmReviewUnstageFile => '取消暂存文件';
+
+  @override
+  String get scmReviewSelectFile => '选择文件查看差异';
+
+  @override
+  String get scmReviewDiffLoadFailed => '无法加载此差异';
+
+  @override
+  String get scmReviewRetry => '重试';
+
+  @override
+  String get scmReviewHistoryTitle => '提交历史';
+
+  @override
+  String get scmReviewCompareTitle => '分支对比';
+
+  @override
+  String get scmReviewHistoryEmpty => '暂无提交';
+
+  @override
+  String get scmReviewHistoryFailed => '无法加载提交历史';
+
+  @override
+  String get scmReviewCompareFailed => '无法对比分支';
+
+  @override
+  String get scmReviewLoadMore => '加载更多';
+
+  @override
+  String get scmReviewLoadingMore => '加载中…';
+
+  @override
+  String get scmReviewSelectCommit => '选择一次提交查看变更';
+
+  @override
+  String get scmReviewCompareBaseLabel => '基线分支';
+
+  @override
+  String get scmReviewCompareEmpty => '与基线分支没有差异';
+
+  @override
+  String get scmReviewNoBaseBranch => '没有可对比的基线分支';
+
+  @override
+  String get scmAiTitle => 'AI 生成提交说明';
+
+  @override
+  String get scmAiGenerate => '生成';
+
+  @override
+  String get scmAiGenerating => '正在用 Pi 生成提交说明…';
+
+  @override
+  String get scmAiCancel => '取消';
+
+  @override
+  String get scmAiClose => '关闭';
+
+  @override
+  String get scmAiApply => '应用到草稿';
+
+  @override
+  String get scmAiRegenerate => '重新生成';
+
+  @override
+  String get scmAiRetry => '重试';
+
+  @override
+  String get scmAiRefreshPreview => '刷新预览';
+
+  @override
+  String get scmAiPreparing => '正在读取已暂存内容…';
+
+  @override
+  String get scmAiPreviewTitle => '将发送给模型的文本';
+
+  @override
+  String get scmAiSystemPromptLabel => '系统提示词';
+
+  @override
+  String get scmAiPromptLabel => '提示词（通过标准输入发送）';
+
+  @override
+  String get scmAiIncludedFilesLabel => '包含的文件';
+
+  @override
+  String get scmAiSkippedSensitiveLabel => '已跳过的敏感文件';
+
+  @override
+  String get scmAiRiskNotice =>
+      '尚未发送任何内容。点击生成后会通过本机已安装的 Pi CLI 及其配置的模型服务商发送上面的文本，这段差异内容将离开本机。Pi 以无会话、无工具、无扩展、无项目上下文的方式运行。';
+
+  @override
+  String get scmAiTruncatedNotice => '差异内容超出大小限制，已截断。';
+
+  @override
+  String get scmAiRedactedNotice => '疑似密钥的行已在发送前脱敏。';
+
+  @override
+  String get scmAiResultLabel => '生成结果（可编辑）';
+
+  @override
+  String get scmAiNoAutoCommitNotice => '应用只会写入提交草稿，不会自动提交。';
+
+  @override
+  String get scmAiApplied => '已应用到提交草稿。';
+
+  @override
+  String get scmAiStaleStaged => '已暂存内容已变化，请刷新预览后重新生成。';
+
+  @override
+  String get scmAiRepoChanged => '仓库已切换，当前窗口已失效。';
+
+  @override
+  String get scmAiNoStagedChanges => '没有可用于生成说明的已暂存更改。';
+
+  @override
+  String get scmAiPiUnavailable => '未找到 Pi CLI，请先安装或将其加入 PATH。';
+
+  @override
+  String get scmAiTimedOut => '模型请求超时，未做任何更改。';
+
+  @override
+  String get scmAiCancelled => '已取消生成。';
+
+  @override
+  String get scmAiEmptyResponse => '模型返回了空内容。';
+
+  @override
+  String get scmAiFailed => '生成提交说明失败。';
+
+  @override
+  String get scmAiLoadFailed => '读取已暂存内容失败。';
+
+  @override
+  String get scmAiDraftChangedTitle => '提交草稿已改动';
+
+  @override
+  String get scmAiDraftChangedBody => '打开本窗口后提交草稿已被修改，是否用生成结果替换？';
+
+  @override
+  String get scmAiDraftReplace => '替换草稿';
+
+  @override
+  String get scmAiDraftKeep => '保留草稿';
+
+  @override
+  String get scmManageRemotes => '管理远程分支';
+
+  @override
+  String get scmSuggestMessage => '使用 Pi 生成提交说明';
+
+  @override
+  String get scmSelectStage => '按块或按行暂存';
+
+  @override
+  String get scmSelectUnstage => '按块或按行取消暂存';
+
+  @override
+  String get scmPatchTitleStage => '选择要暂存的行';
+
+  @override
+  String get scmPatchTitleUnstage => '选择要取消暂存的行';
+
+  @override
+  String get scmPatchSelectAll => '全选';
+
+  @override
+  String get scmPatchClearSelection => '清空';
+
+  @override
+  String get scmPatchSelectHunk => '选择此块';
+
+  @override
+  String get scmPatchRefresh => '刷新';
+
+  @override
+  String get scmPatchCancel => '取消';
+
+  @override
+  String get scmPatchClose => '关闭';
+
+  @override
+  String get scmPatchApplyStage => '暂存所选';
+
+  @override
+  String get scmPatchApplyUnstage => '取消暂存所选';
+
+  @override
+  String get scmPatchLoading => '正在加载改动…';
+
+  @override
+  String get scmPatchLoadFailed => '无法加载该文件的改动';
+
+  @override
+  String get scmPatchUnsupported => '该文件不支持按行暂存';
+
+  @override
+  String get scmPatchEmpty => '该文件没有可选择的改动';
+
+  @override
+  String get scmPatchStale => '文件内容已变化，请刷新后重试。';
+
+  @override
+  String get scmPatchApplyFailed => '无法应用所选行';
+
+  @override
+  String get scmRemoteTitle => '远程分支';
+
+  @override
+  String get scmRemoteSearchHint => '搜索远端或分支';
+
+  @override
+  String get scmRemoteRefresh => '刷新';
+
+  @override
+  String get scmRemoteClose => '关闭';
+
+  @override
+  String get scmRemoteRetry => '重试';
+
+  @override
+  String get scmRemoteLoadFailed => '无法加载该仓库的分支。';
+
+  @override
+  String get scmRemoteActionFailed => '操作未能完成。';
+
+  @override
+  String get scmRemoteStale => '仓库状态已变化，已重新加载，请确认后再试。';
+
+  @override
+  String get scmRemoteCancel => '取消';
+
+  @override
+  String get scmRemoteSectionRemote => '远端分支';
+
+  @override
+  String get scmRemoteSectionLocal => '本地分支';
+
+  @override
+  String get scmRemoteSectionPublish => '发布当前分支';
+
+  @override
+  String get scmRemoteFetch => '获取';
+
+  @override
+  String get scmRemoteFetchConfirmBody => '只更新该远端的远端跟踪分支，不会改动本地分支、暂存区或历史。';
+
+  @override
+  String get scmRemoteCheckout => '检出';
+
+  @override
+  String get scmRemoteCheckoutConfirmTitle => '创建并切换到跟踪分支？';
+
+  @override
+  String get scmRemoteCheckoutConfirmBody =>
+      '会新建一个跟踪该远端分支的本地分支并切换过去，不会覆盖已有本地分支。';
+
+  @override
+  String get scmRemoteLocalBranchName => '本地分支名';
+
+  @override
+  String get scmRemoteSetUpstream => '设置上游';
+
+  @override
+  String get scmRemoteSetUpstreamTitle => '设置上游';
+
+  @override
+  String get scmRemoteSetUpstreamConfirmBody => '把所选远端分支设为该本地分支的上游，不会推送或合并内容。';
+
+  @override
+  String get scmRemoteUnsetUpstream => '取消上游';
+
+  @override
+  String get scmRemoteUnsetUpstreamConfirmBody => '移除该本地分支的上游配置，其他内容保持不变。';
+
+  @override
+  String get scmRemotePublish => '发布';
+
+  @override
+  String get scmRemotePublishTitle => '发布当前分支';
+
+  @override
+  String get scmRemotePublishConfirmBody =>
+      '把当前分支推送到该远端并设置上游。绝不强推：若远端分支无法快进，推送会被拒绝，不会发生改动。';
+
+  @override
+  String get scmRemoteCurrent => '当前';
+
+  @override
+  String get scmRemoteCurrentBranch => '当前分支';
+
+  @override
+  String get scmRemoteNoUpstream => '无上游';
+
+  @override
+  String get scmRemoteDetached => '处于分离头指针——请先检出分支再发布。';
+
+  @override
+  String get scmRemoteNoRemotes => '未配置远端。';
+
+  @override
+  String get scmRemoteNoBranches => '没有匹配的分支。';
+
+  @override
+  String get scmRemoteNoLocalBranches => '没有匹配的本地分支。';
+
+  @override
+  String get scmRemoteErrInvalidRoot => '该仓库路径不可用。';
+
+  @override
+  String get scmRemoteErrNotRepository => '该目录不是 Git 仓库。';
+
+  @override
+  String get scmRemoteErrInvalidName => '该分支名或远端名不合法。';
+
+  @override
+  String get scmRemoteErrNameRequired => '请输入分支名。';
+
+  @override
+  String get scmRemoteErrNoSuchRemote => '该远端已不存在。';
+
+  @override
+  String get scmRemoteErrNoSuchRemoteBranch => '该远端分支已不存在。';
+
+  @override
+  String get scmRemoteErrLocalBranchExists => '同名本地分支已存在，请换一个名字。';
+
+  @override
+  String get scmRemoteErrNoSuchLocalBranch => '该本地分支已不存在。';
+
+  @override
+  String get scmRemoteErrNoUpstream => '该分支没有可取消的上游。';
+
+  @override
+  String get scmRemoteErrDetached => '分离头指针无法发布。';
+
+  @override
+  String get scmOpenConflicts => '解决冲突';
+
+  @override
+  String get scmOpenStash => '管理储藏（Stash）';
+
+  @override
+  String get scmOpenRevision => '拣选或还原提交';
+
+  @override
+  String get scmOpenInspect => '使用 Pi 审阅代码';
+
+  @override
+  String get scmOpenPullRequests => 'GitHub 拉取请求';
+
+  @override
+  String get scmInspectTitle => 'AI 代码审阅';
+
+  @override
+  String get scmInspectScopeLabel => '审阅范围';
+
+  @override
+  String get scmInspectScopeStaged => '已暂存更改';
+
+  @override
+  String get scmInspectScopeUnstaged => '未暂存更改';
+
+  @override
+  String get scmInspectPreparing => '正在读取本地更改…';
+
+  @override
+  String get scmInspectRiskNotice =>
+      '尚未发送任何内容。开始审阅会将以上文本发送给本地 Pi CLI 及其配置的模型提供方，回复只保留在此对话框中。';
+
+  @override
+  String get scmInspectGenerating => '正在使用 Pi 审阅…';
+
+  @override
+  String get scmInspectPendingTitle => '待发送内容';
+
+  @override
+  String get scmInspectSystemPromptLabel => '系统提示词';
+
+  @override
+  String get scmInspectPromptLabel => '提示词（通过标准输入发送）';
+
+  @override
+  String get scmInspectIncludedFilesLabel => '包含的文件';
+
+  @override
+  String get scmInspectSkippedSensitiveLabel => '已跳过的敏感文件';
+
+  @override
+  String get scmInspectTruncatedNotice => '差异已按大小限制截断。';
+
+  @override
+  String get scmInspectRedactedNotice => '发送前已对疑似密钥的行进行脱敏。';
+
+  @override
+  String get scmInspectStaleDiff => '本地更改已发生变化，发送前请刷新预览。';
+
+  @override
+  String get scmInspectConsentLabel => '我同意将以上内容发送给本地 Pi CLI';
+
+  @override
+  String get scmInspectStart => '开始审阅';
+
+  @override
+  String get scmInspectCancel => '取消';
+
+  @override
+  String get scmInspectClose => '关闭';
+
+  @override
+  String get scmInspectRefreshPreview => '刷新预览';
+
+  @override
+  String get scmInspectRetry => '重试';
+
+  @override
+  String get scmInspectRegenerate => '重新生成';
+
+  @override
+  String get scmInspectCopy => '复制结果';
+
+  @override
+  String get scmInspectCopied => '审阅结果已复制。';
+
+  @override
+  String get scmInspectResultTitle => '审阅结果';
+
+  @override
+  String get scmInspectReadOnlyNotice =>
+      '只读审阅：回复仅在此显示和复制，不会应用、执行、提交或发送到任何外部系统。';
+
+  @override
+  String get scmInspectNoFindings => '未返回可阅读的审阅内容。';
+
+  @override
+  String get scmInspectNoChanges => '此范围内没有可审阅的本地更改。';
+
+  @override
+  String get scmInspectAllFiltered => '所有更改均因敏感内容被过滤。';
+
+  @override
+  String get scmInspectUnreadable => '无法读取本地更改。';
+
+  @override
+  String get scmInspectPiUnavailable => '未找到 Pi CLI，请安装 Pi 或将其加入 PATH。';
+
+  @override
+  String get scmInspectTimedOut => '审阅请求超时，未改动任何内容。';
+
+  @override
+  String get scmInspectCancelled => '已取消审阅。';
+
+  @override
+  String get scmInspectEmptyResponse => '模型返回了空的审阅结果。';
+
+  @override
+  String get scmInspectRepoChanged => '仓库已切换，此对话框已失效。';
+
+  @override
+  String get scmInspectFailed => '无法完成审阅。';
+
+  @override
+  String get scmPhonePatchLines => '选择行';
+
+  @override
+  String get scmPhoneStageLines => '暂存所选行';
+
+  @override
+  String get scmPhoneUnstageLines => '取消暂存所选行';
+
+  @override
+  String get scmPhonePreview => '预览';
+
+  @override
+  String get scmPhonePreviewTitle => '补丁预览';
+
+  @override
+  String get scmPhonePreviewFailed => '当前选择无法按行应用，请改选整块改动。';
+
+  @override
+  String get scmPhoneSelectedLines => '已选行';
+
+  @override
+  String get scmPhoneConfirmStageLines => '暂存此文件的所选行？';
+
+  @override
+  String get scmPhoneConfirmUnstageLines => '取消暂存此文件的所选行？';
+
+  @override
+  String get scmPhonePatchStale => '选择已失效，diff 已重新加载，请重新选择行。';
+
+  @override
+  String get scmPhonePatchApplied => '所选行已应用。';
+
+  @override
+  String get scmPhonePatchUnsupported => '此文件不支持按行暂存。';
+
+  @override
+  String get scmPhonePatchEmpty => '此文件没有可选择的行。';
+
+  @override
+  String get scmPhoneNoLines => '请至少选择一行。';
+
+  @override
+  String get scmPhoneTooManyLines => '所选行过多。';
+
+  @override
+  String get scmPrTitle => 'GitHub 拉取请求';
+
+  @override
+  String get scmPrRefresh => '刷新';
+
+  @override
+  String get scmPrClose => '关闭';
+
+  @override
+  String get scmPrRetry => '重试';
+
+  @override
+  String get scmPrCancel => '取消';
+
+  @override
+  String get scmPrLoadFailed => '无法加载拉取请求';
+
+  @override
+  String get scmPrEmpty => '没有打开的拉取请求';
+
+  @override
+  String get scmPrRepoLabel => '仓库';
+
+  @override
+  String get scmPrBaseBranch => '目标分支';
+
+  @override
+  String get scmPrHeadBranch => '源分支';
+
+  @override
+  String get scmPrHeadCommit => 'Head 提交';
+
+  @override
+  String get scmPrTitleLabel => '标题';
+
+  @override
+  String get scmPrBodyLabel => '描述';
+
+  @override
+  String get scmPrDraft => '草稿';
+
+  @override
+  String get scmPrCreate => '创建拉取请求';
+
+  @override
+  String get scmPrCreateConfirmTitle => '创建拉取请求？';
+
+  @override
+  String get scmPrCreateConfirmBody => '将在 GitHub 上为此仓库创建拉取请求。';
+
+  @override
+  String get scmPrCreateSubmit => '创建';
+
+  @override
+  String get scmPrSelectHint => '选择一个拉取请求查看详情';
+
+  @override
+  String get scmPrLoadingDetail => '正在加载拉取请求…';
+
+  @override
+  String get scmPrDiff => '差异';
+
+  @override
+  String get scmPrDiffEmpty => '无可用差异';
+
+  @override
+  String get scmPrAuthor => '作者';
+
+  @override
+  String get scmPrStateOpen => '打开';
+
+  @override
+  String get scmPrChanges => '变更文件';
+
+  @override
+  String get scmPrReviewComment => '评论';
+
+  @override
+  String get scmPrReviewApprove => '批准';
+
+  @override
+  String get scmPrReviewRequestChanges => '请求修改';
+
+  @override
+  String get scmPrReviewBodyLabel => '审阅评论';
+
+  @override
+  String get scmPrReviewConfirmTitle => '提交审阅：';
+
+  @override
+  String get scmPrReviewConfirmBody => '审阅将提交到 GitHub。';
+
+  @override
+  String get scmPrMerge => '合并';
+
+  @override
+  String get scmPrMergeConfirmTitle => '合并拉取请求：';
+
+  @override
+  String get scmPrMergeConfirmBody => '将在 GitHub 上按所示 Head 提交合并该拉取请求。';
+
+  @override
+  String get scmPrMergeMethod => '合并方式';
+
+  @override
+  String get scmPrMergeMethodMerge => '合并提交';
+
+  @override
+  String get scmPrMergeMethodSquash => '压缩合并';
+
+  @override
+  String get scmPrMergeMethodRebase => '变基合并';
+
+  @override
+  String get scmPrStale => '仓库或拉取请求已变化，已重新加载。';
+
+  @override
+  String get scmPrActionFailed => 'GitHub 请求失败';
+
+  @override
+  String get scmPrErrInvalidRoot => '未打开仓库';
+
+  @override
+  String get scmPrErrNotRepository => '该目录不是 Git 仓库';
+
+  @override
+  String get scmPrErrGhUnavailable => '未安装 GitHub CLI（gh）';
+
+  @override
+  String get scmPrErrNoGithubRepo => '该仓库没有 GitHub 远程';
+
+  @override
+  String get scmPrErrInvalidNumber => '拉取请求编号无效';
+
+  @override
+  String get scmPrErrInvalidBranch => '分支选择无效';
+
+  @override
+  String get scmPrErrNotPushed => '该分支尚未推送';
+
+  @override
+  String get scmPrErrNoBranch => '请选择分支';
+
+  @override
+  String get scmPrErrSameBranch => '目标分支与源分支不能相同';
+
+  @override
+  String get scmPrErrTitleRequired => '请输入标题';
+
+  @override
+  String get scmPrErrReviewBodyRequired => '请输入审阅评论';
+
+  @override
+  String get scmPrErrPrNotOpen => '该拉取请求已不是打开状态';
+
+  @override
+  String get scmPrErrInvalidHeadOid => 'Head 提交未知';
+
+  @override
+  String get scmRevisionTitle => '拣选或还原提交';
+
+  @override
+  String get scmRevisionPick => '拣选（Cherry-pick）';
+
+  @override
+  String get scmRevisionRevert => '还原（Revert）';
+
+  @override
+  String get scmRevisionSearch => '搜索分支、SHA、作者或提交标题';
+
+  @override
+  String get scmRevisionRecent => '每个本地分支最近 30 条提交。选择提交后可预览操作。';
+
+  @override
+  String get scmRevisionEmpty => '没有匹配的提交。';
+
+  @override
+  String get scmRevisionTarget => '目标位置';
+
+  @override
+  String get scmRevisionSelected => '选中的提交';
+
+  @override
+  String get scmRevisionMerge => '不支持合并提交。';
+
+  @override
+  String get scmRevisionDirty => '请先提交或储藏所有改动（含未跟踪文件），然后刷新。';
+
+  @override
+  String get scmRevisionBlocked => '有其他 Git 操作或多提交任务正在进行。请先在终端处理，再刷新。';
+
+  @override
+  String get scmRevisionInvalid => '提交不可用或完整 SHA 无效。';
+
+  @override
+  String get scmRevisionStale => '仓库状态或改动已变化，请刷新后重新核对。';
+
+  @override
+  String get scmRevisionFailed => 'Git 未能完成操作。请检查仓库状态后再试。';
+
+  @override
+  String get scmRevisionSuccess => '操作已完成。';
+
+  @override
+  String get scmRevisionPending => '进行中';
+
+  @override
+  String get scmRevisionConflicts => '请先解决冲突并暂存已解决的文件，再刷新以继续。';
+
+  @override
+  String get scmRevisionStage => '继续前需有暂存改动，且没有未暂存或未跟踪文件。请核对暂存区并刷新。空提交请在终端处理。';
+
+  @override
+  String get scmRevisionResume => '继续';
+
+  @override
+  String get scmRevisionAbort => '中止';
+
+  @override
+  String get scmRevisionPickEffect => '将所选改动应用到目标 HEAD 之上并创建新提交。遇到冲突时操作会暂停。';
+
+  @override
+  String get scmRevisionRevertEffect => '创建新提交以反向应用所选改动，原提交保留在历史中。遇到冲突时操作会暂停。';
+
+  @override
+  String get scmRevisionResumeEffect =>
+      '使用 Git 已准备的提交说明完成操作，提交全部已暂存改动，包括可能混入的无关编辑。';
+
+  @override
+  String get scmRevisionAbortEffect =>
+      '返回本次操作前的状态。暂存改动、冲突解决结果和操作期间的编辑可能丢失，请先另存需要保留的内容。';
+
+  @override
+  String get scmRevisionImpact => '请核对以下改动';
+
+  @override
+  String get scmRevisionNoDiff => '没有可显示的文件差异。';
+
+  @override
+  String get scmRevisionConfirm => '确认执行';
+
+  @override
+  String get scmRevisionBack => '返回';
+
+  @override
+  String get scmRevisionClose => '关闭';
+
+  @override
+  String get scmRevisionRefresh => '刷新';
+
+  @override
+  String get scmStashTitle => 'Git 储藏';
+
+  @override
+  String get scmStashRefresh => '刷新储藏和工作区变更';
+
+  @override
+  String get scmStashClose => '关闭';
+
+  @override
+  String get scmStashBack => '返回储藏列表';
+
+  @override
+  String get scmStashEmpty => '此仓库暂无储藏';
+
+  @override
+  String get scmStashDiff => '查看差异';
+
+  @override
+  String get scmStashEmptyDiff => '没有可显示的文件差异';
+
+  @override
+  String get scmStashMessage => '储藏说明（可选）';
+
+  @override
+  String get scmStashUntracked => '包含未跟踪文件';
+
+  @override
+  String get scmStashTrackedOnly => '未跟踪文件留在工作区';
+
+  @override
+  String get scmStashSave => '保存储藏';
+
+  @override
+  String get scmStashApply => '应用';
+
+  @override
+  String get scmStashPop => '弹出';
+
+  @override
+  String get scmStashDrop => '删除储藏';
+
+  @override
+  String get scmStashCancel => '取消';
+
+  @override
+  String get scmStashSaveWarning =>
+      'Git 将保存已暂存和未暂存的变更，并从当前工作区移除已保存的变更。选中的未跟踪文件也会被移除。已忽略的文件会保留。';
+
+  @override
+  String get scmStashApplyWarning => '将这些变更合入当前工作区并保留储藏。如有冲突，需要手动解决。';
+
+  @override
+  String get scmStashPopWarning =>
+      '将这些变更合入当前工作区，成功后删除该储藏。如有冲突，将保留储藏，工作区可能已应用部分变更。';
+
+  @override
+  String get scmStashDropWarning => '确定直接删除这条储藏吗？其中的变更不会应用到工作区，可能永久丢失。此操作无法撤销。';
+
+  @override
+  String get scmStashStaged => '已暂存';
+
+  @override
+  String get scmStashUnstaged => '未暂存的已跟踪文件';
+
+  @override
+  String get scmStashNewFiles => '未跟踪';
+
+  @override
+  String get scmStashDetached => '分离的 HEAD';
+
+  @override
+  String get scmStashFailed => 'Git 未能完成操作。请检查仓库并刷新后再继续。';
+
+  @override
+  String get scmStashStale => '仓库、文件变更或储藏列表已变化。请核对最新状态后再继续。';
+
+  @override
+  String get scmStashConflicts => '请先解决工作区冲突，再刷新后继续。';
+
+  @override
+  String get scmStashNothing => '当前选项下没有可储藏的变更。';
+
+  @override
+  String get scmStashInvalidMessage => '请使用较短的单行说明，且不要包含控制字符。';
+
+  @override
+  String get scmStashApplyFailed => '应用未完成，已保留储藏。请先检查冲突和已应用的部分变更。';
+
+  @override
+  String get scmStashKept => '变更已应用，但未确认删除成功。再次应用前请检查储藏列表。';
+
+  @override
+  String get scmStashSaved => '储藏已保存';
+
+  @override
+  String get scmStashApplied => '变更已应用，储藏已保留';
+
+  @override
+  String get scmStashPopped => '变更已应用，储藏已删除';
+
+  @override
+  String get scmStashDropped => '储藏已删除';
+
+  @override
+  String get scmConflictTitle => '解决合并冲突';
+
+  @override
+  String get scmConflictReload => '重新读取冲突';
+
+  @override
+  String get scmConflictClose => '关闭';
+
+  @override
+  String get scmConflictNone => '没有待解决的冲突文件。';
+
+  @override
+  String get scmConflictUnsupported =>
+      '请在终端处理此冲突。编辑器仅支持本机同路径的三方文本冲突，请检查是否有改名、删除、链接或自定义合并规则。';
+
+  @override
+  String get scmConflictInvalid => '仅支持不超过 512 KiB 的 UTF-8 文本。请检查二进制内容，或在终端处理。';
+
+  @override
+  String get scmConflictStale => '无法安全保存。请先复制需要保留的修改，检查仓库、文件和索引后重新读取。';
+
+  @override
+  String get scmConflictUnverified => '结果已写入，但未能确认暂存状态。请先在终端检查文件和 Git 状态。';
+
+  @override
+  String get scmConflictSaved => '已保存并暂存解决结果，未创建提交。';
+
+  @override
+  String get scmConflictResult => '编辑结果';
+
+  @override
+  String get scmConflictWorking => '工作区原文';
+
+  @override
+  String get scmConflictBase => '共同基础';
+
+  @override
+  String get scmConflictOurs => '当前版本（ours）';
+
+  @override
+  String get scmConflictTheirs => '传入版本（theirs）';
+
+  @override
+  String get scmConflictBlock => '冲突块';
+
+  @override
+  String get scmConflictPrevious => '上一个冲突块';
+
+  @override
+  String get scmConflictNext => '下一个冲突块';
+
+  @override
+  String get scmConflictTakeOurs => '保留当前';
+
+  @override
+  String get scmConflictTakeTheirs => '采用传入';
+
+  @override
+  String get scmConflictTakeBoth => '保留两者';
+
+  @override
+  String get scmConflictManual => '在此手动编辑解决结果';
+
+  @override
+  String get scmConflictMarkers => '请逐块选择版本，或手动编辑结果，清除全部冲突标记。';
+
+  @override
+  String get scmConflictReady => '已清除冲突标记，请在保存前核对结果。';
+
+  @override
+  String get scmConflictPreview => '预览结果';
+
+  @override
+  String get scmConflictConfirmHint => '确认替换该工作区文件并暂存以标记已解决？不会创建提交。';
+
+  @override
+  String get scmConflictConfirm => '保存并暂存';
+
+  @override
+  String get scmConflictEmptyText => '（空内容）';
+
+  @override
+  String get scmConflictEmptyWarning => '保存将清空此文件并暂存，不会创建提交。确认继续？';
+
+  @override
+  String get scmConflictCancel => '取消';
+
+  @override
+  String get scmConflictDiscardTitle => '放弃尚未保存的解决结果？';
+
+  @override
+  String get scmConflictDiscard => '放弃修改';
+
+  @override
+  String get scmRevisionDetached => '分离的 HEAD';
+
+  @override
+  String get scmRevisionRefreshFailed => 'Git 已完成操作，但面板刷新失败。请在下次操作前核对 HEAD。';
 }

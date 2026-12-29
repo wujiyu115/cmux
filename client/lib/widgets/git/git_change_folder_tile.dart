@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../cubits/git_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../services/git/git_changes_visible_rows.dart';
+
 import 'package:shared_ui/shared_ui.dart';
 
 /// Folder row in the git changes tree view.
@@ -15,6 +16,13 @@ class GitChangeFolderTile extends StatefulWidget {
     required this.cubit,
     this.onStage,
     this.onUnstage,
+    this.onTap,
+    this.selected = false,
+    this.partiallySelected = false,
+    this.selectionActive = false,
+    this.onToggleSelect,
+    this.countLabel,
+    this.expanded,
     this.hoverEnabled = true,
     super.key,
   });
@@ -25,6 +33,28 @@ class GitChangeFolderTile extends StatefulWidget {
   final GitCubit cubit;
   final VoidCallback? onStage;
   final VoidCallback? onUnstage;
+
+  /// Folder tap override (modifier-click selection); defaults to toggling the
+  /// folder's expanded state.
+  final VoidCallback? onTap;
+
+  /// True when every displayed change under this folder is selected.
+  final bool selected;
+
+  /// True when some (but not all) displayed changes are selected.
+  final bool partiallySelected;
+
+  /// True when a selection exists, so the leading checkbox slot is shown.
+  final bool selectionActive;
+
+  /// Toggles the selection of every displayed change under this folder.
+  final VoidCallback? onToggleSelect;
+
+  /// Optional trailing count hint (e.g. filtered folder totals).
+  final String? countLabel;
+
+  /// Expansion override used while a search filter auto-expands folders.
+  final bool? expanded;
   final bool hoverEnabled;
 
   @override
@@ -78,12 +108,20 @@ class _GitChangeFolderTileState extends State<GitChangeFolderTile> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isExpanded = context.select<GitCubit, bool>(
-      (c) => c.state.expandedFolderPaths.contains(widget.folderPath),
-    );
-    final rowColor = _hovered ? TpHover.defaultHoverColor(context) : null;
+    final isExpanded =
+        widget.expanded ??
+        context.select<GitCubit, bool>(
+          (c) => c.state.expandedFolderPaths.contains(widget.folderPath),
+        );
+    final rowColor = _hovered
+        ? TpHover.defaultHoverColor(context)
+        : (widget.selected || widget.partiallySelected
+              ? cs.primary.withValues(alpha: 0.10)
+              : null);
     final showActions =
         _hovered && (widget.onStage != null || widget.onUnstage != null);
+    final showSelection =
+        widget.selectionActive && widget.onToggleSelect != null;
 
     return RepaintBoundary(
       child: MouseRegion(
@@ -92,7 +130,9 @@ class _GitChangeFolderTileState extends State<GitChangeFolderTile> {
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => widget.cubit.toggleFolderExpanded(widget.folderPath),
+          onTap:
+              widget.onTap ??
+              () => widget.cubit.toggleFolderExpanded(widget.folderPath),
           child: Container(
             width: double.infinity,
             height: double.infinity,
@@ -122,6 +162,26 @@ class _GitChangeFolderTileState extends State<GitChangeFolderTile> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (showSelection)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.onToggleSelect,
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: Icon(
+                            widget.selected
+                                ? Icons.check_box
+                                : widget.partiallySelected
+                                ? Icons.indeterminate_check_box
+                                : Icons.check_box_outline_blank,
+                            size: 15,
+                            color: widget.selected || widget.partiallySelected
+                                ? cs.primary
+                                : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     SizedBox(
                       width: 16,
                       height: 16,
@@ -145,6 +205,15 @@ class _GitChangeFolderTileState extends State<GitChangeFolderTile> {
                       maxLines: 1,
                       style: TpTextStyles.of(context).md,
                     ),
+                    if (widget.countLabel != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        widget.countLabel!,
+                        maxLines: 1,
+                        style: TpTextStyles.of(context)
+                            .xsColored(cs.onSurfaceVariant),
+                      ),
+                    ],
                     if (showActions) ...[
                       const SizedBox(width: 8),
                       ..._actions(context),

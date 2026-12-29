@@ -38,7 +38,6 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
       final data = await switch (widget.tab) {
         1 => host.call('board'),
         2 => host.call('files', {'parts': _parts}),
-        3 => host.call('git'),
         _ => host.call('history', {'query': host._history.text.trim()}),
       };
       if (mounted && ticket == _epoch) setState(() => _data = data);
@@ -158,14 +157,6 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
           PairingSheetSubtitle(
             data?['partial'] == true ? l.agentSearchPartial : l.mobileLimited,
           ),
-        if (widget.tab == 3 && data?['repo'] == true)
-          ListTile(
-            minTileHeight: MobileLayout.row,
-            leading: const Icon(Icons.account_tree_outlined, size: 22),
-            title: Text(
-              '${data?['branch'] ?? 'HEAD'}   ↑${data?['ahead'] ?? 0}  ↓${data?['behind'] ?? 0}',
-            ),
-          ),
         Expanded(
           child: _error
               ? Center(
@@ -197,10 +188,6 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
                   child: Text(switch (widget.tab) {
                     1 => l.agentBoardEmpty,
                     2 => l.mobileNoFiles,
-                    3 =>
-                      data['repo'] == true
-                          ? l.gitNoChanges
-                          : l.gitNotARepository,
                     _ => l.chatPaneNoResults,
                   }),
                 )
@@ -246,7 +233,6 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
                           ),
                         );
                       }
-                      if (widget.tab == 3) return _git(item);
                       final title = (item['title'] ?? item['id']) as String;
                       return ListTile(
                         minTileHeight: MobileLayout.row,
@@ -278,46 +264,6 @@ class _WorkbenchBrowserState extends State<_WorkbenchBrowser> {
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _git(_Data item) {
-    final l = context.l10n;
-    final path = item['path'] as String;
-    final staged = item['staged'] == true;
-    final label = staged ? l.gitUnstage : l.gitStage;
-    return ListTile(
-      minTileHeight: MobileLayout.row,
-      leading: Text(item['badge'] as String),
-      title: Text(path),
-      subtitle: Text(staged ? l.gitStagedChanges : l.gitChanges),
-      onTap: () => host.perform(() async {
-        // git.diff is authorized against the last git.changes response on this subscription.
-        final changes = await host.client.gitChanges();
-        if (!mounted || !host.current) return;
-        if (changes == null ||
-            !changes.files.any((file) => file.path == path)) {
-          host.notify(l.pairingDiffFailed);
-          return;
-        }
-        await showMirrorDiff(context, host.client, path: path);
-      }),
-      trailing: IconButton(
-        tooltip: label,
-        icon: Icon(
-          staged ? Icons.remove_circle_outline : Icons.add_circle_outline,
-        ),
-        onPressed: () async {
-          if (!await host.confirm(l.mobileGitConfirm(label), path) ||
-              !mounted) {
-            return;
-          }
-          await host.perform(() async {
-            await host.call(staged ? 'unstage' : 'stage', {'path': path});
-            await _load();
-          });
-        },
-      ),
     );
   }
 }

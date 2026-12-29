@@ -8,7 +8,9 @@ import '../../cubits/git_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/git_status.dart';
 import '../../services/git/git_changes_visible_rows.dart';
+
 import 'package:shared_ui/shared_ui.dart';
+
 import 'git_change_folder_tile.dart';
 import 'git_change_tile.dart';
 
@@ -73,9 +75,7 @@ class _GitChangesTreeListState extends State<GitChangesTreeList> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final fileLabelStyle = TpTextStyles.of(context).sm;
-        final folderLabelStyle = TpTextStyles.of(
-          context,
-        ).smMedium;
+        final folderLabelStyle = TpTextStyles.of(context).smMedium;
         final contentWidth = math.max(
           constraints.maxWidth,
           gitChangesMinContentWidth(
@@ -206,9 +206,12 @@ class _GitChangesTreeListState extends State<GitChangesTreeList> {
       hoverEnabled: _hoverEnabled,
       flat: widget.flat,
       onOpenDiff: () => widget.onOpenDiff(change),
-      onStage: staged ? () {} : () => unawaited(widget.cubit.stage(change)),
-      onUnstage: staged ? () => unawaited(widget.cubit.unstage(change)) : () {},
-      onDiscard: staged ? () {} : () => widget.onConfirmDiscard(change),
+      onStage: staged ? null : () => unawaited(widget.cubit.stage(change)),
+      onUnstage: staged ? () => unawaited(widget.cubit.unstage(change)) : null,
+      // Unresolved conflicts must be resolved, never discarded from the row.
+      onDiscard: staged || change.kind == GitChangeKind.conflicted
+          ? null
+          : () => widget.onConfirmDiscard(change),
     );
   }
 }
@@ -235,9 +238,8 @@ class GitChangesSectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: TpTextStyles.of(
-                context,
-              ).xsBoldWideColored(cs.onSurfaceVariant),
+              style: TpTextStyles.of(context)
+                  .xsBoldWideColored(cs.onSurfaceVariant),
             ),
           ),
           action,
@@ -266,9 +268,7 @@ class GitChangesCountBadge extends StatelessWidget {
       ),
       child: Text(
         '$count',
-        style: TpTextStyles.of(
-          context,
-        ).xsColored(cs.onSurfaceVariant),
+        style: TpTextStyles.of(context).xsColored(cs.onSurfaceVariant),
       ),
     );
   }

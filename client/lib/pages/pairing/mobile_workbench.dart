@@ -8,7 +8,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../cubits/pairing_client_cubit.dart';
 import '../../l10n/l10n_extensions.dart';
 import 'paired_new_tab.dart';
-import 'mirror_diff_page.dart';
+import 'git/mobile_git_page.dart';
 import 'mobile_graph_assignment.dart';
 import 'mobile_layout.dart';
 import 'mobile_graph_timeline.dart';
@@ -286,6 +286,12 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
                               )
                             : !widget.supported
                             ? Center(child: Text(l.mobileWorkbenchFailed))
+                            : _tab == 3
+                            ? MobileGitPanel(
+                                key: ValueKey(_refresh),
+                                cubit: client,
+                                catalogId: widget.catalogId,
+                              )
                             : _WorkbenchBrowser(
                                 key: ValueKey((_tab, _refresh)),
                                 host: this,

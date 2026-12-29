@@ -1,10 +1,13 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+
 import '../../models/git_blame.dart';
 import '../../models/git_status.dart';
 import '../storage/runtime_context.dart';
 import '../../utils/logging/logger.dart';
 import 'git_command_runner.dart';
+import 'git_write_scope.dart';
 
 export 'git_command_runner.dart'
     show GitCommandRunner, gitCommandRunnerForContext;
@@ -20,12 +23,21 @@ class GitException implements Exception {
 /// Runs `git` for the source control panel on the active storage backend
 /// (native, WSL, or SSH remote host).
 class GitService {
-  GitService({GitCommandRunner? runner})
-    : _runner = runner ?? LocalGitCommandRunner();
+  GitService({GitCommandRunner? runner, String targetId = 'local'})
+    : _runner = runner ?? LocalGitCommandRunner(),
+      _targetId = targetId;
 
   /// Builds a service for [ctx]'s storage backend (local / WSL / SSH).
-  factory GitService.forContext(RuntimeContext ctx) =>
-      GitService(runner: gitCommandRunnerForContext(ctx));
+  factory GitService.forContext(RuntimeContext ctx) => GitService(
+    runner: gitCommandRunnerForContext(ctx),
+    targetId: ctx.target.id,
+  );
+
+  final String _targetId;
+  GitCommandRunner get runner => _runner;
+
+  Future<T> withWriteLock<T>(String root, Future<T> Function() action) =>
+      GitWriteScope.run(_targetId, root, action);
 
   /// Test seam: when set, the default [GitCubit] builds this instead of a
   /// real process-backed service, so widget tests never spawn `git` (mirrors
@@ -50,7 +62,7 @@ class GitService {
       final err = result.stderr.trim();
       final out = result.stdout.trim();
       final detail = err.isEmpty ? out : err;
-      appLogger.d('[Git] ${args.join(' ')} exit ${result.exitCode}: $detail');
+      appLogger.d('[Git] ${args.first} exit ${result.exitCode}');
       throw GitException(detail.isEmpty ? 'git ${args.first} failed' : detail);
     }
     return result.stdout;
@@ -91,6 +103,7 @@ class GitService {
     final out = await _run(dir, [
       'status',
       '--porcelain=v2',
+      '-z',
       '--branch',
       '--untracked-files=all',
     ]);
@@ -100,16 +113,26 @@ class GitService {
   static GitRepoStatus _parseStatus(String out) {
     String? branch;
     String? upstream;
+    String? headOid;
+    final indexEntries = <String>[];
     var ahead = 0;
     var behind = 0;
     final staged = <GitFileChange>[];
     final unstaged = <GitFileChange>[];
 
-    for (final line in const LineSplitter().convert(out)) {
+    // NUL-delimited records preserve spaces, quotes and embedded newlines.
+    // A rename has a second record for the original name.
+    final nul = out.contains('\x00');
+    final records = nul ? out.split('\x00') : const LineSplitter().convert(out);
+    for (var i = 0; i < records.length; i++) {
+      final line = records[i];
       if (line.isEmpty) continue;
       if (line.startsWith('# ')) {
         final header = line.substring(2);
-        if (header.startsWith('branch.head ')) {
+        if (header.startsWith('branch.oid ')) {
+          final value = header.substring('branch.oid '.length).trim();
+          if (value != '(initial)') headOid = value;
+        } else if (header.startsWith('branch.head ')) {
           final value = header.substring('branch.head '.length).trim();
           branch = value == '(detached)' ? null : value;
         } else if (header.startsWith('branch.upstream ')) {
@@ -140,7 +163,8 @@ class GitService {
         );
       } else if (type == 'u') {
         // Unmerged: "u <XY> ... <path>"
-        final path = line.split(' ').last;
+        final path = line.split(' ').skip(10).join(' ');
+        if (path.isEmpty) continue;
         unstaged.add(
           GitFileChange(
             path: path,
@@ -149,7 +173,17 @@ class GitService {
           ),
         );
       } else if (type == '1' || type == '2') {
-        _parseTrackedEntry(line, type, staged, unstaged);
+        final original = nul && type == '2' && i + 1 < records.length
+            ? records[++i]
+            : null;
+        _parseTrackedEntry(
+          line,
+          type,
+          staged,
+          unstaged,
+          indexEntries,
+          original,
+        );
       }
     }
 
@@ -157,6 +191,8 @@ class GitService {
       isRepository: true,
       branch: branch,
       upstream: upstream,
+      headOid: headOid,
+      indexEntries: indexEntries,
       ahead: ahead,
       behind: behind,
       staged: staged,
@@ -173,9 +209,11 @@ class GitService {
     String type,
     List<GitFileChange> staged,
     List<GitFileChange> unstaged,
+    List<String> indexEntries,
+    String? original,
   ) {
     final parts = line.split(' ');
-    if (parts.length < 9) return;
+    if (parts.length < (type == '2' ? 10 : 9) || parts[1].length < 2) return;
     final xy = parts[1];
     final x = xy[0];
     final y = xy[1];
@@ -186,7 +224,10 @@ class GitService {
       // "2 <xy> <sub> <mH> <mI> <mW> <hH> <hI> <X><score> <path>\t<orig>"
       final tail = parts.sublist(9).join(' ');
       final tabIdx = tail.indexOf('\t');
-      if (tabIdx >= 0) {
+      if (original != null) {
+        path = tail;
+        originalPath = original;
+      } else if (tabIdx >= 0) {
         path = tail.substring(0, tabIdx);
         originalPath = tail.substring(tabIdx + 1);
       } else {
@@ -197,6 +238,7 @@ class GitService {
     }
 
     if (x != '.') {
+      indexEntries.add('${parts[4]}:${parts[7]}');
       staged.add(
         GitFileChange(
           path: path,
@@ -243,6 +285,7 @@ class GitService {
         '--no-index',
         if (ignoreWhitespace) '-w',
         if (context != null) context,
+        '--',
         '/dev/null',
         change.path,
       ]);
@@ -253,7 +296,9 @@ class GitService {
       if (ignoreWhitespace) '-w',
       if (context != null) context,
       '--',
-      change.path,
+      if (change.kind == GitChangeKind.renamed && change.originalPath != null)
+        gitLiteralPath(change.originalPath!),
+      gitLiteralPath(change.path),
     ]);
   }
 
@@ -273,6 +318,7 @@ class GitService {
         '--no-index',
         if (ignoreWhitespace) '-w',
         if (context != null) context,
+        '--',
         '/dev/null',
         relativePath,
       ]);
@@ -283,7 +329,7 @@ class GitService {
       if (ignoreWhitespace) '-w',
       if (context != null) context,
       '--',
-      relativePath,
+      gitLiteralPath(relativePath),
     ]);
   }
 
@@ -304,28 +350,39 @@ class GitService {
   /// Unified diff of staged changes (`git diff --cached`), capped at
   /// [maxChars] to bound prompt size.
   Future<String> stagedDiff(String dir, {int maxChars = 12000}) async {
-    final out = await _run(dir, ['diff', '--cached', '--no-color']);
+    final out = await _run(dir, [
+      'diff',
+      '--cached',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      '--full-index',
+    ]);
     if (out.length <= maxChars) return out;
+    // Changes beyond the preview limit must also invalidate a draft.
     final dropped = out.length - maxChars;
+    final digest = sha256.convert(utf8.encode(out));
     return '${out.substring(0, maxChars)}\n\n'
-        '[diff truncated: $dropped more characters]';
+        '[diff truncated: $dropped more characters, $digest]';
   }
 
   Future<void> stage(String dir, List<String> paths) =>
       _run(dir, ['add', '--', ...paths]);
 
   Future<void> unstage(String dir, List<String> paths) =>
-      _run(dir, ['reset', '-q', 'HEAD', '--', ...paths]);
+      _run(dir, ['reset', '-q', '--', ...paths]);
 
   Future<void> stageAll(String dir) => _run(dir, ['add', '-A']);
 
-  Future<void> unstageAll(String dir) => _run(dir, ['reset', '-q', 'HEAD']);
+  Future<void> unstageAll(String dir) => _run(dir, ['reset', '-q', '--', '.']);
 
   Future<void> discard(String dir, GitFileChange change) {
     if (change.kind == GitChangeKind.untracked) {
-      return _run(dir, ['clean', '-f', '--', change.path]);
+      return _run(dir, ['clean', '-f', '--', gitLiteralPath(change.path)]);
     }
-    return _run(dir, ['restore', '--', change.path]);
+    return _run(dir, ['restore', '--', gitLiteralPath(change.path)]);
   }
 
   Future<void> commit(String dir, String message) =>
@@ -334,6 +391,63 @@ class GitService {
   Future<void> push(String dir) => _run(dir, ['push']);
 
   Future<void> pull(String dir) => _run(dir, ['pull']);
+
+  Future<void> pullFastForward(String dir) => _run(dir, [
+    'pull',
+    '--ff-only',
+    '--no-rebase',
+    '--no-autostash',
+    '--no-recurse-submodules',
+  ]);
+
+  /// Limit the push to the configured upstream, even if remote.*.push lists
+  /// multiple branches or push.default is matching.
+  Future<void> pushUpstream(String dir) async {
+    final branch = (await _run(dir, [
+      'symbolic-ref',
+      '--quiet',
+      'HEAD',
+    ])).trim();
+    if (!branch.startsWith('refs/heads/')) throw GitException('HEAD');
+    final fields = (await _run(dir, [
+      'for-each-ref',
+      '--format=%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)',
+      '--',
+      branch,
+    ])).trim().split('\x00');
+    if (fields.length != 3 ||
+        fields.first != branch ||
+        fields[1].isEmpty ||
+        fields[1] == '.' ||
+        !fields[2].startsWith('refs/heads/')) {
+      throw GitException('No remote upstream');
+    }
+    await _run(dir, [
+      'push',
+      '--no-follow-tags',
+      '--recurse-submodules=no',
+      '--',
+      fields[1],
+      '$branch:${fields[2]}',
+    ]);
+  }
+
+  Future<void> publishBranch(String dir, String branch) async {
+    final ref = 'refs/heads/$branch';
+    if (branch.isEmpty ||
+        (await _run(dir, ['symbolic-ref', '--quiet', 'HEAD'])).trim() != ref) {
+      throw GitException('Branch changed');
+    }
+    await _run(dir, [
+      'push',
+      '--set-upstream',
+      '--no-follow-tags',
+      '--recurse-submodules=no',
+      '--',
+      'origin',
+      '$ref:$ref',
+    ]);
+  }
 
   /// Local branch names (current branch first is not guaranteed).
   Future<List<String>> branches(String dir) async {

@@ -15,6 +15,9 @@ import '../git/git_service.dart';
 import '../terminal/workspace_shell_connector.dart';
 import '../terminal/workspace_terminal_registry.dart';
 import '../workbench/workbench_shell_launcher.dart';
+import 'pairing_git_actions.dart';
+import 'pairing_git_actions_backend.dart';
+import 'pairing_git_actions_tickets.dart';
 import 'pairing_workbench_files.dart';
 import 'pairing_graph.dart';
 import 'pairing_graph_assignment.dart';
@@ -245,45 +248,66 @@ class PairingWorkbench {
       case 'stage':
       case 'unstage':
       case 'git':
+      case 'scmPatch':
+      case 'scmApplyPatch':
+      case 'scmDiff':
+      case 'scmHistory':
+      case 'scmCommitFiles':
+      case 'scmCommitDiff':
+      case 'scmWrite':
         final git = GitService.forContext(
           await sessions.resolveContextFor(target),
         );
         final root = await git.repoRoot(cwd);
-        if (root == null) return {'repo': false};
-        final status = await git.status(root);
-        if (action == 'git') {
-          return {
-            'repo': status.isRepository,
-            'branch': status.branch,
-            'ahead': status.ahead,
-            'behind': status.behind,
-            'more': status.staged.length + status.unstaged.length > 500,
-            'items': [
-              for (final change in [
-                ...status.staged,
-                ...status.unstaged,
-              ].take(500))
-                {
-                  'path': change.path,
-                  'badge': change.badge,
-                  'staged': change.staged,
-                },
-            ],
-          };
+        final scm = PairingGitActions(
+          backend: GitServicePairingGitBackend(git),
+          tickets: pairingScmTicketStore(active),
+          targetId: target.id,
+          paneId: paneId,
+          valid: valid,
+        );
+        if (root == null) {
+          // Legacy shape first: an unknown work tree is not an error there.
+          if (action == 'git' || action == 'stage' || action == 'unstage') {
+            return {'repo': false};
+          }
+          return action == 'scmWrite' || action == 'scmApplyPatch'
+              ? {'ok': false, 'error': 'stale'}
+              : const {'error': 'stale'};
+        }
+        switch (action) {
+          case 'git':
+            check();
+            return scm.snapshot(root);
+          case 'scmWrite':
+            return scm.write(params, root);
+          case 'scmApplyPatch':
+            return scm.applyPatch(params, root);
+          case 'scmPatch':
+          case 'scmDiff':
+          case 'scmHistory':
+          case 'scmCommitFiles':
+          case 'scmCommitDiff':
+            return scm.read(action, params, root);
         }
         final path = params['path'] as String;
         final stage = action == 'stage';
-        final candidates = stage ? status.unstaged : status.staged;
-        if (!candidates.any((file) => file.path == path)) {
-          throw const FormatException();
-        }
         check();
-        final paths = [':(literal)$path'];
-        if (stage) {
-          await git.stage(root, paths);
-        } else {
-          await git.unstage(root, paths);
-        }
+        await git.withWriteLock<void>(root, () async {
+          final status = await git.status(root);
+          final candidates = stage ? status.unstaged : status.staged;
+          if (!candidates.any((file) => file.path == path)) {
+            throw const FormatException();
+          }
+          check();
+          final paths = [':(literal)$path'];
+          if (stage) {
+            await git.stage(root, paths);
+          } else {
+            await git.unstage(root, paths);
+          }
+        });
+        scm.invalidateTickets();
         return {};
       case 'forkMessages':
         {

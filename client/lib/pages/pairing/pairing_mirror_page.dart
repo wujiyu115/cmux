@@ -31,6 +31,7 @@ import 'mirror_actions_sheet.dart';
 import 'mirror_chat_header.dart';
 import 'mirror_chat_voice.dart';
 import 'mobile_transfer_bar.dart';
+import 'git/mobile_git_page.dart';
 import 'mobile_workbench.dart';
 import 'mirror_diff_page.dart';
 import 'pairing_reconnect_strip.dart';
@@ -547,16 +548,30 @@ class _PairingMirrorPageState extends State<PairingMirrorPage> {
   }
 
   Future<void> _showActionsMenu() async {
+    final cubit = context.read<PairingClientCubit>();
+    final id = cubit.state.activeCatalogId;
+    final generation = cubit.state.connectGeneration;
     final action = await showMirrorActionsSheet(
       context,
+      sourceControl: _workbench,
       changeCount: _changeCount.value,
     );
     if (!mounted || action == null) return;
     switch (action) {
       case MirrorAction.gitDiff:
-        unawaited(
-          showMirrorChangesSheet(context, context.read<PairingClientCubit>()),
-        );
+        if (id == null ||
+            cubit.state.reconnecting ||
+            cubit.state.activeCatalogId != id ||
+            cubit.state.connectGeneration != generation)
+          return;
+        if (_workbench) {
+          FocusScope.of(context).unfocus();
+          _voice.stopListening();
+          await showMobileGitPage(context, cubit, id);
+          if (mounted) unawaited(_refreshChangeCount());
+        } else {
+          unawaited(showMirrorChangesSheet(context, cubit));
+        }
       case MirrorAction.scrollToLatest:
         unawaited(_controller.scrollToBottom());
     }
@@ -802,12 +817,15 @@ class _PairingMirrorPageState extends State<PairingMirrorPage> {
                                       cubit.state.activeCatalogId != id) {
                                     return false;
                                   }
-                                  final result = await cubit
-                                      .workbench(id, 'sideQuestion', {
-                                        'sessionId': sid,
-                                        'ticket': ticket,
-                                        'question': question,
-                                      });
+                                  final result = await cubit.workbench(
+                                    id,
+                                    'sideQuestion',
+                                    {
+                                      'sessionId': sid,
+                                      'ticket': ticket,
+                                      'question': question,
+                                    },
+                                  );
                                   final next = result['catalogId'];
                                   if (!mounted ||
                                       cubit.state.activeCatalogId != id ||

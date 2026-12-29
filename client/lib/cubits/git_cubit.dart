@@ -6,6 +6,7 @@ import '../models/git_blame.dart';
 import '../models/git_status.dart';
 import '../services/git/git_changes_visible_rows.dart';
 import '../services/git/git_service.dart';
+import '../services/git/git_write_scope.dart';
 
 export '../services/git/git_changes_visible_rows.dart'
     show GitChangesTreeViewData, GitChangesVisibleRow;
@@ -107,6 +108,9 @@ class GitCubit extends Cubit<GitState> {
       super(const GitState());
 
   final GitService _service;
+  GitService get service => _service;
+  static const staleStatus = 'git.statusChanged';
+  int _rootGeneration = 0;
 
   /// Seeds [GitState.expandedFolderPaths] once after the first status load.
   bool _treeExpansionInitialized = false;
@@ -131,12 +135,17 @@ class GitCubit extends Cubit<GitState> {
 
   Future<void> setRepoRoot(String path) async {
     if (path == state.repoRoot) return;
+    _rootGeneration++;
+    _blameCache.clear();
     _treeExpansionInitialized = false;
     _branchesLoaded = false;
     _branchesInFlight = null;
     _publish(
       state.copyWith(
         repoRoot: path,
+        status: GitRepoStatus.notARepository,
+        busy: false,
+        commitMessage: '',
         branches: const [],
         expandedFolderPaths: const {},
         changesTreeView: const GitChangesTreeViewData(
@@ -211,6 +220,7 @@ class GitCubit extends Cubit<GitState> {
       }
       final status = await _service.status(dir);
       if (isClosed || state.repoRoot != dir) return;
+      if (status.headOid != state.status.headOid) _blameCache.clear();
       var expanded = state.expandedFolderPaths;
       if (!_treeExpansionInitialized) {
         expanded = gitChangesDefaultExpandedFolders([
@@ -249,9 +259,8 @@ class GitCubit extends Cubit<GitState> {
       return Future<void>.value();
     }
     if (_branchesLoaded && !force) return Future<void>.value();
-    return _branchesInFlight ??= _loadBranches(
-      dir,
-    ).whenComplete(() => _branchesInFlight = null);
+    return _branchesInFlight ??= _loadBranches(dir)
+        .whenComplete(() => _branchesInFlight = null);
   }
 
   Future<void> _loadBranches(String dir) async {
@@ -302,19 +311,50 @@ class GitCubit extends Cubit<GitState> {
     }
   }
 
-  Future<void> stage(GitFileChange change) =>
-      _mutate(() => _service.stage(state.repoRoot, [change.path]));
+  Future<void> stage(GitFileChange change) => stageFiles([change]);
+  Future<void> unstage(GitFileChange change) => unstageFiles([change]);
 
-  Future<void> unstage(GitFileChange change) =>
-      _mutate(() => _service.unstage(state.repoRoot, [change.path]));
+  Future<void> stageFiles(List<GitFileChange> changes) =>
+      _changeIndex(changes, stage: true);
+  Future<void> unstageFiles(List<GitFileChange> changes) =>
+      _changeIndex(changes, stage: false);
 
-  Future<void> stageFolder(String folderPath) =>
-      _mutate(() => _service.stage(state.repoRoot, [folderPath]));
+  Future<void> _changeIndex(
+    List<GitFileChange> changes, {
+    required bool stage,
+  }) async {
+    if (changes.isEmpty) return;
+    final area = (stage ? state.status.unstaged : state.status.staged).toSet();
+    if (changes.any(
+      (c) => !area.contains(c) || c.kind == GitChangeKind.conflicted,
+    ))
+      return;
+    final paths = <String>{
+      for (final c in changes) ...[
+        if (c.kind == GitChangeKind.renamed && c.originalPath != null)
+          gitLiteralPath(c.originalPath!),
+        gitLiteralPath(c.path),
+      ],
+    }.toList();
+    await _mutate(
+      () => stage
+          ? _service.stage(state.repoRoot, paths)
+          : _service.unstage(state.repoRoot, paths),
+    );
+  }
 
-  Future<void> unstageFolder(String folderPath) =>
-      _mutate(() => _service.unstage(state.repoRoot, [folderPath]));
+  Future<void> stageFolder(String folderPath) => _mutate(
+    () => _service.stage(state.repoRoot, [gitLiteralPath(folderPath)]),
+  );
 
-  Future<void> stageAll() => _mutate(() => _service.stageAll(state.repoRoot));
+  Future<void> unstageFolder(String folderPath) => _mutate(
+    () => _service.unstage(state.repoRoot, [gitLiteralPath(folderPath)]),
+  );
+
+  Future<void> stageAll() async {
+    if (!state.status.hasConflicts)
+      await _mutate(() => _service.stageAll(state.repoRoot));
+  }
 
   Future<void> unstageAll() =>
       _mutate(() => _service.unstageAll(state.repoRoot));
@@ -326,19 +366,32 @@ class GitCubit extends Cubit<GitState> {
   /// blank or nothing is staged.
   Future<bool> commit() async {
     final message = state.commitMessage.trim();
-    if (message.isEmpty || state.status.staged.isEmpty) {
+    if (message.isEmpty ||
+        state.status.staged.isEmpty ||
+        state.status.hasConflicts) {
       return false;
     }
     final ok = await _mutate(() => _service.commit(state.repoRoot, message));
-    if (ok) {
+    if (ok && state.commitMessage.trim() == message) {
       _publish(state.copyWith(commitMessage: ''), recomputeRows: false);
     }
     return ok;
   }
 
-  Future<void> push() => _mutate(() => _service.push(state.repoRoot));
+  Future<void> push() => _mutate(() => _service.pushUpstream(state.repoRoot));
 
-  Future<void> pull() => _mutate(() => _service.pull(state.repoRoot));
+  Future<void> pull() => pullFastForward();
+  Future<void> pullFastForward() =>
+      _mutate(() => _service.pullFastForward(state.repoRoot));
+
+  Future<void> publishBranch() async {
+    final branch = state.status.branch;
+    if (branch == null ||
+        state.status.upstream != null ||
+        state.status.hasConflicts)
+      return;
+    await _mutate(() => _service.publishBranch(state.repoRoot, branch));
+  }
 
   Future<void> checkoutBranch(String name) async {
     if (await _mutate(() => _service.checkout(state.repoRoot, name))) {
@@ -409,10 +462,8 @@ class GitCubit extends Cubit<GitState> {
   Future<List<GitBlameEntry>> serviceBlame(String relativePath) async {
     final cached = _blameCache[relativePath];
     if (cached != null) return cached;
-    final entries = await _service.blameFile(
-          state.repoRoot,
-          relativePath,
-        ) ??
+    final entries =
+        await _service.blameFile(state.repoRoot, relativePath) ??
         const <GitBlameEntry>[];
     _blameCache[relativePath] = entries;
     return entries;
@@ -421,24 +472,40 @@ class GitCubit extends Cubit<GitState> {
   /// Runs [action], then refreshes. Returns false (and sets an error) on
   /// failure. Guards against re-entrancy via [GitState.busy].
   Future<bool> _mutate(Future<void> Function() action) async {
-    if (state.busy) return false;
+    if (isClosed || state.busy || !state.isRepository) return false;
+    final root = state.repoRoot;
+    final generation = _rootGeneration;
+    final expected = state.status;
+    bool current() => !isClosed && generation == _rootGeneration;
     _publish(
       state.copyWith(busy: true, clearError: true),
       recomputeRows: false,
     );
     try {
-      await action();
+      await _service.withWriteLock(root, () async {
+        if (!current()) return;
+        final actual = await _service.status(root);
+        if (!current()) return;
+        if (actual != expected) throw GitException(staleStatus);
+        await action();
+      });
+      if (!current()) return false;
       await refresh();
-      if (isClosed) return false;
-      _publish(state.copyWith(busy: false), recomputeRows: false);
-      return true;
-    } on GitException catch (e) {
-      if (isClosed) return false;
-      _publish(
-        state.copyWith(busy: false, errorMessage: e.message),
-        recomputeRows: false,
-      );
+      return current();
+    } on Object catch (e) {
+      if (!current()) return false;
+      if (e is GitException && e.message == staleStatus) await refresh();
+      if (current())
+        _publish(
+          state.copyWith(
+            errorMessage: e is GitException ? e.message : e.toString(),
+          ),
+          recomputeRows: false,
+        );
       return false;
+    } finally {
+      if (current())
+        _publish(state.copyWith(busy: false), recomputeRows: false);
     }
   }
 }

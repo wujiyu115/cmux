@@ -55,67 +55,62 @@ void main() {
   setUp(GitService.debugResetExecutableCache);
 
   group('GitService.status', () {
-    test(
-      'parses porcelain v2 into staged/unstaged/branch/ahead-behind',
-      () async {
-        const statusOut =
-            '# branch.oid abcdef\n'
-            '# branch.head main\n'
-            '# branch.upstream origin/main\n'
-            '# branch.ab +2 -1\n'
-            '1 M. N... 100644 100644 100644 h h staged_mod.txt\n'
-            '1 .M N... 100644 100644 100644 h h worktree_mod.txt\n'
-            '1 MM N... 100644 100644 100644 h h both.txt\n'
-            '2 R. N... 100644 100644 100644 h h R100 new_name.txt\told_name.txt\n'
-            '? untracked.txt\n'
-            'u UU N... 100644 100644 100644 100644 h h h conflict.txt\n';
-        final runner = _FakeRunner({
-          _inRepo: _ok('true\n'),
-          'status': _ok(statusOut),
-        });
-        final service = GitService(
-          runner: LocalGitCommandRunner(runner: runner.call),
-        );
+    test('parses porcelain v2 into staged/unstaged/branch/ahead-behind', () async {
+      const statusOut =
+          '# branch.oid abcdef\n'
+          '# branch.head main\n'
+          '# branch.upstream origin/main\n'
+          '# branch.ab +2 -1\n'
+          '1 M. N... 100644 100644 100644 h h staged_mod.txt\n'
+          '1 .M N... 100644 100644 100644 h h worktree_mod.txt\n'
+          '1 MM N... 100644 100644 100644 h h both.txt\n'
+          '2 R. N... 100644 100644 100644 h h R100 new_name.txt\told_name.txt\n'
+          '? untracked.txt\n'
+          'u UU N... 100644 100644 100644 100644 h h h conflict.txt\n';
+      final runner = _FakeRunner({
+        _inRepo: _ok('true\n'),
+        'status': _ok(statusOut),
+      });
+      final service = GitService(
+        runner: LocalGitCommandRunner(runner: runner.call),
+      );
 
-        final status = await service.status('/repo');
+      final status = await service.status('/repo');
 
-        expect(status.isRepository, isTrue);
-        expect(status.branch, 'main');
-        expect(status.upstream, 'origin/main');
-        expect(status.ahead, 2);
-        expect(status.behind, 1);
+      expect(status.isRepository, isTrue);
+      expect(status.branch, 'main');
+      expect(status.upstream, 'origin/main');
+      expect(status.ahead, 2);
+      expect(status.behind, 1);
 
-        // staged: staged_mod (M.), both (MM → X=M), renamed (R.)
-        expect(
-          status.staged.map((c) => c.path).toList(),
-          containsAll(<String>['staged_mod.txt', 'both.txt', 'new_name.txt']),
-        );
-        final renamed = status.staged.firstWhere(
-          (c) => c.path == 'new_name.txt',
-        );
-        expect(renamed.kind, GitChangeKind.renamed);
-        expect(renamed.originalPath, 'old_name.txt');
+      // staged: staged_mod (M.), both (MM → X=M), renamed (R.)
+      expect(
+        status.staged.map((c) => c.path).toList(),
+        containsAll(<String>['staged_mod.txt', 'both.txt', 'new_name.txt']),
+      );
+      final renamed = status.staged.firstWhere((c) => c.path == 'new_name.txt');
+      expect(renamed.kind, GitChangeKind.renamed);
+      expect(renamed.originalPath, 'old_name.txt');
 
-        // unstaged: worktree_mod (.M), both (MM → Y=M), untracked, conflicted
-        expect(
-          status.unstaged.map((c) => c.path).toList(),
-          containsAll(<String>[
-            'worktree_mod.txt',
-            'both.txt',
-            'untracked.txt',
-            'conflict.txt',
-          ]),
-        );
-        expect(
-          status.unstaged.firstWhere((c) => c.path == 'untracked.txt').kind,
-          GitChangeKind.untracked,
-        );
-        expect(
-          status.unstaged.firstWhere((c) => c.path == 'conflict.txt').kind,
-          GitChangeKind.conflicted,
-        );
-      },
-    );
+      // unstaged: worktree_mod (.M), both (MM → Y=M), untracked, conflicted
+      expect(
+        status.unstaged.map((c) => c.path).toList(),
+        containsAll(<String>[
+          'worktree_mod.txt',
+          'both.txt',
+          'untracked.txt',
+          'conflict.txt',
+        ]),
+      );
+      expect(
+        status.unstaged.firstWhere((c) => c.path == 'untracked.txt').kind,
+        GitChangeKind.untracked,
+      );
+      expect(
+        status.unstaged.firstWhere((c) => c.path == 'conflict.txt').kind,
+        GitChangeKind.conflicted,
+      );
+    });
 
     test('returns notARepository when outside a work tree', () async {
       final runner = _FakeRunner({_inRepo: ProcessResult(0, 128, '', 'fatal')});
@@ -143,10 +138,10 @@ void main() {
       await service.unstageAll('/repo');
 
       expect(runner.calls[0], ['add', '--', 'a.txt']);
-      expect(runner.calls[1], ['reset', '-q', 'HEAD', '--', 'a.txt']);
+      expect(runner.calls[1], ['reset', '-q', '--', 'a.txt']);
       expect(runner.calls[2], ['commit', '-m', 'msg']);
       expect(runner.calls[3], ['add', '-A']);
-      expect(runner.calls[4], ['reset', '-q', 'HEAD']);
+      expect(runner.calls[4], ['reset', '-q', '--', '.']);
     });
 
     test(
@@ -201,35 +196,32 @@ void main() {
   });
 
   group('text encoding', () {
-    test(
-      'decodes git output as lenient UTF-8 with quotePath disabled',
-      () async {
-        final runner = _FakeRunner({_inRepo: _ok('true\n'), 'status': _ok('')});
-        final service = GitService(
-          runner: LocalGitCommandRunner(runner: runner.call),
-        );
+    test('decodes git output as lenient UTF-8 with quotePath disabled', () async {
+      final runner = _FakeRunner({_inRepo: _ok('true\n'), 'status': _ok('')});
+      final service = GitService(
+        runner: LocalGitCommandRunner(runner: runner.call),
+      );
 
-        await service.status('/repo');
+      await service.status('/repo');
 
-        // Global flags arrive before `-C`: no optional locks (so status never
-        // rewrites the index), and non-ASCII paths literal rather than octal.
-        expect(runner.lastArgs, isNotNull);
-        final argv = runner.lastArgs!;
-        final cIdx = argv.indexOf('-C');
-        expect(argv.sublist(0, cIdx), [
-          '--no-optional-locks',
-          '-c',
-          'core.quotePath=false',
-        ]);
+      // Global flags arrive before `-C`: no optional locks (so status never
+      // rewrites the index), and non-ASCII paths literal rather than octal.
+      expect(runner.lastArgs, isNotNull);
+      final argv = runner.lastArgs!;
+      final cIdx = argv.indexOf('-C');
+      expect(argv.sublist(0, cIdx), [
+        '--no-optional-locks',
+        '-c',
+        'core.quotePath=false',
+      ]);
 
-        // Output decoded as UTF-8 (git emits UTF-8, not the host ANSI codepage)…
-        final enc = runner.lastStdoutEncoding;
-        expect(enc, isNotNull);
-        expect(enc!.name, 'utf-8');
-        // …tolerating malformed bytes so a non-UTF-8 file's diff never throws.
-        expect(enc.decode(const [0xff, 0xfe]), isNotEmpty);
-      },
-    );
+      // Output decoded as UTF-8 (git emits UTF-8, not the host ANSI codepage)…
+      final enc = runner.lastStdoutEncoding;
+      expect(enc, isNotNull);
+      expect(enc!.name, 'utf-8');
+      // …tolerating malformed bytes so a non-UTF-8 file's diff never throws.
+      expect(enc.decode(const [0xff, 0xfe]), isNotEmpty);
+    });
   });
 
   test('branches parses one name per line', () async {

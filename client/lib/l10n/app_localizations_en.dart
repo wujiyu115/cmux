@@ -5973,4 +5973,1254 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get portsVisibilityHint =>
       'Show listening ports and SSH port forwarding.';
+
+  @override
+  String get scmContinuous => 'Review all files';
+
+  @override
+  String get scmSingleFile => 'Review selected file';
+
+  @override
+  String get scmStatusChanged =>
+      'Git state changed. Review the refreshed changes and try again.';
+
+  @override
+  String get scmDesktopTabLocal => 'Changes';
+
+  @override
+  String get scmDesktopTabCompare => 'Compare';
+
+  @override
+  String get scmDesktopTabHistory => 'History';
+
+  @override
+  String get scmDesktopUpstreamLabel => 'Upstream';
+
+  @override
+  String get scmDesktopNoUpstream => 'No upstream';
+
+  @override
+  String get scmDesktopDetachedHead => 'Detached HEAD';
+
+  @override
+  String get scmDesktopMoreActions => 'More actions';
+
+  @override
+  String get scmDesktopPublish => 'Publish branch';
+
+  @override
+  String get scmDesktopPullFastForward => 'Pull (fast-forward)';
+
+  @override
+  String get scmDesktopDiverged => 'Diverged — needs attention';
+
+  @override
+  String get scmDesktopDivergedHint =>
+      'Local and remote branches diverged. Resolve manually — no automatic merge or force push.';
+
+  @override
+  String get scmDesktopSynced => 'Up to date';
+
+  @override
+  String get scmDesktopResolveConflicts => 'Resolve conflicts';
+
+  @override
+  String get scmDesktopConflictHint => 'Resolve conflicts before committing.';
+
+  @override
+  String get scmDesktopCommitStaged => 'Commit staged';
+
+  @override
+  String get scmListSearchHint => 'Filter by file or path';
+
+  @override
+  String get scmListSearchClear => 'Clear filter';
+
+  @override
+  String get scmListGroupConflicts => 'Conflicts';
+
+  @override
+  String get scmListGroupStaged => 'Staged';
+
+  @override
+  String get scmListGroupUnstaged => 'Unstaged';
+
+  @override
+  String get scmListGroupUntracked => 'Untracked';
+
+  @override
+  String get scmListNoMatches => 'No matching changes';
+
+  @override
+  String get scmListSelectedCount => 'Selected';
+
+  @override
+  String get scmListStageSelected => 'Stage selected changes';
+
+  @override
+  String get scmListUnstageSelected => 'Unstage selected changes';
+
+  @override
+  String get scmListDiscardSelected => 'Discard selected changes';
+
+  @override
+  String get scmListClearSelection => 'Clear selection';
+
+  @override
+  String get scmListDiscardSelectedConfirmTitle => 'Discard selected changes?';
+
+  @override
+  String get scmListDiscardSelectedConfirmBody =>
+      'All changes in the selected files will be discarded. This cannot be undone.';
+
+  @override
+  String get scmListConflictHint =>
+      'Resolve this conflict in the editor before staging or discarding';
+
+  @override
+  String get scmPAndMore => '…and more files';
+
+  @override
+  String get scmPClearSelection => 'Clear';
+
+  @override
+  String get scmPCommitConfirm => 'Commit staged changes?';
+
+  @override
+  String get scmPCommitDiffScope => 'Changes introduced by this commit';
+
+  @override
+  String get scmPCommitFiles => 'Changed files';
+
+  @override
+  String get scmPCommitFilesEmpty => 'This commit has no changed files.';
+
+  @override
+  String get scmPCommitMessageRequired => 'Enter a commit message.';
+
+  @override
+  String get scmPCommitTooLong =>
+      'Commit message must be at most 4000 characters.';
+
+  @override
+  String get scmPConflict =>
+      'Unresolved merge conflicts must be handled on the desktop.';
+
+  @override
+  String get scmPConflicts =>
+      'This repository has unresolved conflicts. Resolve them on the desktop.';
+
+  @override
+  String get scmPDone => 'Done';
+
+  @override
+  String get scmPHistory => 'History';
+
+  @override
+  String get scmPHistoryEmpty => 'No commits yet.';
+
+  @override
+  String get scmPHistoryMore => 'Load more';
+
+  @override
+  String get scmPLegacyDiffScope => 'Whole file vs HEAD (older desktop)';
+
+  @override
+  String get scmPLegacyNotice =>
+      'This desktop version only supports staging files and whole-file diffs against HEAD.';
+
+  @override
+  String get scmPNoUpstream => 'No upstream';
+
+  @override
+  String get scmPNothingStaged => 'Stage changes before committing.';
+
+  @override
+  String get scmPPullConfirmBody =>
+      'Only a fast-forward pull runs on the desktop.';
+
+  @override
+  String get scmPPullConfirmTitle => 'Pull (fast-forward only)?';
+
+  @override
+  String get scmPPushConfirmBody => 'Pushes the current branch without force.';
+
+  @override
+  String get scmPPushNeedsUpstream =>
+      'Push needs an upstream branch; set one on the desktop.';
+
+  @override
+  String get scmPRejected => 'The desktop rejected this action.';
+
+  @override
+  String get scmPSelected => 'Selected';
+
+  @override
+  String get scmPStageSelected => 'Stage selected';
+
+  @override
+  String get scmPStageSelectedConfirm => 'Stage selected files?';
+
+  @override
+  String get scmPStagedDiffScope => 'Staged changes (index vs HEAD)';
+
+  @override
+  String get scmPStale => 'State expired. Refreshed — review and try again.';
+
+  @override
+  String get scmPStaleRead => 'State expired. Refresh to continue.';
+
+  @override
+  String get scmPTruncatedDiff => 'Diff is truncated.';
+
+  @override
+  String get scmPTruncatedList => 'File list is truncated.';
+
+  @override
+  String get scmPUnstageSelected => 'Unstage selected';
+
+  @override
+  String get scmPUnstageSelectedConfirm => 'Unstage selected files?';
+
+  @override
+  String get scmPUnstagedDiffScope => 'Working tree changes (vs staged index)';
+
+  @override
+  String get scmPUnsupported => 'Older desktop does not support this action.';
+
+  @override
+  String get scmPUpstream => 'Upstream';
+
+  @override
+  String get scmReviewCombinedTitle => 'Review changes';
+
+  @override
+  String get scmReviewStageFile => 'Stage file';
+
+  @override
+  String get scmReviewUnstageFile => 'Unstage file';
+
+  @override
+  String get scmReviewSelectFile => 'Select a file to see its diff';
+
+  @override
+  String get scmReviewDiffLoadFailed => 'Could not load this diff';
+
+  @override
+  String get scmReviewRetry => 'Retry';
+
+  @override
+  String get scmReviewHistoryTitle => 'Commit history';
+
+  @override
+  String get scmReviewCompareTitle => 'Compare branches';
+
+  @override
+  String get scmReviewHistoryEmpty => 'No commits yet';
+
+  @override
+  String get scmReviewHistoryFailed => 'Could not load commit history';
+
+  @override
+  String get scmReviewCompareFailed => 'Could not compare branches';
+
+  @override
+  String get scmReviewLoadMore => 'Load more';
+
+  @override
+  String get scmReviewLoadingMore => 'Loading…';
+
+  @override
+  String get scmReviewSelectCommit => 'Select a commit to see its changes';
+
+  @override
+  String get scmReviewCompareBaseLabel => 'Base branch';
+
+  @override
+  String get scmReviewCompareEmpty => 'No differences from the base branch';
+
+  @override
+  String get scmReviewNoBaseBranch => 'No base branch to compare';
+
+  @override
+  String get scmAiTitle => 'AI commit message';
+
+  @override
+  String get scmAiGenerate => 'Generate';
+
+  @override
+  String get scmAiGenerating => 'Generating a commit message with Pi…';
+
+  @override
+  String get scmAiCancel => 'Cancel';
+
+  @override
+  String get scmAiClose => 'Close';
+
+  @override
+  String get scmAiApply => 'Apply to draft';
+
+  @override
+  String get scmAiRegenerate => 'Regenerate';
+
+  @override
+  String get scmAiRetry => 'Retry';
+
+  @override
+  String get scmAiRefreshPreview => 'Refresh preview';
+
+  @override
+  String get scmAiPreparing => 'Reading staged changes…';
+
+  @override
+  String get scmAiPreviewTitle => 'Text sent to the model';
+
+  @override
+  String get scmAiSystemPromptLabel => 'System prompt';
+
+  @override
+  String get scmAiPromptLabel => 'Prompt (sent on stdin)';
+
+  @override
+  String get scmAiIncludedFilesLabel => 'Included files';
+
+  @override
+  String get scmAiSkippedSensitiveLabel => 'Skipped sensitive files';
+
+  @override
+  String get scmAiRiskNotice =>
+      'Nothing has been sent yet. Generating passes the text above to your installed Pi CLI and its configured model provider, so this diff leaves this machine. Pi runs without sessions, tools, extensions or project context files.';
+
+  @override
+  String get scmAiTruncatedNotice =>
+      'The diff was truncated to fit the size limit.';
+
+  @override
+  String get scmAiRedactedNotice =>
+      'Secret-looking lines were redacted before sending.';
+
+  @override
+  String get scmAiResultLabel => 'Generated message (editable)';
+
+  @override
+  String get scmAiNoAutoCommitNotice =>
+      'Applying only fills the commit draft. Nothing is committed automatically.';
+
+  @override
+  String get scmAiApplied => 'Applied to the commit draft.';
+
+  @override
+  String get scmAiStaleStaged =>
+      'Staged changes changed. Refresh the preview and generate again.';
+
+  @override
+  String get scmAiRepoChanged =>
+      'The repository changed. This dialog is no longer valid.';
+
+  @override
+  String get scmAiNoStagedChanges => 'No staged changes to describe.';
+
+  @override
+  String get scmAiPiUnavailable =>
+      'Pi CLI was not found. Install Pi or add it to PATH.';
+
+  @override
+  String get scmAiTimedOut =>
+      'The model request timed out. Nothing was changed.';
+
+  @override
+  String get scmAiCancelled => 'Generation cancelled.';
+
+  @override
+  String get scmAiEmptyResponse => 'The model returned an empty message.';
+
+  @override
+  String get scmAiFailed => 'Could not generate a commit message.';
+
+  @override
+  String get scmAiLoadFailed => 'Could not read the staged changes.';
+
+  @override
+  String get scmAiDraftChangedTitle => 'Commit draft changed';
+
+  @override
+  String get scmAiDraftChangedBody =>
+      'The commit draft was edited after this dialog opened. Replace it with the generated message?';
+
+  @override
+  String get scmAiDraftReplace => 'Replace draft';
+
+  @override
+  String get scmAiDraftKeep => 'Keep draft';
+
+  @override
+  String get scmManageRemotes => 'Manage remote branches';
+
+  @override
+  String get scmSuggestMessage => 'Draft commit message with Pi';
+
+  @override
+  String get scmSelectStage => 'Stage selected hunks or lines';
+
+  @override
+  String get scmSelectUnstage => 'Unstage selected hunks or lines';
+
+  @override
+  String get scmPatchTitleStage => 'Select lines to stage';
+
+  @override
+  String get scmPatchTitleUnstage => 'Select lines to unstage';
+
+  @override
+  String get scmPatchSelectAll => 'Select all';
+
+  @override
+  String get scmPatchClearSelection => 'Clear';
+
+  @override
+  String get scmPatchSelectHunk => 'Select this block';
+
+  @override
+  String get scmPatchRefresh => 'Refresh';
+
+  @override
+  String get scmPatchCancel => 'Cancel';
+
+  @override
+  String get scmPatchClose => 'Close';
+
+  @override
+  String get scmPatchApplyStage => 'Stage selected';
+
+  @override
+  String get scmPatchApplyUnstage => 'Unstage selected';
+
+  @override
+  String get scmPatchLoading => 'Loading changes…';
+
+  @override
+  String get scmPatchLoadFailed => 'Could not load this file\'s changes';
+
+  @override
+  String get scmPatchUnsupported => 'This file cannot be staged line by line';
+
+  @override
+  String get scmPatchEmpty => 'No selectable changes in this file';
+
+  @override
+  String get scmPatchStale =>
+      'This file changed since it was loaded. Refresh and try again.';
+
+  @override
+  String get scmPatchApplyFailed => 'Could not apply the selected lines';
+
+  @override
+  String get scmRemoteTitle => 'Remote branches';
+
+  @override
+  String get scmRemoteSearchHint => 'Search remotes or branches';
+
+  @override
+  String get scmRemoteRefresh => 'Refresh';
+
+  @override
+  String get scmRemoteClose => 'Close';
+
+  @override
+  String get scmRemoteRetry => 'Retry';
+
+  @override
+  String get scmRemoteLoadFailed =>
+      'Could not load branches for this repository.';
+
+  @override
+  String get scmRemoteActionFailed => 'The operation could not be completed.';
+
+  @override
+  String get scmRemoteStale =>
+      'The repository changed. Reloaded — review and try again.';
+
+  @override
+  String get scmRemoteCancel => 'Cancel';
+
+  @override
+  String get scmRemoteSectionRemote => 'Remote branches';
+
+  @override
+  String get scmRemoteSectionLocal => 'Local branches';
+
+  @override
+  String get scmRemoteSectionPublish => 'Publish current branch';
+
+  @override
+  String get scmRemoteFetch => 'Fetch';
+
+  @override
+  String get scmRemoteFetchConfirmBody =>
+      'Updates the remote-tracking branches of this remote only. Local branches, staged changes and history are untouched.';
+
+  @override
+  String get scmRemoteCheckout => 'Checkout';
+
+  @override
+  String get scmRemoteCheckoutConfirmTitle =>
+      'Create and switch to a tracking branch?';
+
+  @override
+  String get scmRemoteCheckoutConfirmBody =>
+      'Creates a new local branch tracking this remote branch and switches to it. An existing local branch is never overwritten.';
+
+  @override
+  String get scmRemoteLocalBranchName => 'Local branch name';
+
+  @override
+  String get scmRemoteSetUpstream => 'Set upstream';
+
+  @override
+  String get scmRemoteSetUpstreamTitle => 'Set upstream';
+
+  @override
+  String get scmRemoteSetUpstreamConfirmBody =>
+      'Points this local branch at the chosen remote branch as its upstream. Nothing is pushed or merged.';
+
+  @override
+  String get scmRemoteUnsetUpstream => 'Unset upstream';
+
+  @override
+  String get scmRemoteUnsetUpstreamConfirmBody =>
+      'Removes the upstream configuration from this local branch. Nothing else changes.';
+
+  @override
+  String get scmRemotePublish => 'Publish';
+
+  @override
+  String get scmRemotePublishTitle => 'Publish current branch';
+
+  @override
+  String get scmRemotePublishConfirmBody =>
+      'Pushes the current branch to this remote and sets its upstream. Never forced: if the remote branch cannot be fast-forwarded, the push is rejected and nothing changes.';
+
+  @override
+  String get scmRemoteCurrent => 'Current';
+
+  @override
+  String get scmRemoteCurrentBranch => 'Current branch';
+
+  @override
+  String get scmRemoteNoUpstream => 'No upstream';
+
+  @override
+  String get scmRemoteDetached =>
+      'Detached HEAD — checkout a branch to publish.';
+
+  @override
+  String get scmRemoteNoRemotes => 'No remotes configured.';
+
+  @override
+  String get scmRemoteNoBranches => 'No branches match the search.';
+
+  @override
+  String get scmRemoteNoLocalBranches => 'No local branches match the search.';
+
+  @override
+  String get scmRemoteErrInvalidRoot => 'This repository path is unavailable.';
+
+  @override
+  String get scmRemoteErrNotRepository =>
+      'This folder is not a Git repository.';
+
+  @override
+  String get scmRemoteErrInvalidName =>
+      'This branch or remote name is not valid.';
+
+  @override
+  String get scmRemoteErrNameRequired => 'Enter a branch name.';
+
+  @override
+  String get scmRemoteErrNoSuchRemote => 'That remote no longer exists.';
+
+  @override
+  String get scmRemoteErrNoSuchRemoteBranch =>
+      'That remote branch no longer exists.';
+
+  @override
+  String get scmRemoteErrLocalBranchExists =>
+      'A local branch with this name already exists. Choose another name.';
+
+  @override
+  String get scmRemoteErrNoSuchLocalBranch =>
+      'That local branch no longer exists.';
+
+  @override
+  String get scmRemoteErrNoUpstream => 'This branch has no upstream to remove.';
+
+  @override
+  String get scmRemoteErrDetached => 'A detached HEAD cannot be published.';
+
+  @override
+  String get scmOpenConflicts => 'Resolve conflicts';
+
+  @override
+  String get scmOpenStash => 'Manage stashes';
+
+  @override
+  String get scmOpenRevision => 'Cherry-pick or revert';
+
+  @override
+  String get scmOpenInspect => 'Review changes with Pi';
+
+  @override
+  String get scmOpenPullRequests => 'GitHub pull requests';
+
+  @override
+  String get scmInspectTitle => 'AI code review';
+
+  @override
+  String get scmInspectScopeLabel => 'Review scope';
+
+  @override
+  String get scmInspectScopeStaged => 'Staged changes';
+
+  @override
+  String get scmInspectScopeUnstaged => 'Unstaged changes';
+
+  @override
+  String get scmInspectPreparing => 'Reading local changes…';
+
+  @override
+  String get scmInspectRiskNotice =>
+      'Nothing has been sent yet. Reviewing passes the text above to your local Pi CLI and its configured model provider, and the reply stays in this dialog.';
+
+  @override
+  String get scmInspectGenerating => 'Reviewing with Pi…';
+
+  @override
+  String get scmInspectPendingTitle => 'Text to be sent';
+
+  @override
+  String get scmInspectSystemPromptLabel => 'System prompt';
+
+  @override
+  String get scmInspectPromptLabel => 'Prompt (sent on stdin)';
+
+  @override
+  String get scmInspectIncludedFilesLabel => 'Included files';
+
+  @override
+  String get scmInspectSkippedSensitiveLabel => 'Skipped sensitive files';
+
+  @override
+  String get scmInspectTruncatedNotice =>
+      'The diff was truncated to fit the size limit.';
+
+  @override
+  String get scmInspectRedactedNotice =>
+      'Secret-looking lines were redacted before sending.';
+
+  @override
+  String get scmInspectStaleDiff =>
+      'The local changes changed. Refresh the preview before sending.';
+
+  @override
+  String get scmInspectConsentLabel =>
+      'I agree to send the text above to the local Pi CLI';
+
+  @override
+  String get scmInspectStart => 'Start review';
+
+  @override
+  String get scmInspectCancel => 'Cancel';
+
+  @override
+  String get scmInspectClose => 'Close';
+
+  @override
+  String get scmInspectRefreshPreview => 'Refresh preview';
+
+  @override
+  String get scmInspectRetry => 'Retry';
+
+  @override
+  String get scmInspectRegenerate => 'Review again';
+
+  @override
+  String get scmInspectCopy => 'Copy review';
+
+  @override
+  String get scmInspectCopied => 'Review copied.';
+
+  @override
+  String get scmInspectResultTitle => 'Review result';
+
+  @override
+  String get scmInspectReadOnlyNotice =>
+      'Read-only review: the reply is only shown and copied here. Nothing is applied, executed, committed, or posted anywhere.';
+
+  @override
+  String get scmInspectNoFindings => 'No readable review content was returned.';
+
+  @override
+  String get scmInspectNoChanges => 'No local changes to review in this scope.';
+
+  @override
+  String get scmInspectAllFiltered =>
+      'Every change was filtered out as sensitive.';
+
+  @override
+  String get scmInspectUnreadable => 'Could not read the local changes.';
+
+  @override
+  String get scmInspectPiUnavailable =>
+      'Pi CLI was not found. Install Pi or add it to PATH.';
+
+  @override
+  String get scmInspectTimedOut =>
+      'The review request timed out. Nothing was changed.';
+
+  @override
+  String get scmInspectCancelled => 'Review cancelled.';
+
+  @override
+  String get scmInspectEmptyResponse => 'The model returned an empty review.';
+
+  @override
+  String get scmInspectRepoChanged =>
+      'The repository changed. This dialog is no longer valid.';
+
+  @override
+  String get scmInspectFailed => 'Could not complete the review.';
+
+  @override
+  String get scmPhonePatchLines => 'Select lines';
+
+  @override
+  String get scmPhoneStageLines => 'Stage selected lines';
+
+  @override
+  String get scmPhoneUnstageLines => 'Unstage selected lines';
+
+  @override
+  String get scmPhonePreview => 'Preview';
+
+  @override
+  String get scmPhonePreviewTitle => 'Patch preview';
+
+  @override
+  String get scmPhonePreviewFailed =>
+      'This selection cannot be applied line by line. Select whole blocks instead.';
+
+  @override
+  String get scmPhoneSelectedLines => 'Selected lines';
+
+  @override
+  String get scmPhoneConfirmStageLines =>
+      'Stage the selected lines of this file?';
+
+  @override
+  String get scmPhoneConfirmUnstageLines =>
+      'Unstage the selected lines of this file?';
+
+  @override
+  String get scmPhonePatchStale =>
+      'Selection expired. The diff was reloaded — select the lines again.';
+
+  @override
+  String get scmPhonePatchApplied => 'Selected lines applied.';
+
+  @override
+  String get scmPhonePatchUnsupported =>
+      'This file cannot be staged line by line.';
+
+  @override
+  String get scmPhonePatchEmpty => 'No selectable changes in this file.';
+
+  @override
+  String get scmPhoneNoLines => 'Select at least one line.';
+
+  @override
+  String get scmPhoneTooManyLines => 'Too many lines selected.';
+
+  @override
+  String get scmPrTitle => 'GitHub pull requests';
+
+  @override
+  String get scmPrRefresh => 'Refresh';
+
+  @override
+  String get scmPrClose => 'Close';
+
+  @override
+  String get scmPrRetry => 'Retry';
+
+  @override
+  String get scmPrCancel => 'Cancel';
+
+  @override
+  String get scmPrLoadFailed => 'Could not load pull requests';
+
+  @override
+  String get scmPrEmpty => 'No open pull requests';
+
+  @override
+  String get scmPrRepoLabel => 'Repository';
+
+  @override
+  String get scmPrBaseBranch => 'Base branch';
+
+  @override
+  String get scmPrHeadBranch => 'Head branch';
+
+  @override
+  String get scmPrHeadCommit => 'Head commit';
+
+  @override
+  String get scmPrTitleLabel => 'Title';
+
+  @override
+  String get scmPrBodyLabel => 'Description';
+
+  @override
+  String get scmPrDraft => 'Draft';
+
+  @override
+  String get scmPrCreate => 'Create pull request';
+
+  @override
+  String get scmPrCreateConfirmTitle => 'Create pull request?';
+
+  @override
+  String get scmPrCreateConfirmBody =>
+      'A pull request will be created on GitHub for this repository.';
+
+  @override
+  String get scmPrCreateSubmit => 'Create';
+
+  @override
+  String get scmPrSelectHint => 'Select a pull request to view its details';
+
+  @override
+  String get scmPrLoadingDetail => 'Loading pull request…';
+
+  @override
+  String get scmPrDiff => 'Diff';
+
+  @override
+  String get scmPrDiffEmpty => 'No diff available';
+
+  @override
+  String get scmPrAuthor => 'Author';
+
+  @override
+  String get scmPrStateOpen => 'Open';
+
+  @override
+  String get scmPrChanges => 'Changed files';
+
+  @override
+  String get scmPrReviewComment => 'Comment';
+
+  @override
+  String get scmPrReviewApprove => 'Approve';
+
+  @override
+  String get scmPrReviewRequestChanges => 'Request changes';
+
+  @override
+  String get scmPrReviewBodyLabel => 'Review comment';
+
+  @override
+  String get scmPrReviewConfirmTitle => 'Submit review for';
+
+  @override
+  String get scmPrReviewConfirmBody => 'The review will be posted to GitHub.';
+
+  @override
+  String get scmPrMerge => 'Merge';
+
+  @override
+  String get scmPrMergeConfirmTitle => 'Merge pull request';
+
+  @override
+  String get scmPrMergeConfirmBody =>
+      'The pull request will be merged on GitHub at the shown head commit.';
+
+  @override
+  String get scmPrMergeMethod => 'Merge method';
+
+  @override
+  String get scmPrMergeMethodMerge => 'Merge commit';
+
+  @override
+  String get scmPrMergeMethodSquash => 'Squash';
+
+  @override
+  String get scmPrMergeMethodRebase => 'Rebase';
+
+  @override
+  String get scmPrStale => 'The repository or pull request changed. Reloaded.';
+
+  @override
+  String get scmPrActionFailed => 'The GitHub request failed';
+
+  @override
+  String get scmPrErrInvalidRoot => 'No repository is open';
+
+  @override
+  String get scmPrErrNotRepository => 'This folder is not a git repository';
+
+  @override
+  String get scmPrErrGhUnavailable => 'GitHub CLI (gh) is not installed';
+
+  @override
+  String get scmPrErrNoGithubRepo => 'This repository has no GitHub remote';
+
+  @override
+  String get scmPrErrInvalidNumber => 'Invalid pull request number';
+
+  @override
+  String get scmPrErrInvalidBranch => 'Invalid branch selection';
+
+  @override
+  String get scmPrErrNotPushed => 'That branch has not been pushed yet';
+
+  @override
+  String get scmPrErrNoBranch => 'Select a branch';
+
+  @override
+  String get scmPrErrSameBranch => 'Base and head branches must differ';
+
+  @override
+  String get scmPrErrTitleRequired => 'Enter a title';
+
+  @override
+  String get scmPrErrReviewBodyRequired => 'Enter a review comment';
+
+  @override
+  String get scmPrErrPrNotOpen => 'The pull request is no longer open';
+
+  @override
+  String get scmPrErrInvalidHeadOid => 'The head commit is unknown';
+
+  @override
+  String get scmRevisionTitle => 'Cherry-pick or revert';
+
+  @override
+  String get scmRevisionPick => 'Cherry-pick';
+
+  @override
+  String get scmRevisionRevert => 'Revert';
+
+  @override
+  String get scmRevisionSearch => 'Search by branch, SHA, author or subject';
+
+  @override
+  String get scmRevisionRecent =>
+      'Latest 30 commits per local branch. Select a commit to preview the operation.';
+
+  @override
+  String get scmRevisionEmpty => 'No matching commits.';
+
+  @override
+  String get scmRevisionTarget => 'Destination';
+
+  @override
+  String get scmRevisionSelected => 'Selected commit';
+
+  @override
+  String get scmRevisionMerge => 'Merge commits are unsupported.';
+
+  @override
+  String get scmRevisionDirty =>
+      'Commit or stash all changes, including untracked files, then refresh.';
+
+  @override
+  String get scmRevisionBlocked =>
+      'Another Git operation or a multi-commit sequence is active. Finish it in the terminal, then refresh.';
+
+  @override
+  String get scmRevisionInvalid =>
+      'The commit is unavailable or its full SHA is invalid.';
+
+  @override
+  String get scmRevisionStale =>
+      'Repository or changes have moved. Refresh and review the operation again.';
+
+  @override
+  String get scmRevisionFailed =>
+      'Git could not complete the operation. Check repository status before trying again.';
+
+  @override
+  String get scmRevisionSuccess => 'Operation completed.';
+
+  @override
+  String get scmRevisionPending => 'In progress';
+
+  @override
+  String get scmRevisionConflicts =>
+      'Resolve conflicts and stage the resolved files, then refresh to continue.';
+
+  @override
+  String get scmRevisionStage =>
+      'Continuing requires staged changes and no unstaged or untracked files. Check the index and refresh. Handle an empty result in the terminal.';
+
+  @override
+  String get scmRevisionResume => 'Continue';
+
+  @override
+  String get scmRevisionAbort => 'Abort';
+
+  @override
+  String get scmRevisionPickEffect =>
+      'Apply the selected changes on top of the destination HEAD as a new commit. Conflicts may pause the operation.';
+
+  @override
+  String get scmRevisionRevertEffect =>
+      'Create a new commit that reverses the selected changes. The original commit stays in history. Conflicts may pause the operation.';
+
+  @override
+  String get scmRevisionResumeEffect =>
+      'Finish this operation and commit all staged changes, including any unrelated edits, with the prepared Git message.';
+
+  @override
+  String get scmRevisionAbortEffect =>
+      'Return to the state before this operation. Git may discard staged changes, conflict resolutions and edits made during the operation. Save any work you need first.';
+
+  @override
+  String get scmRevisionImpact => 'Changes to review';
+
+  @override
+  String get scmRevisionNoDiff => 'No file differences to show.';
+
+  @override
+  String get scmRevisionConfirm => 'Confirm and run';
+
+  @override
+  String get scmRevisionBack => 'Back';
+
+  @override
+  String get scmRevisionClose => 'Close';
+
+  @override
+  String get scmRevisionRefresh => 'Refresh';
+
+  @override
+  String get scmStashTitle => 'Git Stash';
+
+  @override
+  String get scmStashRefresh => 'Refresh stashes and changes';
+
+  @override
+  String get scmStashClose => 'Close';
+
+  @override
+  String get scmStashBack => 'Back to stashes';
+
+  @override
+  String get scmStashEmpty => 'No stashes in this repository';
+
+  @override
+  String get scmStashDiff => 'View diff';
+
+  @override
+  String get scmStashEmptyDiff => 'No file differences to show';
+
+  @override
+  String get scmStashMessage => 'Stash message (optional)';
+
+  @override
+  String get scmStashUntracked => 'Include untracked files';
+
+  @override
+  String get scmStashTrackedOnly => 'Leave untracked files in place';
+
+  @override
+  String get scmStashSave => 'Save stash';
+
+  @override
+  String get scmStashApply => 'Apply';
+
+  @override
+  String get scmStashPop => 'Pop';
+
+  @override
+  String get scmStashDrop => 'Delete stash';
+
+  @override
+  String get scmStashCancel => 'Cancel';
+
+  @override
+  String get scmStashSaveWarning =>
+      'Git will save staged and unstaged changes and remove the saved changes from this working tree. Included untracked files will also be removed. Ignored files stay in place.';
+
+  @override
+  String get scmStashApplyWarning =>
+      'Merge these changes into the current working tree and keep the stash. Conflicts may require manual resolution.';
+
+  @override
+  String get scmStashPopWarning =>
+      'Merge these changes into the current working tree, then delete the stash on success. If conflicts occur, Git keeps the stash and may leave partial changes.';
+
+  @override
+  String get scmStashDropWarning =>
+      'Permanently delete this stash without applying it? Its saved changes may be lost. This cannot be undone here.';
+
+  @override
+  String get scmStashStaged => 'Staged';
+
+  @override
+  String get scmStashUnstaged => 'Unstaged tracked files';
+
+  @override
+  String get scmStashNewFiles => 'Untracked';
+
+  @override
+  String get scmStashDetached => 'Detached HEAD';
+
+  @override
+  String get scmStashFailed =>
+      'Git could not complete the operation. Check the repository and refresh before continuing.';
+
+  @override
+  String get scmStashStale =>
+      'The repository, changes or stash list changed. Review the current state before continuing.';
+
+  @override
+  String get scmStashConflicts =>
+      'Resolve working tree conflicts and refresh before continuing.';
+
+  @override
+  String get scmStashNothing => 'No changes to stash with these options.';
+
+  @override
+  String get scmStashInvalidMessage =>
+      'Use a shorter, single-line message without control characters.';
+
+  @override
+  String get scmStashApplyFailed =>
+      'Apply did not finish. The stash was kept. Check for conflicts and partial changes before continuing.';
+
+  @override
+  String get scmStashKept =>
+      'Applied changes, but deletion was not confirmed. Check the stash list before applying again.';
+
+  @override
+  String get scmStashSaved => 'Stash saved';
+
+  @override
+  String get scmStashApplied => 'Changes applied and stash kept';
+
+  @override
+  String get scmStashPopped => 'Changes applied and stash deleted';
+
+  @override
+  String get scmStashDropped => 'Stash deleted';
+
+  @override
+  String get scmConflictTitle => 'Resolve merge conflicts';
+
+  @override
+  String get scmConflictReload => 'Reload conflicts';
+
+  @override
+  String get scmConflictClose => 'Close';
+
+  @override
+  String get scmConflictNone => 'No unmerged files remain.';
+
+  @override
+  String get scmConflictUnsupported =>
+      'Use the terminal for this conflict. The editor supports local three-way text conflicts at the same path. Check for renames, deletions, links or custom merge rules.';
+
+  @override
+  String get scmConflictInvalid =>
+      'Only UTF-8 text up to 512 KiB is supported. Check for binary content or use the terminal.';
+
+  @override
+  String get scmConflictStale =>
+      'Could not safely save. Check the repository, file and index, then reload. Copy any edits you want to keep first.';
+
+  @override
+  String get scmConflictUnverified =>
+      'The result was written but staging could not be verified. Check the file and Git status in the terminal before continuing.';
+
+  @override
+  String get scmConflictSaved =>
+      'Resolution saved and staged. No commit was created.';
+
+  @override
+  String get scmConflictResult => 'Edit result';
+
+  @override
+  String get scmConflictWorking => 'Original working file';
+
+  @override
+  String get scmConflictBase => 'Base';
+
+  @override
+  String get scmConflictOurs => 'Current (ours)';
+
+  @override
+  String get scmConflictTheirs => 'Incoming (theirs)';
+
+  @override
+  String get scmConflictBlock => 'Conflict';
+
+  @override
+  String get scmConflictPrevious => 'Previous conflict';
+
+  @override
+  String get scmConflictNext => 'Next conflict';
+
+  @override
+  String get scmConflictTakeOurs => 'Keep current';
+
+  @override
+  String get scmConflictTakeTheirs => 'Take incoming';
+
+  @override
+  String get scmConflictTakeBoth => 'Keep both';
+
+  @override
+  String get scmConflictManual => 'Type the resolved text here';
+
+  @override
+  String get scmConflictMarkers =>
+      'Choose a side for each conflict or edit the result to remove all conflict markers.';
+
+  @override
+  String get scmConflictReady =>
+      'No conflict markers found. Review the result before saving.';
+
+  @override
+  String get scmConflictPreview => 'Preview result';
+
+  @override
+  String get scmConflictConfirmHint =>
+      'Replace this working file and stage it as resolved? This will not create a commit.';
+
+  @override
+  String get scmConflictConfirm => 'Save and stage';
+
+  @override
+  String get scmConflictEmptyText => '(empty)';
+
+  @override
+  String get scmConflictEmptyWarning =>
+      'This will empty the file and stage it without committing. Continue?';
+
+  @override
+  String get scmConflictCancel => 'Cancel';
+
+  @override
+  String get scmConflictDiscardTitle => 'Discard your unsaved resolution?';
+
+  @override
+  String get scmConflictDiscard => 'Discard edits';
+
+  @override
+  String get scmRevisionDetached => 'Detached HEAD';
+
+  @override
+  String get scmRevisionRefreshFailed =>
+      'Git completed the operation, but the panel could not refresh. Check HEAD before starting another operation.';
 }

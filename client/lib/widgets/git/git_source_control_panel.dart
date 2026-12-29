@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_ui/shared_ui.dart';
@@ -13,15 +13,29 @@ import '../../cubits/workbench/workbench_tab.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/git_status.dart';
 import '../../models/layout_preferences.dart';
-import '../../services/git/git_changes_visible_rows.dart';
+import '../../services/git/git_command_runner.dart';
 import '../../services/git/git_repo_store.dart';
 import '../../services/storage/runtime_context.dart';
 import '../../services/vcs/vcs_detector.dart';
+import 'git_ai_dialog.dart';
+import 'git_branch_menu.dart';
+import 'git_remote_dialog.dart';
+import 'git_change_groups.dart';
+import 'git_conflict_dialog.dart';
+import 'git_inspect_dialog.dart';
+import 'git_pr_dialog.dart';
+import 'git_revision_dialog.dart';
+import 'git_stash_dialog.dart';
+import 'git_review_panel.dart';
+import 'git_scm_commit_bar.dart';
+import 'git_scm_header.dart';
+import 'git_scm_primary_action.dart';
+import 'git_scm_tab_bar.dart';
+import 'git_view_mode_pill.dart';
 import 'svn_repo_section.dart';
 import '../../services/workbench/workbench_editor_opener.dart';
-import 'git_branch_menu.dart';
-import 'git_changes_tree_list.dart';
-import 'git_view_mode_pill.dart';
+
+part 'git_repository_switcher.dart';
 
 /// VSCode-style "Source Control" panel for the editor workbench right-tools
 /// rail.
@@ -129,335 +143,6 @@ class _GitSourceControlPanelState extends State<GitSourceControlPanel> {
   }
 }
 
-/// Git repo body plus any svn working copies nested below [root] (the
-/// svn-in-git layout). Pure-git roots render exactly as before.
-class _SvnAwareBody extends StatefulWidget {
-  const _SvnAwareBody({
-    required this.root,
-    required this.store,
-    required this.workContext,
-    required this.workspaceId,
-    super.key,
-  });
-
-  final String root;
-  final GitRepoStore store;
-  final RuntimeContext workContext;
-  final String workspaceId;
-
-  @override
-  State<_SvnAwareBody> createState() => _SvnAwareBodyState();
-}
-
-class _SvnAwareBodyState extends State<_SvnAwareBody> {
-  VcsProbeResult? _probe;
-
-  /// Which VCS plane the panel shows. Auto-falls back to git when there are
-  /// no svn areas (pure-git roots see no pill at all, exactly as before).
-  bool _svnTab = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_probeAreas());
-  }
-
-  @override
-  void didUpdateWidget(_SvnAwareBody oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.root != widget.root) {
-      _probe = null;
-      _svnTab = false;
-      unawaited(_probeAreas());
-    }
-  }
-
-  Future<void> _probeAreas() async {
-    final detector = VcsDetector();
-    final fs = widget.workContext.filesystem;
-    final result = await detector.probe(widget.root, fs);
-    if (mounted) setState(() => _probe = result);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final probe = _probe;
-    final svnAreas =
-        probe?.areas
-            .where((a) => a.kind == VcsKind.svn)
-            .toList(growable: false) ??
-        const <VcsArea>[];
-    // Git is always present for this body (the cubit refresh decides the
-    // not-a-repo hint); svn only when the probe found working copies.
-    final showTabs = svnAreas.isNotEmpty;
-    final gitVisible = !showTabs || !_svnTab;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showTabs) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-            child: _VcsTabPill(
-              svn: _svnTab,
-              onChanged: (svn) => setState(() => _svnTab = svn),
-            ),
-          ),
-        ],
-        Expanded(
-          child: gitVisible
-              ? _GitRepoBody(
-                  cubit: widget.store.cubitFor(
-                    widget.root,
-                    workContext: widget.workContext,
-                  ),
-                  workContext: widget.workContext,
-                  workspaceId: widget.workspaceId,
-                )
-              : _SvnTabBody(
-                  areas: svnAreas,
-                  store: widget.store,
-                  workContext: widget.workContext,
-                  workspaceId: widget.workspaceId,
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-/// All svn sections stacked and scrollable, for the SVN tab.
-class _SvnTabBody extends StatelessWidget {
-  const _SvnTabBody({
-    required this.areas,
-    required this.store,
-    required this.workContext,
-    required this.workspaceId,
-    super.key,
-  });
-
-  final List<VcsArea> areas;
-  final GitRepoStore store;
-  final RuntimeContext workContext;
-  final String workspaceId;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 10),
-      children: [
-        for (final area in areas)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: SvnRepoSection(
-              key: ValueKey('svn-repo:${area.root}'),
-              cubit: store.svnCubitFor(area.root, workContext: workContext),
-              workspaceId: workspaceId,
-              fs: workContext.filesystem,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Git | SVN segmented pill in the same chrome as [GitViewModePill].
-class _VcsTabPill extends StatelessWidget {
-  const _VcsTabPill({required this.svn, required this.onChanged, super.key});
-
-  final bool svn;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final color = cs.onSurface;
-    return Container(
-      height: 28,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: cs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _VcsTabSegment(
-            icon: Icons.account_tree_outlined,
-            tooltip: context.l10n.scmGitTabTooltip,
-            selected: !svn,
-            color: color,
-            onTap: () => onChanged(false),
-          ),
-          Container(width: 1, height: 14, color: cs.outlineVariant),
-          _VcsTabSegment(
-            icon: Icons.layers_outlined,
-            tooltip: context.l10n.scmSvnTabTooltip,
-            selected: svn,
-            color: color,
-            onTap: () => onChanged(true),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VcsTabSegment extends StatelessWidget {
-  const _VcsTabSegment({
-    required this.icon,
-    required this.tooltip,
-    required this.selected,
-    required this.color,
-    required this.onTap,
-    super.key,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final bool selected;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: selected
-            ? cs.onSurface.withValues(alpha: 0.12)
-            : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          hoverColor: color.withValues(alpha: 0.12),
-          splashColor: color.withValues(alpha: 0.2),
-          child: SizedBox(
-            width: 34,
-            height: 28,
-            child: Center(
-              child: Icon(icon, size: context.tpIconSizes.sm, color: color),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RepoSelector extends StatelessWidget {
-  const _RepoSelector({
-    required this.cubitFor,
-    required this.roots,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final GitCubit Function(String root) cubitFor;
-  final List<String> roots;
-  final String selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final root in roots)
-            _RepoChip(
-              cubit: cubitFor(root),
-              root: root,
-              selected: root == selected,
-              onTap: () => onSelect(root),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RepoChip extends StatelessWidget {
-  const _RepoChip({
-    required this.cubit,
-    required this.root,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final GitCubit cubit;
-  final String root;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final name = p.basename(root).isEmpty ? root : p.basename(root);
-    return BlocProvider.value(
-      value: cubit,
-      child: BlocSelector<GitCubit, GitState, int>(
-        selector: (state) => state.status.isRepository
-            ? state.status.staged.length + state.status.unstaged.length
-            : 0,
-        builder: (context, count) => ChoiceChip(
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  name,
-                  overflow: TextOverflow.ellipsis,
-                  style: TpTextStyles.of(context).sm,
-                ),
-              ),
-              if (count > 0) ...[
-                const SizedBox(width: 6),
-                _DirtyBadge(count: count, selected: selected),
-              ],
-            ],
-          ),
-          selected: selected,
-          visualDensity: VisualDensity.compact,
-          onSelected: (_) => onTap(),
-          tooltip: root,
-          labelStyle: TpTextStyles.of(
-            context,
-          ).smColored(selected ? cs.onSecondaryContainer : cs.onSurfaceVariant),
-        ),
-      ),
-    );
-  }
-}
-
-class _DirtyBadge extends StatelessWidget {
-  const _DirtyBadge({required this.count, required this.selected});
-
-  final int count;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: selected
-            ? cs.onSecondaryContainer.withValues(alpha: 0.18)
-            : cs.primaryContainer,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Text(
-        '$count',
-        style: TpTextStyles.of(context).xsSemiboldColored(
-          selected ? cs.onSecondaryContainer : cs.onPrimaryContainer,
-        ),
-      ),
-    );
-  }
-}
-
 class _GitRepoBody extends StatefulWidget {
   const _GitRepoBody({
     required this.cubit,
@@ -478,33 +163,35 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
   GitCubit get _cubit => widget.cubit;
 
   final _commitController = TextEditingController();
-  final _changesScrollController = ScrollController();
-  final _horizontalScrollController = ScrollController();
-  var _changesListReady = false;
+  ScmPanelTab _tab = ScmPanelTab.local;
 
   @override
   void initState() {
     super.initState();
     _commitController.text = _cubit.state.commitMessage;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _changesListReady = true);
-    });
   }
 
   @override
   void dispose() {
     _commitController.dispose();
-    _changesScrollController.dispose();
-    _horizontalScrollController.dispose();
     super.dispose();
   }
 
   Future<void> _openDiff(GitFileChange change) async {
     // Match DiffViewer.initialFullContext so the first paint is full-file,
     // without a second git diff + parse after mount.
-    final diff = await _cubit.diff(change, fullContext: true);
-    if (!mounted || diff == null) return;
-    final absolutePath = p.join(_cubit.state.repoRoot, change.path);
+    final cubit = _cubit;
+    final root = cubit.state.repoRoot;
+    final diff = await cubit.diff(change, fullContext: true);
+    if (!mounted ||
+        _cubit != cubit ||
+        root != cubit.state.repoRoot ||
+        diff == null)
+      return;
+    final absolutePath = widget.workContext.filesystem.pathContext.join(
+      root,
+      change.path,
+    );
     context.read<WorkbenchEditorOpener>().openDiff(
       workspaceId: widget.workspaceId,
       absolutePath: absolutePath,
@@ -513,11 +200,14 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
           : WorkbenchDiffSource.unstaged,
       title: change.path,
       diffText: diff,
-      reloadDiff: (ignoreWhitespace, fullContext) => _cubit.diff(
-        change,
-        ignoreWhitespace: ignoreWhitespace,
-        fullContext: fullContext,
-      ),
+      reloadDiff: (ignoreWhitespace, fullContext) async =>
+          cubit.isClosed || cubit.state.repoRoot != root
+          ? null
+          : cubit.diff(
+              change,
+              ignoreWhitespace: ignoreWhitespace,
+              fullContext: fullContext,
+            ),
     );
   }
 
@@ -553,7 +243,7 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
         ),
       ),
     );
-    if (ok == true) {
+    if (mounted && ok == true) {
       await _cubit.discard(change);
     }
   }
@@ -566,7 +256,7 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
       branches: _cubit.state.branches,
       current: _cubit.state.status.branch,
     );
-    if (action == null) return;
+    if (!mounted || action == null) return;
     if (action.checkout != null) {
       await _cubit.checkoutBranch(action.checkout!);
     } else if (action.createName != null) {
@@ -587,7 +277,9 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
           if (state.errorMessage != null) {
             AppToast.show(
               context,
-              message: context.l10n.gitError(state.errorMessage ?? ''),
+              message: state.errorMessage == GitCubit.staleStatus
+                  ? context.l10n.scmStatusChanged
+                  : context.l10n.gitError(state.errorMessage ?? ''),
               variant: TpToastVariant.error,
             );
           }
@@ -602,6 +294,48 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
         builder: (context, state) => _buildShell(context, state),
       ),
     );
+  }
+
+  Future<void> _resolveConflicts() async {
+    if (_cubit.service.runner is LocalGitCommandRunner) {
+      await showGitConflictDialog(context, _cubit);
+    } else {
+      await showGitCombinedDiff(context, _cubit);
+    }
+  }
+
+  Future<void> _commitStaged() async {
+    await _cubit.commit();
+  }
+
+  void _onHeaderCommand(ScmHeaderCommand command) {
+    if (!mounted || _cubit.isClosed) return;
+    switch (command) {
+      case ScmHeaderCommand.conflicts:
+        unawaited(_resolveConflicts());
+      case ScmHeaderCommand.stash:
+        unawaited(showGitStashDialog(context, _cubit));
+      case ScmHeaderCommand.revision:
+        unawaited(showGitRevisionDialog(context, _cubit));
+      case ScmHeaderCommand.inspect:
+        unawaited(showGitInspectDialog(context, _cubit));
+      case ScmHeaderCommand.pullRequests:
+        unawaited(showGitPrDialog(context, _cubit));
+      case ScmHeaderCommand.remotes:
+        unawaited(showGitRemoteDialog(context, _cubit));
+      case ScmHeaderCommand.pullFastForward:
+        unawaited(_cubit.pullFastForward());
+      case ScmHeaderCommand.push:
+        unawaited(_cubit.push());
+      case ScmHeaderCommand.publish:
+        unawaited(_cubit.publishBranch());
+      case ScmHeaderCommand.stageAll:
+        unawaited(_cubit.stageAll());
+      case ScmHeaderCommand.unstageAll:
+        unawaited(_cubit.unstageAll());
+      case ScmHeaderCommand.refresh:
+        unawaited(_cubit.refresh());
+    }
   }
 
   Widget _buildShell(BuildContext context, GitState state) {
@@ -625,14 +359,12 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
 
     return Container(
       // No right padding: the changes list runs full-bleed so the overlay
-      // scrollbar sits on the panel edge, VS Code-style. The header and commit
-      // box re-add their own gutter; rows reserve
-      // [kGitChangesRowScrollbarGutter] on their trailing edge.
+      // scrollbar sits on the panel edge, VS Code-style. Header, tabs, commit
+      // box and the action bar re-add their own gutter.
       padding: const EdgeInsets.fromLTRB(10, 10, 0, 10),
       child: Builder(
         // Selected (not inside the GitState selectors below) so a mode change
-        // repaints this shell without waiting on git state, and without the
-        // tool-views cache key (which would rebuild the file tree too).
+        // repaints this shell without waiting on git state.
         builder: (context) {
           final viewMode = context.select<LayoutCubit, GitChangesViewMode>(
             (c) => c.state.preferences.gitChangesViewMode,
@@ -642,126 +374,221 @@ class _GitRepoBodyState extends State<_GitRepoBody> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(right: 10),
-                child:
-                    BlocSelector<
-                      GitCubit,
-                      GitState,
-                      (String, int, int, bool, bool)
-                    >(
-                      selector: (state) => (
-                        state.status.branch ?? 'HEAD',
-                        state.status.ahead,
-                        state.status.behind,
-                        state.busy || state.isLoading,
-                        state.allChangeFoldersExpanded,
-                      ),
-                      builder: (context, header) {
-                        final (branch, ahead, behind, busy, allExpanded) =
-                            header;
-                        return _Header(
-                          branch: branch,
-                          ahead: ahead,
-                          behind: behind,
-                          busy: busy,
-                          allFoldersExpanded: allExpanded,
-                          viewMode: viewMode,
-                          onRefresh: () => unawaited(_cubit.refresh()),
-                          onPush: () => unawaited(_cubit.push()),
-                          onPull: () => unawaited(_cubit.pull()),
-                          onBranch: () => unawaited(_openBranchSheet()),
-                          onToggleExpandAll: _cubit.toggleExpandAllFolders,
-                          onViewModeChanged: (mode) => unawaited(
-                            context.read<LayoutCubit>().setGitChangesViewMode(
-                              mode,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-              ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: BlocSelector<GitCubit, GitState, (bool, bool, String)>(
-                  selector: (state) => (
-                    state.status.staged.isNotEmpty,
-                    state.busy,
-                    state.status.branch ?? 'HEAD',
-                  ),
-                  builder: (context, commit) {
-                    final (hasStaged, busy, branch) = commit;
-                    return _CommitBox(
-                      controller: _commitController,
-                      hint: l10n.gitCommitMessageHint(branch),
-                      canCommit: hasStaged && !busy,
-                      onChanged: _cubit.setCommitMessage,
-                      onCommit: () async {
-                        final ok = await _cubit.commit();
-                        if (ok) _commitController.clear();
-                      },
-                    );
-                  },
+                child: _ScmHeaderHost(
+                  onBranchTap: () => unawaited(_openBranchSheet()),
+                  onCommand: _onHeaderCommand,
                 ),
               ),
-              const SizedBox(height: 12),
-              Expanded(
-                child:
-                    BlocSelector<
-                      GitCubit,
-                      GitState,
-                      (
-                        bool,
-                        GitChangesTreeViewData,
-                        List<GitFileChange>,
-                        List<GitFileChange>,
-                      )
-                    >(
-                      selector: (state) => (
-                        state.status.hasChanges,
-                        state.changesTreeView,
-                        state.status.staged,
-                        state.status.unstaged,
-                      ),
-                      builder: (context, data) {
-                        final (hasChanges, treeView, staged, unstaged) = data;
-                        if (!hasChanges) {
-                          final cs = Theme.of(context).colorScheme;
-                          return Center(
-                            child: Text(
-                              l10n.gitNoChanges,
-                              style: TpTextStyles.of(
-                                context,
-                              ).smColored(cs.onSurfaceVariant),
-                            ),
-                          );
-                        }
-                        if (!_changesListReady) {
-                          return const SizedBox.shrink();
-                        }
-                        final isFlat = viewMode == GitChangesViewMode.flat;
-                        return GitChangesTreeList(
-                          treeView: isFlat
-                              ? visibleGitChangesFlatViewData(
-                                  staged: staged,
-                                  unstaged: unstaged,
-                                )
-                              : treeView,
-                          cubit: _cubit,
-                          flat: isFlat,
-                          listScrollController: _changesScrollController,
-                          horizontalScrollController:
-                              _horizontalScrollController,
-                          onOpenDiff: (change) => unawaited(_openDiff(change)),
-                          onConfirmDiscard: (change) =>
-                              unawaited(_confirmDiscard(change)),
-                        );
-                      },
-                    ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: ScmTabBar(
+                  tab: _tab,
+                  onChanged: (tab) => setState(() => _tab = tab),
+                ),
               ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: switch (_tab) {
+                  ScmPanelTab.local => _buildLocalChanges(context, viewMode),
+                  ScmPanelTab.compare => GitReviewPanel(
+                    cubit: _cubit,
+                    history: false,
+                  ),
+                  ScmPanelTab.history => GitReviewPanel(
+                    cubit: _cubit,
+                    history: true,
+                  ),
+                },
+              ),
+              if (_tab == ScmPanelTab.local) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: _buildBottomBar(context),
+                ),
+              ],
             ],
           );
         },
       ),
+    );
+  }
+
+  /// Local changes share their view mode with the file tree controls.
+  Widget _buildLocalChanges(BuildContext context, GitChangesViewMode viewMode) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: BlocSelector<GitCubit, GitState, (bool, bool)>(
+            selector: (state) =>
+                (state.status.hasChanges, state.allChangeFoldersExpanded),
+            builder: (context, data) {
+              final (hasChanges, allExpanded) = data;
+              return Row(
+                children: [
+                  GitViewModePill(
+                    mode: viewMode,
+                    onModeChanged: (mode) => unawaited(
+                      context.read<LayoutCubit>().setGitChangesViewMode(mode),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (hasChanges)
+                    TpIconButton(
+                      key: const ValueKey('scm-review-changes'),
+                      icon: Icons.difference_outlined,
+                      compact: true,
+                      size: TpIconButton.kCompactSize,
+                      tooltip: context.l10n.scmReviewCombinedTitle,
+                      onTap: () =>
+                          unawaited(showGitCombinedDiff(context, _cubit)),
+                    ),
+                  if (hasChanges && viewMode == GitChangesViewMode.tree)
+                    TpIconButton(
+                      icon: allExpanded ? Icons.unfold_less : Icons.unfold_more,
+                      compact: true,
+                      size: TpIconButton.kCompactSize,
+                      tooltip: allExpanded
+                          ? context.l10n.treeCollapseAllFolders
+                          : context.l10n.treeExpandAllFolders,
+                      onTap: _cubit.toggleExpandAllFolders,
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: GitChangeGroups(
+            cubit: _cubit,
+            viewMode: viewMode,
+            onOpenDiff: (change) => unawaited(_openDiff(change)),
+            onDiscard: (change) => unawaited(_confirmDiscard(change)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Fixed bottom commit box plus the single dynamic primary action.
+  Widget _buildBottomBar(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocSelector<GitCubit, GitState, (GitRepoStatus, bool, bool)>(
+      selector: (state) =>
+          (state.status, state.busy, state.commitMessage.trim().isNotEmpty),
+      builder: (context, data) {
+        final (status, busy, hasMessage) = data;
+        final action = resolveScmPrimaryAction(status);
+        final branch = status.branch ?? 'HEAD';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            if (status.hasChanges || hasMessage) ...[
+              CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                    LogicalKeyboardKey.enter,
+                    control: true,
+                  ): _commitStaged,
+                  const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                      _commitStaged,
+                },
+                child: ScmCommitBox(
+                  controller: _commitController,
+                  hint: l10n.gitCommitMessageHint(branch),
+                  onChanged: _cubit.setCommitMessage,
+                  onSuggest:
+                      !busy &&
+                          !status.hasConflicts &&
+                          status.staged.isNotEmpty &&
+                          _cubit.service.runner is LocalGitCommandRunner
+                      ? () => unawaited(showGitAiDialog(context, _cubit))
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            ScmPrimaryActionBar(
+              action: action,
+              busy:
+                  busy ||
+                  (action.kind == ScmPrimaryActionKind.commitStaged &&
+                      !hasMessage),
+              onResolveConflicts: () => unawaited(_resolveConflicts()),
+              onCommit: () => unawaited(_commitStaged()),
+              onStageAll: () => unawaited(_cubit.stageAll()),
+              onPublish: () => unawaited(_cubit.publishBranch()),
+              onPush: () => unawaited(_cubit.push()),
+              onPullFastForward: () => unawaited(_cubit.pullFastForward()),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Header selector host: narrows [ScmHeader]'s rebuild scope to the status
+/// fields it renders (branch, tracking branch, ahead/behind, busy).
+class _ScmHeaderHost extends StatelessWidget {
+  const _ScmHeaderHost({required this.onBranchTap, required this.onCommand});
+
+  final VoidCallback onBranchTap;
+  final ValueChanged<ScmHeaderCommand> onCommand;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<GitCubit, GitState, (GitRepoStatus, bool)>(
+      selector: (state) => (state.status, state.busy || state.isLoading),
+      builder: (context, data) {
+        final (status, busy) = data;
+        return ScmHeader(
+          branch: status.branch,
+          upstream: status.upstream,
+          ahead: status.ahead,
+          behind: status.behind,
+          busy: busy,
+          hasConflicts: status.hasConflicts,
+          local:
+              context.read<GitCubit>().service.runner is LocalGitCommandRunner,
+          canInspect:
+              !status.hasConflicts &&
+              (status.staged.isNotEmpty ||
+                  status.unstaged.any(
+                    (c) => c.kind != GitChangeKind.untracked,
+                  )),
+          onBranchTap: onBranchTap,
+          onCommand: onCommand,
+          canPullFastForward:
+              !busy &&
+              !status.hasConflicts &&
+              status.upstream != null &&
+              status.ahead == 0,
+          canPush:
+              !busy &&
+              !status.hasConflicts &&
+              status.upstream != null &&
+              status.ahead > 0 &&
+              status.behind == 0,
+          canPublish:
+              !busy &&
+              !status.hasConflicts &&
+              status.branch != null &&
+              status.upstream == null &&
+              status.headOid != null,
+          canStageAll:
+              !busy && !status.hasConflicts && status.unstaged.isNotEmpty,
+          canUnstageAll:
+              !busy && !status.hasConflicts && status.staged.isNotEmpty,
+        );
+      },
     );
   }
 }
@@ -791,168 +618,6 @@ class _GitCenteredHint extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.branch,
-    required this.ahead,
-    required this.behind,
-    required this.busy,
-    required this.allFoldersExpanded,
-    required this.viewMode,
-    required this.onRefresh,
-    required this.onPush,
-    required this.onPull,
-    required this.onBranch,
-    required this.onToggleExpandAll,
-    required this.onViewModeChanged,
-  });
-
-  final String branch;
-  final int ahead;
-  final int behind;
-  final bool busy;
-  final bool allFoldersExpanded;
-  final GitChangesViewMode viewMode;
-  final VoidCallback onRefresh;
-  final VoidCallback onPush;
-  final VoidCallback onPull;
-  final VoidCallback onBranch;
-  final VoidCallback onToggleExpandAll;
-  final ValueChanged<GitChangesViewMode> onViewModeChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final cs = Theme.of(context).colorScheme;
-
-    return Row(
-      children: [
-        Expanded(
-          child: InkWell(
-            onTap: onBranch,
-            borderRadius: BorderRadius.circular(6),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.account_tree_outlined,
-                    size: 16,
-                    color: cs.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      branch,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TpTextStyles.of(context).smSemibold,
-                    ),
-                  ),
-                  if (ahead > 0 || behind > 0) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.gitAheadBehind(ahead, behind),
-                      style: TpTextStyles.of(
-                        context,
-                      ).xsColored(cs.onSurfaceVariant),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (busy)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
-            child: SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ),
-        GitViewModePill(mode: viewMode, onModeChanged: onViewModeChanged),
-        if (viewMode == GitChangesViewMode.tree)
-          TpIconButton(
-            icon: allFoldersExpanded ? Icons.unfold_less : Icons.unfold_more,
-            compact: true,
-            size: TpIconButton.kCompactSize,
-            tooltip: allFoldersExpanded
-                ? l10n.treeCollapseAllFolders
-                : l10n.treeExpandAllFolders,
-            onTap: onToggleExpandAll,
-          ),
-        TpIconButton(
-          icon: Icons.download_outlined,
-          compact: true,
-          size: TpIconButton.kCompactSize,
-          tooltip: l10n.gitPull,
-          onTap: onPull,
-        ),
-        TpIconButton(
-          icon: Icons.upload_outlined,
-          compact: true,
-          size: TpIconButton.kCompactSize,
-          tooltip: l10n.gitPush,
-          onTap: onPush,
-        ),
-        TpIconButton(
-          icon: Icons.refresh,
-          compact: true,
-          size: TpIconButton.kCompactSize,
-          tooltip: l10n.gitRefresh,
-          onTap: onRefresh,
-        ),
-      ],
-    );
-  }
-}
-
-class _CommitBox extends StatelessWidget {
-  const _CommitBox({
-    required this.controller,
-    required this.hint,
-    required this.canCommit,
-    required this.onChanged,
-    required this.onCommit,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final bool canCommit;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onCommit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Builder(
-          builder: (context) {
-            final bodyStyle = TpTextStyles.of(context).md;
-            return TpTextarea(
-              controller: controller,
-              minHeight: tpTextareaHeightForLines(bodyStyle, lines: 2),
-              maxHeight: tpTextareaHeightForLines(bodyStyle, lines: 6),
-              decoration: InputDecoration(hintText: hint, isDense: true),
-              onChanged: onChanged,
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          onPressed: canCommit ? onCommit : null,
-          icon: Icon(Icons.check, size: 16),
-          label: Text(l10n.gitCommit),
-        ),
-      ],
     );
   }
 }

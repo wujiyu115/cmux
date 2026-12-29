@@ -124,15 +124,17 @@ void main() {
     await cubit.close();
   });
 
-  test('stage calls service then refreshes', () async {
-    final service = _FakeGitService(statusToReturn: _repoWith());
+  test('stage verifies status then refreshes', () async {
+    final service = _FakeGitService(
+      statusToReturn: _repoWith(unstaged: const [_unstaged]),
+    );
     final cubit = GitCubit(service: service);
     await cubit.setRepoRoot('/repo');
     service.calls.clear();
 
     await cubit.stage(_unstaged);
 
-    expect(service.calls, ['stage', 'status']);
+    expect(service.calls, ['status', 'stage', 'status']);
     expect(service.stagedPaths, [
       ['b.txt'],
     ]);
@@ -147,7 +149,7 @@ void main() {
 
     await cubit.stageFolder('docs');
 
-    expect(service.calls, ['stage', 'status']);
+    expect(service.calls, ['status', 'stage', 'status']);
     expect(service.stagedPaths, [
       ['docs'],
     ]);
@@ -162,7 +164,7 @@ void main() {
 
     await cubit.unstageFolder('src/utils');
 
-    expect(service.calls, ['unstage', 'status']);
+    expect(service.calls, ['status', 'unstage', 'status']);
     expect(service.unstagedPaths, [
       ['src/utils'],
     ]);
@@ -210,14 +212,15 @@ void main() {
     final ok = await cubit.commit();
 
     expect(ok, isTrue);
-    expect(service.calls, ['commit:hello', 'status']);
+    expect(service.calls, ['status', 'commit:hello', 'status']);
     expect(cubit.state.commitMessage, '');
     await cubit.close();
   });
 
   test('mutation failure surfaces an error message', () async {
-    final service = _FakeGitService(statusToReturn: _repoWith())
-      ..throwOnNext = GitException('boom');
+    final service = _FakeGitService(
+      statusToReturn: _repoWith(unstaged: const [_unstaged]),
+    )..throwOnNext = GitException('boom');
     final cubit = GitCubit(service: service);
     await cubit.setRepoRoot('/repo');
 

@@ -15,6 +15,7 @@ enum MirrorAction { gitDiff, scrollToLatest }
 Future<MirrorAction?> showMirrorActionsSheet(
   BuildContext context, {
   int? changeCount,
+  bool sourceControl = false,
 }) {
   return showPairingSheet<MirrorAction>(
     context: context,
@@ -34,7 +35,7 @@ Future<MirrorAction?> showMirrorActionsSheet(
               ),
               _ActionRow(
                 icon: Icons.difference_outlined,
-                label: l10n.gitDiff,
+                label: sourceControl ? l10n.sourceControl : l10n.gitDiff,
                 // Same semantics as the nav-bar badge: null is "unknown", which
                 // must not claim a clean repo by showing 0.
                 trailing: (changeCount == null || changeCount == 0)
